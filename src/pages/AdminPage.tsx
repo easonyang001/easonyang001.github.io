@@ -82,7 +82,7 @@ function LoginForm({
         <button
           type="submit"
           disabled={!username || !password || submitting}
-          className="rounded-md bg-accent px-6 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md bg-accent-strong px-6 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {submitting ? "Signing in…" : "Sign In"}
         </button>
@@ -277,7 +277,7 @@ function ContentAdmin({ token, onLogout }: { token: string; onLogout: () => void
         <div className="mt-8 max-w-2xl">
           <button
             onClick={startNew}
-            className="rounded-md bg-accent px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+            className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
           >
             Add New
           </button>
@@ -454,7 +454,7 @@ function ContentAdmin({ token, onLogout }: { token: string; onLogout: () => void
             <button
               onClick={() => void saveForm()}
               disabled={saving}
-              className="rounded-md bg-accent px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {saving ? "Saving…" : "Save Draft"}
             </button>

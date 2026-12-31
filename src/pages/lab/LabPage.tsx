@@ -187,7 +187,7 @@ export default function LabPage() {
                     <span className="rounded-md border border-border px-2 py-1 font-mono text-mono-label uppercase text-text-secondary">
                       {tool.category}
                     </span>
-                    <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
+                    <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover">
                       {STATUS_LABELS[tool.status]}
                     </span>
                     {completedSlugs.has(tool.slug) && (

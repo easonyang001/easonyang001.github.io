@@ -214,7 +214,7 @@ export default function AnnealingPage() {
 
           <button
             onClick={resetRun}
-            className="mt-6 w-full rounded-md bg-accent px-3 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+            className="mt-6 w-full rounded-md bg-accent-strong px-3 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
           >
             New Seed
           </button>

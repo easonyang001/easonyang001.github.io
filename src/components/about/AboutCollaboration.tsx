@@ -36,7 +36,7 @@ export default function AboutCollaboration() {
           <div className="mt-6 flex flex-wrap gap-4">
             <Link
               to="/contact"
-              className="rounded-md bg-accent px-6 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+              className="rounded-md bg-accent-strong px-6 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
             >
               Contact
             </Link>

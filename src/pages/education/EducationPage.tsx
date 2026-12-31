@@ -25,7 +25,7 @@ export default function EducationPage() {
                   <h2 className="text-h3 text-text-primary">{lesson.title}</h2>
                   <p className="mt-1 text-small text-text-secondary">{lesson.description}</p>
                 </div>
-                <span className="shrink-0 rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
+                <span className="shrink-0 rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover">
                   {lesson.status}
                 </span>
               </Link>

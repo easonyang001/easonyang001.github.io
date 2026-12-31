@@ -15,7 +15,7 @@ export default function NotFoundPage() {
         </p>
         <Link
           to="/"
-          className="mt-8 inline-block rounded-md bg-accent px-8 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+          className="mt-8 inline-block rounded-md bg-accent-strong px-8 py-3 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
         >
           Back to Home
         </Link>

@@ -333,7 +333,7 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
               <button
                 onClick={() => void handleApprove()}
                 disabled={busy}
-                className="rounded-md bg-accent px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {busy ? "Publishing…" : "Approve & Publish"}
               </button>

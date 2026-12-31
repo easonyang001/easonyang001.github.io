@@ -24,7 +24,7 @@ export default function TagInput({ value, onChange, placeholder = "Type and pres
         {value.map((tag) => (
           <span
             key={tag}
-            className="flex items-center gap-1 rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent"
+            className="flex items-center gap-1 rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover"
           >
             {tag}
             <button type="button" onClick={() => remove(tag)} aria-label={`Remove ${tag}`}>

@@ -70,9 +70,9 @@ interface LabNarrativeProps {
 }
 
 const TAG_STYLES: Record<Insight["tag"], { bg: string; text: string; label: string }> = {
-  discovery: { bg: "bg-accent-subtle", text: "text-accent", label: "Discovery" },
+  discovery: { bg: "bg-accent-subtle", text: "text-accent-hover", label: "Discovery" },
   warning: { bg: "bg-[rgba(234,88,12,0.12)]", text: "text-[#EA580C]", label: "Watch out" },
-  tip: { bg: "bg-[rgba(139,92,246,0.12)]", text: "text-[#8B5CF6]", label: "Tip" },
+  tip: { bg: "bg-[rgba(139,92,246,0.12)]", text: "text-accent-hover", label: "Tip" },
   milestone: { bg: "bg-[rgba(217,70,239,0.12)]", text: "text-[#D946EF]", label: "Milestone" },
 };
 
@@ -150,7 +150,7 @@ function ModeSwitch({
             {mode === value && (
               <motion.span
                 layoutId="lab-mode-switch-pill"
-                className="absolute inset-0 -z-10 rounded bg-accent"
+                className="absolute inset-0 -z-10 rounded bg-accent-strong"
                 transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 34 }}
               />
             )}
@@ -176,7 +176,7 @@ function BriefingCard({
   return (
     <div className="mb-8 rounded-panel border border-accent/40 bg-accent-subtle p-5">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-mono-label uppercase text-text-primary">
+        <span className="rounded-md bg-accent-strong px-2 py-0.5 font-mono text-mono-label uppercase text-text-primary">
           Mission briefing
         </span>
         {mission && (
@@ -191,7 +191,7 @@ function BriefingCard({
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           onClick={onBegin}
-          className="rounded-md bg-accent px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+          className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
         >
           Begin experiment
         </button>
@@ -242,7 +242,7 @@ function MissionBar({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <span
             className={`rounded-md px-2 py-1 font-mono text-mono-label uppercase ${
-              complete ? "bg-accent-subtle text-accent" : "bg-readout-bg text-text-muted"
+              complete ? "bg-accent-subtle text-accent-hover" : "bg-readout-bg text-text-muted"
             }`}
           >
             {complete ? "Evidence matched" : "Active"}
@@ -264,7 +264,7 @@ function MissionBar({
           <button
             onClick={onNext}
             disabled={!complete}
-            className="rounded-md bg-accent px-3 py-1.5 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md bg-accent-strong px-3 py-1.5 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Next
           </button>
@@ -397,7 +397,7 @@ function ConclusionCard({
 }) {
   return (
     <div className="mb-8 rounded-panel border border-accent/40 bg-accent-subtle p-5">
-      <p className="font-mono text-mono-label uppercase text-accent">You discovered</p>
+      <p className="font-mono text-mono-label uppercase text-accent-hover">You discovered</p>
       <h2 className="mt-2 text-h4 text-text-primary">{mission.conclusion.takeaway}</h2>
       <p className="mt-3 text-small text-text-secondary">{mission.conclusion.evidence(ctx)}</p>
       {mission.conclusion.equation && (
@@ -407,7 +407,7 @@ function ConclusionCard({
       )}
       {mission.conclusion.nextLab && (
         mission.conclusion.nextLabHref ? (
-          <Link className="mt-4 inline-flex text-small font-medium text-accent hover:text-accent-hover" to={mission.conclusion.nextLabHref}>
+          <Link className="mt-4 inline-flex text-small font-medium text-accent-hover hover:text-text-primary" to={mission.conclusion.nextLabHref}>
             {mission.conclusion.nextLab}
           </Link>
         ) : <p className="mt-3 text-small text-text-secondary">{mission.conclusion.nextLab}</p>

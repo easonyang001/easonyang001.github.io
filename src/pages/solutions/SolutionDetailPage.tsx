@@ -62,7 +62,7 @@ export default function SolutionDetailPage() {
           <div className="mt-3 surface-card p-8">
             <div className="flex flex-wrap items-center gap-3">
               <h3 className="text-h4 text-text-primary">{c.approach.chosen.name}</h3>
-              <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
+              <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover">
                 {KIND_LABELS[c.approach.chosen.kind] ?? c.approach.chosen.kind}
               </span>
             </div>

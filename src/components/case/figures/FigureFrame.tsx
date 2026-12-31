@@ -16,7 +16,7 @@ export default function FigureFrame({ heading, caption, isSynthetic, onDownload,
         <div>
           {heading && <h4 className="text-h4 text-text-primary">{heading}</h4>}
           {isSynthetic && (
-            <span className="mt-2 inline-block rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
+            <span className="mt-2 inline-block rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover">
               Synthetic Data
             </span>
           )}

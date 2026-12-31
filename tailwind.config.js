@@ -10,6 +10,7 @@ export default {
         border: "#1E293B",
         "border-strong": "#334155",
         accent: "#8B5CF6",
+        "accent-strong": "#7C3AED", // solid fills behind light text (AA)
         "accent-hover": "#A78BFA",
         "accent-subtle": "rgba(139, 92, 246, 0.12)",
         accent2: "#D946EF",
