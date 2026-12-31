@@ -115,7 +115,7 @@
 
 ### 第 1 階段：內容品質（生成端與轉檔端）
 
-- [ ] [news] N05 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — `scripts/generation/brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；`prompt.py` 寫明規則；新增測試通過
+- [x] [news] N05 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — `scripts/generation/brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；`prompt.py` 寫明規則；新增測試通過
 - [ ] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過（在 N05 之後，同檔 `brief.py`、`prompt.py`）
 - [ ] [news] N07 發布時改用 `deepDiveSummary` — 同上 — `server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再用 `extractSummary` 取正文；`server` 測試與 `tsc` 通過
 - [ ] [news] N08 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — `renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入保留完整 TeX 並統一輸出成 `\(…\)` / `\[…\]`；有單元測試（在 N07 之後，同檔 `weeklyBrief.ts`）
