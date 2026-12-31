@@ -58,6 +58,11 @@ screenshots" below.
   shippable change, written as
   `- [ ] [area] title — why (observed problem) — done when (visible check)`.
   Order by value. An item should take design-refiner one iteration.
+- Tag an item `[簡單]` right after the area (`- [ ] [news][簡單] …`) when
+  all hold: touches 1–2 files, needs no design judgment, and its "done when"
+  is checkable by grep, a test, or `browser_evaluate`. Tagged items go to
+  the cheap `quick-fixer`; untagged ones to `design-refiner`. When unsure,
+  leave it untagged.
 - For larger initiatives, write `docs/plans/<yyyy-mm-dd>-<slug>.md` with
   goal, current state (with screenshot paths), proposed change, files
   involved, risks, and how to roll back.

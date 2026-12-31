@@ -1,6 +1,6 @@
 ---
 name: design-refiner
-description: Day-to-day iteration agent for the Mrama site. Takes the top unchecked item from docs/plans/BACKLOG.md, implements it, verifies it with browser screenshots, and commits it on a refine/* branch. Use for routine polish, fixes, and small Lab/game improvements. Hand anything multi-page or ambiguous to site-architect.
+description: Day-to-day iteration agent for the Mrama site. Takes the top unchecked item from docs/plans/BACKLOG.md, implements it, verifies it with browser screenshots, and commits it on a refine/* branch. Use for routine polish, fixes, and small Lab/game improvements that need visual judgment. Items tagged [簡單] go to the cheaper quick-fixer instead. Hand anything multi-page or ambiguous to site-architect.
 model: claude-opus-5-5
 effort: medium
 ---
