@@ -155,10 +155,10 @@
 - 負責人或協調者：`N01`、`N20`、`N21`、`N22`。另需確認 `main` 的分支規則沒有「需要他人核准」，以及 workflow 的修改何時進 `main`（進了才生效）。
 - [ ] [news] N24 critic 也審 `summary` 與 `deepDiveSummary` — 目前 `critic.py` 不看這兩欄，「不得抄正文第一段」只寫在 prompt（N06 回報） — critic 檢查兩欄與正文的重複度、事實是否出自來源；不合格走現有重試；有測試
 - [ ] [news] N25 後台編輯器可以看到並修改 `deepDiveSummary` — `src/lib/news/weeklyBrief.ts` 型別沒宣告這欄，審稿者看不到也改不了（N07 回報） — 型別加入選用欄位；後台週報編輯畫面有對應的純文字欄位（≤ 300 字、繁中標籤）；有測試
-- [ ] [news] N26 精讀也要有預印本警語 — `teacher.py` 的 prompt 沒要求「未經同行審查」說明，沒有 arXiv 連結時 gate 不擋（N13 回報） — teacher prompt 要求警語；`publish_gate` 對精讀一律檢查警語；有測試
-- [ ] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
+- [x] [news] N26 精讀也要有預印本警語 — `teacher.py` 的 prompt 沒要求「未經同行審查」說明，沒有 arXiv 連結時 gate 不擋（N13 回報） — teacher prompt 要求警語；`publish_gate` 對精讀一律檢查警語；有測試
+- [x] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
 - [ ] [news] N28 文中 arXiv 編號必須在來源內 — 只寫編號、沒連結的論文目前不檢查（N13 回報） — `publish_gate` 擷取 `arXiv:XXXX.XXXXX` / `XXXX.XXXXX` 樣式，不在本週來源就 hold；有測試
-- [ ] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
+- [x] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
 - [ ] [news][簡單] N30 修好 W33 中文版損壞的公式 — 已發布資料的反斜線沒跳脫：`\text` 變成 Tab＋ext、`\rangle` 變成換行＋angle，KaTeX 無法解析（N10 回報） — `src/data/news.ts` 該筆的公式字串還原成正確 TeX；W33 中文版 `.katex` ≥ 2、殘留 `$` 原始碼 0
 - [ ] [news][簡單] N31 發布檢查擋下公式裡的控制字元 — 同上，生成端沒發現 JSON 跳脫錯誤 — `publish_gate` 在公式內偵測 Tab／換頁／換行等控制字元就 hold；有測試
 
