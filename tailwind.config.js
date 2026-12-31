@@ -66,6 +66,21 @@ export default {
       backgroundImage: {
         grid:
           "linear-gradient(to right, rgba(148,163,184,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.04) 1px, transparent 1px)",
+        "lab-grid":
+          "linear-gradient(to right, rgba(148,163,184,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.16) 1px, transparent 1px)",
+      },
+      // LabShell entrance: a grid sweeps across the stage once, then clears.
+      keyframes: {
+        "lab-power-on": {
+          "0%": { opacity: "1", clipPath: "inset(0 100% 0 0)" },
+          "70%": { opacity: "1", clipPath: "inset(0)" },
+          "100%": { opacity: "0", clipPath: "inset(0)" },
+        },
+        "lab-readout-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+      },
+      animation: {
+        "lab-power-on": "lab-power-on 400ms ease-out",
+        "lab-readout-in": "lab-readout-in 400ms ease-out",
       },
     },
   },
