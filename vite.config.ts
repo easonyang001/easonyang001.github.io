@@ -1,9 +1,19 @@
+import { relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// Agent worktrees live under .claude/worktrees and .worktrees; the dev server
-// must not watch them and vitest must not pick up their copies of the tests.
-const WORKTREE_GLOBS = ["**/.claude/worktrees/**", "**/.worktrees/**"];
+const ROOT = fileURLToPath(new URL(".", import.meta.url));
+
+// Agent worktrees live under .claude/worktrees and .worktrees inside the main
+// checkout. The main dev server must not watch them, but a dev server started
+// *inside* a worktree must still watch its own files — so match relative to
+// this config's root, not with an absolute-path glob.
+const NESTED_WORKTREE_DIRS = [`.claude${sep}worktrees${sep}`, `.worktrees${sep}`];
+const isNestedWorktree = (file: string) => {
+  const rel = relative(ROOT, file);
+  return NESTED_WORKTREE_DIRS.some((dir) => rel.startsWith(dir));
+};
 
 export default defineConfig({
   base: "/",
@@ -11,11 +21,12 @@ export default defineConfig({
   server: {
     allowedHosts: ["localhost", "127.0.0.1"],
     watch: {
-      ignored: WORKTREE_GLOBS,
+      ignored: isNestedWorktree,
     },
   },
   test: {
     environment: "node",
-    exclude: [...configDefaults.exclude, ...WORKTREE_GLOBS],
+    // vitest matches these against paths relative to the root.
+    exclude: [...configDefaults.exclude, ".claude/worktrees/**", ".worktrees/**"],
   },
 });
