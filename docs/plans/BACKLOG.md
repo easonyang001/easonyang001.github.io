@@ -139,7 +139,7 @@
 - [ ] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
 - [ ] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 新檔 `.github/workflows/news_pr_automerge.yml` 符合 §4.2；只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 - [ ] [news][簡單] N18 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — `src/components/admin/NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態（排在 A10、A20 之前；A20 已開工就併入 A20）
-- [ ] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程；負責人已同意 News 例外 — `docs/architecture/` 兩份文件反映 §3 的管線、「通過檢查的 News 由 workflow 合併，其他內容類型維持人工合併」的例外條款、暫停與回滾方式（最後做；與 A06 同檔，依序）
+- [x] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程；負責人已同意 News 例外 — `docs/architecture/` 兩份文件反映 §3 的管線、「通過檢查的 News 由 workflow 合併，其他內容類型維持人工合併」的例外條款、暫停與回滾方式（最後做；與 A06 同檔，依序）
 
 ### 第 4 階段：清理與 Digest
 
