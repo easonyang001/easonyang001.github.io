@@ -56,7 +56,7 @@
 - [x] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `src/components/lab/controls/` 的 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
 - [x] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 計畫第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、大廳外殼與場景 chunk、各 Lab chunk 大小，超出預算時以非零碼結束；尚不存在的 chunk 略過；目前的建置能通過
 - [x] [lab] L26 把 LAB01 場景拆到 `src/components/lab/lobby/`（行為不變） — `Lab01FirstPersonPage.tsx` 是 3220 行單檔，場景、站點資料、HUD 與頁面外框綁在一起，`/lab` 無法重用 — 場景、站點資料、HUD 各自成檔；頁面檔只剩外框與掛載（≤ 300 行）；`/lab/lab01-first-person` 行為與拆分前相同（五個站點都能互動、pointer lock 進出正常）；three chunk 沒有變大；純搬移，不改視覺
-- [ ] [lab] L07 建立 LabShell 並以 Annealing 試點 — 首屏被標題與任務卡佔滿，圖在第二屏；`h1` 在部分工具頁被 header 蓋住 8px — 新增 `LabShell`、`LabNextStep`；Annealing 改用外殼（視覺化內容暫不改）；1440 首屏看得到能量地形；`h1` 頂緣 ≥ header 底緣 + 24（1440）/ + 16（390）；頁尾有下一步連結；第 8 節 1–4 項通過（依賴 L01、L04、L05；改 `AnnealingPage.tsx`）
+- [x] [lab] L07 建立 LabShell 並以 Annealing 試點 — 首屏被標題與任務卡佔滿，圖在第二屏；`h1` 在部分工具頁被 header 蓋住 8px — 新增 `LabShell`、`LabNextStep`；Annealing 改用外殼（視覺化內容暫不改）；1440 首屏看得到能量地形；`h1` 頂緣 ≥ header 底緣 + 24（1440）/ + 16（390）；頁尾有下一步連結；第 8 節 1–4 項通過（依賴 L01、L04、L05；改 `AnnealingPage.tsx`）
 
 ### 階段 1：大廳（3D 大廳 + 不靠 WebGL 的入口）
 
@@ -100,6 +100,8 @@
 - 待負責人決定（見計畫第 11 節）：手機要不要 3D 大廳；桌機自動載入還是按一下才載入；第 05 站；舊版 `quantum-lab*.html` 的去留。
 - [x] [lab][簡單] L30 重新開始已完成的任務不要清掉完成紀錄 — `LabNarrative` 重新開始會把 `completed` 寫回 false（L01 讀程式碼發現，未實測） — 重新開始只重設 `stepIndex`；`completed` 保持 true；加單元測試
 - [ ] [lab][簡單] L31 大廳文字與模擬數值一致 — 頁面寫房間「16.8m x 12.4m」但 `ROOM` 是 24 × 18；Experiment queue 顯示「shots /64」但實際跑 1024 shots（L26 回報） — 文字改成與 `src/components/lab/lobby/` 的實際值一致（由常數產生，不寫死）
+- [ ] [lab] L32 `LabNarrative` 重複報讀與紫紅聚焦框 — LabNarrative 與 LabStage 各有一個 live region，狀態變更可能被唸兩次；任務聚焦框是紫紅色光暈（accent-2，L07 回報）；768 以上舊按鈕 31–38px — 只留一個 live region；聚焦框改 2px accent 外框；按鈕在所有寬度 ≥ 44px 或符合計畫的桌機規格
+- [ ] [global] L33 主 chunk 預算只剩約 0.2 kB — L07 後主 chunk 323.77 / 324 kB，下一個共用改動就會超標 — 找出主 chunk 裡可延遲載入的模組（例如只在單一路由用到的元件、資料）並拆出，讓主 chunk ≤ 315 kB；`check-lab-budget` 通過
 
 ## E. News 自動發布
 
