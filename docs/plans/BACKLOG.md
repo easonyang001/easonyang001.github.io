@@ -211,7 +211,7 @@
 - 批次 3：兩條鏈互相平行——`A22 → A23 → A24` 與 `A25 → A26`（`server/src/index.ts` 各加一行，合併時留意）；之後 `A27`、`A28`。
 - 批次 4：`A29 → A30`。
 - 負責人：在本機執行 A01、A02 的腳本（執行者只寫腳本）；A02 執行前不要從後台發布任何類型。待決定：PAT 是否增加 `Actions: read`（顯示部署結果用）；Cases 是否納入後台。
-- [ ] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
+- [x] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
 - [ ] [admin] A32 週報核准也要擋下會被移除的條目 — `server/src/routes/newsAutomation.ts` 的 approve 會整檔覆寫 `news.ts`，沒有 A03 的 `findRemovedSlugs` 防護（A03 回報） — approve 前比對 main 上的 `news.ts`，會少掉既有 slug 時回 409 且不開 PR；N13–N15 自動發布沿用同一檢查；有單元測試
 
 ## 需負責人決定（design-refiner 不要自行處理）
