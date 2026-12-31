@@ -106,8 +106,9 @@ npm run diff-content          # afterwards: should report no differences
   unchanged. Running it again makes no changes.
 - The dry run also checks the rows against the tables' `CHECK` constraints. If
   it reports `content_publications_pub_type_check`, the database still has the
-  constraint from `004_content.sql`, which lacks `Oral Presentation`; update
-  that constraint first.
+  constraint from `004_content.sql`, which lacks `Oral Presentation`; run
+  `supabase/migrations/012_publication_type_oral.sql` in the Supabase SQL
+  Editor first.
 
 Two fields have no column. `projects.readMoreUrl` is always published as `null`
 and `people.avatarInitials` is derived from the name; the script warns when the
