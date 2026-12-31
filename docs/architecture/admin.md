@@ -110,9 +110,22 @@ GET  /api/verify    確認 token 有效
 ## 端點
 
 ```
-GET  /api/content/:type          讀取內容（news/projects/people/publications）
-POST /api/content/:type          提交變更 → 建分支 → commit → 開 PR
-GET  /api/content/pulls          列出待審 PR
+:type = news / projects / people / publications
+
+GET    /api/content/:type/drafts              列表
+GET    /api/content/:type/drafts/:id          讀取
+POST   /api/content/:type/drafts              新增
+PUT    /api/content/:type/drafts/:id          修改
+DELETE /api/content/:type/drafts/:id          刪除（僅草稿）
+PATCH  /api/content/:type/drafts/:id/publish  重新產生資料檔 → 開 PR
+PATCH  /api/content/:type/drafts/:id/archive  封存
+GET    /api/github/pulls                      列出待審 PR
+
+GET    /api/news/drafts                       週報草稿列表
+GET    /api/news/drafts/:id                   讀取
+PATCH  /api/news/drafts/:id                   修改
+PATCH  /api/news/drafts/:id/approve           核准 → 開 PR
+PATCH  /api/news/drafts/:id/reject            退回
 ```
 
 全部需要有效 JWT。
@@ -121,14 +134,33 @@ GET  /api/content/pulls          列出待審 PR
 
 ```
 1. 讀取 main 的最新 commit SHA        Git Data API
-2. 建立分支 admin/{type}-{timestamp}   Git Data API
+2. 建立分支 content/{type}-{timestamp} Git Data API
 3. 寫入檔案至該分支                    Contents API
 4. 開啟 Pull Request                   Pull Requests API
 5. 回傳 PR 網址給前端
 ```
 
 **永不直接寫入 `main`。** `main` 有自動部署，直接寫入等於未經審閱
-就上線。所有變更必須經由 PR，由人在 GitHub 上檢視 diff 後合併。
+就上線。所有變更必須經由 PR，由人在 GitHub 上檢視 diff 後合併，
+唯一例外見下節。
+
+開 PR 前會比對 slug（`server/src/publishGuard.ts`）：產生的檔案若會移除
+網站上現有的條目，回 409 並列出清單，不寫入任何資料。
+
+## 例外：通過檢查的每週 News 由 workflow 合併
+
+負責人於 2026-12-31 同意（`docs/plans/2026-12-31-owner-decisions.md`）。
+範圍**僅限每週量子週報**：
+
+- 通過 `scripts/processing/publish_gate.py` 全部檢查，且 repository variable
+  `NEWS_AUTOPUBLISH` 為 `true` 時，workflow 開 PR 後自行合併並觸發部署。
+- 檢查沒過：草稿留著、開 issue，由人在 `/admin` 核准，PR 由人合併。
+- Projects、People、Publications 與手動編輯的 News，維持人工合併。
+- 仍然經由 PR，不直接推 `main`；只使用 Actions 內建的 `GITHUB_TOKEN`，
+  不使用本文件的 PAT。
+
+workflow 接線尚未完成（BACKLOG N15、N16）。流程、暫停與回滾見
+[news-automation.md](news-automation.md)。
 
 ## 支援的內容類型
 
@@ -166,7 +198,9 @@ JWT_SECRET          隨機字串，至少 32 位元組
 GITHUB_TOKEN        Fine-grained PAT
 GITHUB_OWNER        easonyang001
 GITHUB_REPO         easonyang001.github.io
-ALLOWED_ORIGIN      https://mrama.org
+ALLOWED_ORIGINS     允許的前端來源（逗號分隔）
+SUPABASE_URL        Supabase 專案網址
+SUPABASE_SERVICE_ROLE_KEY  後端存取內容資料表
 ```
 
 **這些值不得出現在任何前端程式碼、commit、或 log 中。**
@@ -198,13 +232,14 @@ Claude Code 在改動 admin 相關程式碼時必須遵守：
    任何將其傳送至前端、寫入回應、或記錄於 log 的程式碼皆不可接受。
 
 2. 所有 GitHub 寫入操作必須產生 PR，不得直接推送至 main。
+   PR 由人合併；唯一例外是通過檢查的每週 News（見「例外」一節）。
 
 3. 所有 /api/content/* 端點必須驗證 JWT。
 
 4. 使用者提供的 HTML 在後端寫入前必須再次消毒，
    不得僅依賴前端的 DOMPurify。
 
-5. CORS 僅放行 ALLOWED_ORIGIN。
+5. CORS 僅放行 ALLOWED_ORIGINS。
 
 6. 不得新增公開註冊端點。
 
