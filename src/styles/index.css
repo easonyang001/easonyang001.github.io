@@ -95,11 +95,11 @@ h4 {
   animation: section-kicker-sweep 2.8s ease-in-out infinite;
 }
 
-.glass-card {
+.surface-card {
   @apply relative rounded-lg border border-border bg-surface transition-colors duration-150;
 }
 
-.glass-card:hover {
+.surface-card:hover {
   @apply border-border-strong bg-surface-raised;
 }
 

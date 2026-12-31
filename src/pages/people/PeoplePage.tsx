@@ -11,7 +11,7 @@ export default function PeoplePage() {
     >
       <div className="flex flex-wrap gap-6">
         {people.map((person) => (
-          <Link key={person.slug} to={`/people/${person.slug}`} className="glass-card w-full max-w-xs p-8">
+          <Link key={person.slug} to={`/people/${person.slug}`} className="surface-card w-full max-w-xs p-8">
             {person.avatarUrl ? (
               <img src={person.avatarUrl} alt="" className="h-16 w-16 rounded-full object-cover" />
             ) : (

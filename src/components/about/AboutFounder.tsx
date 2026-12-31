@@ -20,7 +20,7 @@ function FounderCard({ founder }: { founder: Person }) {
   ].filter((link): link is { label: string; href: string; icon: typeof Mail } => Boolean(link));
 
   return (
-    <article className="glass-card p-8">
+    <article className="surface-card p-8">
       {founder.avatarUrl ? (
         <img src={founder.avatarUrl} alt="" className="h-16 w-16 rounded-full object-cover" />
       ) : (

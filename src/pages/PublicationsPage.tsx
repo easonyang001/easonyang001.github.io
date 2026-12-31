@@ -207,7 +207,7 @@ export default function PublicationsPage() {
                         {pubs.map((pub) => (
                           <div key={pub.slug} className="relative">
                             <div className="absolute -left-[1.85rem] top-4 h-0.5 w-4 bg-border" />
-                            <div className="glass-card p-8">
+                            <div className="surface-card p-8">
                               <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
                                 {[pub.venue, pub.type, pub.status]
                                   .filter(

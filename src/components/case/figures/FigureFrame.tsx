@@ -11,7 +11,7 @@ interface FigureFrameProps {
 
 export default function FigureFrame({ heading, caption, isSynthetic, onDownload, children }: FigureFrameProps) {
   return (
-    <div className="glass-card p-8">
+    <div className="surface-card p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           {heading && <h4 className="text-h4 text-text-primary">{heading}</h4>}

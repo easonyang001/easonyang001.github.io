@@ -200,7 +200,7 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
           ← Back to list
         </button>
 
-        <div className="glass-card mt-6 space-y-5 p-8">
+        <div className="surface-card mt-6 space-y-5 p-8">
           <p className="font-mono text-mono-label uppercase text-text-muted">
             {detail.week_label} · <span className={STATUS_LABEL_CLASS[detail.status]}>{detail.status}</span>
           </p>

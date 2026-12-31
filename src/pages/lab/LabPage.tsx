@@ -158,7 +158,7 @@ export default function LabPage() {
       <section className="mt-12">
         <div className="grid gap-4 md:grid-cols-3">
           {LAB_MODES.map(({ icon: Icon, title, description }) => (
-            <article key={title} className="glass-card p-6">
+            <article key={title} className="surface-card p-6">
               <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-md bg-accent-subtle text-accent">
                 <Icon size={18} />
               </div>
@@ -180,7 +180,7 @@ export default function LabPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           {labTools.map((tool) => (
-            <Link key={tool.slug} to={`/lab/${tool.slug}`} className="glass-card group block p-6">
+            <Link key={tool.slug} to={`/lab/${tool.slug}`} className="surface-card group block p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

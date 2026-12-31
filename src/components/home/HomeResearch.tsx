@@ -16,7 +16,7 @@ export default function HomeResearch() {
         {featured.map((area) => {
           const Icon = area.icon;
           return (
-            <Link key={area.slug} to={`/research/${area.slug}`} className="glass-card p-8">
+            <Link key={area.slug} to={`/research/${area.slug}`} className="surface-card p-8">
               <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent-subtle text-accent">
                 <Icon size={20} />
               </div>

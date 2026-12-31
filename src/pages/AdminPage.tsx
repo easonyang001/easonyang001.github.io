@@ -353,7 +353,7 @@ function ContentAdmin({ token, onLogout }: { token: string; onLogout: () => void
       )}
 
       {editingId !== null && formValues && (
-        <div className="glass-card mt-8 max-w-2xl space-y-5 p-8">
+        <div className="surface-card mt-8 max-w-2xl space-y-5 p-8">
           <p className="font-mono text-mono-label uppercase text-text-muted">
             {editingId === "new" ? "New Entry" : "Edit Entry"}
           </p>

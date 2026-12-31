@@ -25,7 +25,7 @@ export default function AboutPrinciples() {
         {researchAreas.map((area) => {
           const Icon = area.icon;
           return (
-            <Link key={area.slug} to={`/research/${area.slug}`} className="glass-card p-6">
+            <Link key={area.slug} to={`/research/${area.slug}`} className="surface-card p-6">
               <Icon size={20} className="text-accent" />
               <h3 className="mt-4 text-h3 text-text-primary">{area.title}</h3>
               <p className="mt-2 text-small text-text-secondary">{area.description}</p>

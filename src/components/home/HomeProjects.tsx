@@ -14,7 +14,7 @@ export default function HomeProjects() {
     >
       <div className="grid gap-6 sm:grid-cols-2">
         {featured.map((project) => (
-          <Link key={project.slug} to={`/projects/${project.slug}`} className="glass-card flex flex-col p-8">
+          <Link key={project.slug} to={`/projects/${project.slug}`} className="surface-card flex flex-col p-8">
             <div className="flex items-center justify-between gap-4">
               <h3 className="text-h3 text-text-primary">{project.title}</h3>
               <span className="shrink-0 rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
