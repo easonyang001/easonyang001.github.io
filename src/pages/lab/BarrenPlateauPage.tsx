@@ -80,10 +80,11 @@ export default function BarrenPlateauPage() {
 
           <div className="mt-6" data-lab-control="qubits">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Qubits</label>
+              <label htmlFor="bp-qubits" className="font-mono text-mono-label uppercase text-text-muted">Qubits</label>
               <span className="readout font-mono text-small text-text-primary">{qubits}</span>
             </div>
             <input
+              id="bp-qubits"
               type="range"
               min={1}
               max={12}
@@ -96,10 +97,11 @@ export default function BarrenPlateauPage() {
 
           <div className="mt-6" data-lab-control="depth">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Depth</label>
+              <label htmlFor="bp-depth" className="font-mono text-mono-label uppercase text-text-muted">Depth</label>
               <span className="readout font-mono text-small text-text-primary">{depth}</span>
             </div>
             <input
+              id="bp-depth"
               type="range"
               min={1}
               max={32}
@@ -112,10 +114,11 @@ export default function BarrenPlateauPage() {
 
           <div className="mt-6">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Samples</label>
+              <label htmlFor="bp-samples" className="font-mono text-mono-label uppercase text-text-muted">Samples</label>
               <span className="readout font-mono text-small text-text-primary">{samples}</span>
             </div>
             <input
+              id="bp-samples"
               type="range"
               min={20}
               max={200}
@@ -127,10 +130,11 @@ export default function BarrenPlateauPage() {
           </div>
 
           <div className="mt-6">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="bp-seed" className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
               Seed
             </label>
             <input
+              id="bp-seed"
               type="number"
               value={seed}
               onChange={(event) => setSeed(Number(event.target.value) || 0)}
@@ -177,7 +181,7 @@ export default function BarrenPlateauPage() {
 
         <section className="mt-10" data-lab-visual="gradient-samples">
           <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Sampled Gradients</p>
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-md border border-border bg-readout-bg">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${gradients.length} sampled gradient values shown as bars above or below zero.`} className="w-full rounded-md border border-border bg-readout-bg">
             <line x1={PAD} y1={H / 2} x2={W - PAD} y2={H / 2} stroke="#1E293B" />
             {gradients.map((sample) => {
               const x = sx(sample.index, gradients.length);
