@@ -76,6 +76,51 @@ export function parseWeeklyBrief(raw: string): WeeklyBrief | null {
   return value as unknown as WeeklyBrief;
 }
 
+// Code is matched first so a "$" inside it can never pair with one outside.
+const CODE = [
+  "^[ \\t]*(?<fence>`{3,}|~{3,})[^\\n]*\\n[\\s\\S]*?(?:^[ \\t]*\\k<fence>[`~]*[ \\t\\r]*$|(?![\\s\\S]))",
+  "(?<!`)(?<ticks>`+)(?!`)(?:(?!\\n[ \\t\\r]*\\n)[\\s\\S])+?(?<!`)\\k<ticks>(?!`)",
+].join("|");
+
+// Every form needs its closing delimiter before the next blank line. "$…$"
+// also has to hug its content and stand apart from letters and digits, so
+// amounts such as "$5 million to $3 billion" or "US$5" stay plain text.
+const TEX = [
+  "\\$\\$(?:\\\\.|(?!\\n[ \\t\\r]*\\n)[^$\\\\]|\\\\\\n)+?\\$\\$",
+  "\\\\\\[(?:(?!\\n[ \\t\\r]*\\n)[\\s\\S])+?\\\\\\]",
+  "\\\\\\((?:(?!\\n[ \\t\\r]*\\n)[\\s\\S])+?\\\\\\)",
+  "(?<![\\w$])\\$(?![\\s$])(?:\\\\.|(?!\\n[ \\t\\r]*\\n)[^$\\\\])+?(?<!\\s)\\$(?![\\w$])",
+].join("|");
+
+// The last alternative skips other backslash escapes ("\$", "\\").
+const CODE_OR_TEX = new RegExp(`${CODE}|(?<tex>${TEX})|\\\\[^\\n]`, "gm");
+
+const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
+// marked drops TeX backslashes and reads "_" / "*" as emphasis, so formulas
+// are swapped for plain-word placeholders while it runs. They go back in
+// escaped and before sanitizing: the sanitizer still sees the final HTML.
+async function markdownToHtml(markdown: string): Promise<string> {
+  let prefix = "TEXPLACEHOLDER";
+  while (markdown.includes(prefix)) prefix += "X";
+
+  const formulas: string[] = [];
+  const protectedMarkdown = markdown.replace(CODE_OR_TEX, (match, ...args) => {
+    const groups = args[args.length - 1] as { tex?: string };
+    if (groups.tex === undefined) return match;
+    formulas.push(match);
+    return `${prefix}N${formulas.length - 1}E`;
+  });
+
+  const html = await marked.parse(protectedMarkdown);
+  const restored = html.replace(new RegExp(`${prefix}N(\\d+)E`, "g"), (_, index) => escapeHtml(formulas[Number(index)]));
+  return sanitizeRichText(restored);
+}
+
 export async function renderWeeklyBrief(brief: WeeklyBrief): Promise<WeeklyBrief> {
   if (brief.contentType !== "markdown") return brief;
 
@@ -84,14 +129,14 @@ export async function renderWeeklyBrief(brief: WeeklyBrief): Promise<WeeklyBrief
     const source = brief.translations[language];
     const sections = {} as Record<Section, string>;
     for (const section of SECTIONS) {
-      sections[section] = sanitizeRichText(await marked.parse(source.sections[section]));
+      sections[section] = await markdownToHtml(source.sections[section]);
     }
     translations[language] = {
       title: source.title.trim(),
       summary: source.summary.trim(),
       sections,
       ...(source.conceptOfTheWeek !== undefined && {
-        conceptOfTheWeek: sanitizeRichText(await marked.parse(source.conceptOfTheWeek)),
+        conceptOfTheWeek: await markdownToHtml(source.conceptOfTheWeek),
       }),
     };
   }
