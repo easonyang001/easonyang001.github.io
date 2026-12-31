@@ -1,30 +1,79 @@
 name: weekly-quantum-news
 
+# generate -> publish -> deploy. A draft goes live without a person only if
+# publish_gate.py passes it and the repository variable NEWS_AUTOPUBLISH is
+# "true"; otherwise it waits in /admin. See docs/plans/2026-12-31-news-automation.md.
+
 on:
   schedule:
-    - cron: "0 6 * * 1" # Monday 06:00 UTC (14:00 Taiwan time)
+    # Monday 01:17 UTC (09:17 Taiwan). Off the hour, when GitHub delays runs
+    # the least, and early in the UTC day: the week label and publish date come
+    # from the UTC date, so even a run that starts hours late keeps its week.
+    - cron: "17 1 * * 1"
   workflow_dispatch:
     inputs:
+      publish:
+        description: "auto = publish if every check passes; draft-only = never publish"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - draft-only
+      draft_id:
+        description: "Publish this existing draft instead of generating one (resumes a failed publish)"
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "Dry run (fetch & score only, skip OpenAI & Supabase)"
         required: false
-        default: "false"
+        default: false
         type: boolean
       force:
-        description: "Add another draft even if this week already has one"
+        description: "Add another draft even if this week already has one (never published automatically)"
         required: false
-        default: "false"
+        default: false
         type: boolean
+
+concurrency:
+  group: weekly-news
+  cancel-in-progress: false
+
+# Each job gets only what it uses.
+permissions: {}
 
 jobs:
   generate:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      draft_id: ${{ steps.draft.outputs.id }}
+      week_label: ${{ steps.gate.outputs.week_label }}
+      gate: ${{ steps.gate.outputs.gate }}
+      gate_reasons: ${{ steps.gate.outputs.gate_reasons }}
 
     steps:
+      - name: Check inputs
+        if: inputs.draft_id != ''
+        env:
+          DRAFT_ID: ${{ inputs.draft_id }}
+          CONFLICT: ${{ inputs.dry_run || inputs.force }}
+        run: |
+          if ! [[ "$DRAFT_ID" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::draft_id is not a valid draft id"
+            exit 1
+          fi
+          if [ "$CONFLICT" = "true" ]; then
+            echo "::error::draft_id cannot be combined with dry_run or force"
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -35,7 +84,7 @@ jobs:
         run: pip install -r scripts/requirements.txt
 
       - name: Validate production configuration
-        if: github.event.inputs.dry_run != 'true'
+        if: ${{ !inputs.dry_run }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -52,53 +101,237 @@ jobs:
 
       - name: Generate weekly news draft
         id: generate
+        if: ${{ !inputs.draft_id }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
         run: |
-          set -euo pipefail
-          ARGS=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-          if [ "${{ github.event.inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
-          python scripts/generate_news.py $ARGS
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$FORCE" = "true" ]; then args+=(--force); fi
+          python scripts/generate_news.py "${args[@]}"
 
-      - name: Create notification branch and PR
-        if: success() && steps.generate.outputs.draft_created == 'true'
+      # Empty when no draft was made: dry run, too little news, or this week
+      # already has one. Every later step and job is then skipped.
+      - name: Select draft
+        id: draft
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRAFT_ID: ${{ inputs.draft_id || steps.generate.outputs.draft_id }}
+        run: echo "id=$DRAFT_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Validate draft
+        id: gate
+        if: steps.draft.outputs.id != ''
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEWS_DRAFT_ID: ${{ steps.draft.outputs.id }}
+        run: python -m scripts.check_draft
+
+  publish:
+    needs: generate
+    if: >-
+      needs.generate.outputs.gate == 'pass'
+      && vars.NEWS_AUTOPUBLISH == 'true'
+      && !inputs.force
+      && inputs.publish != 'draft-only'
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      WEEK: ${{ needs.generate.outputs.week_label }}
+      NEWS_DRAFT_ID: ${{ needs.generate.outputs.draft_id }}
+
+    steps:
+      # The latest main, not the commit the run started from: publish-news
+      # compares its result with the news.ts found here.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install dependencies
         run: |
-          WEEK="${{ steps.generate.outputs.week_label }}"
-          DRAFT_ID="${{ steps.generate.outputs.draft_id }}"
-          BRANCH="news/auto-${WEEK}-${GITHUB_RUN_ID}"
+          npm ci
+          npm ci --prefix server
+          npx playwright install --with-deps chromium
 
+      - name: Render news.ts (database is only read)
+        working-directory: server
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run publish-news
+
+      - name: Build the site with the new entry
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      # Starts again from main's news.ts so the removal check is a real one,
+      # then makes sure that what will be merged is what was built.
+      - name: Save to the database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cp src/data/news.ts "$RUNNER_TEMP/built-news.ts"
+          git checkout -- src/data/news.ts
+          npm run publish-news --prefix server -- --apply
+          if ! cmp "$RUNNER_TEMP/built-news.ts" src/data/news.ts; then
+            echo "::error::The draft or content_news changed during the build, so the result was never built"
+            exit 1
+          fi
+
+      - name: Open pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="news/publish-${WEEK}"
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          # Nothing else: the build also rewrites files such as sitemap.xml.
+          git add src/data/news.ts
+          git commit -m "content: publish weekly news ${WEEK}"
+          gh auth setup-git
+          # An earlier attempt may have left this branch and its PR behind.
+          git push --force origin "HEAD:refs/heads/${branch}"
 
-          mkdir -p .news-drafts
-          echo "$WEEK" > ".news-drafts/${WEEK}.txt"
-          git add ".news-drafts/${WEEK}.txt"
-          git commit -m "news: 本週量子新聞草稿已就緒 ${WEEK}"
-          git push origin "$BRANCH"
+          number=$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            {
+              echo "本週量子週報 ${WEEK}，已通過 publish_gate 檢查與網站 build，由 workflow 自動合併。"
+              echo
+              echo "- 草稿 id：\`${NEWS_DRAFT_ID}\`"
+              echo "- 執行紀錄：${RUN_URL}"
+              echo
+              echo "撤下這一期：Revert 此 PR，並到 /admin 把同一筆 News 取消發布。"
+            } > "$RUNNER_TEMP/pr_body.md"
+            url=$(gh pr create --base main --head "$branch" \
+              --title "content: publish weekly news ${WEEK}" \
+              --body-file "$RUNNER_TEMP/pr_body.md")
+            number="${url##*/}"
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-          {
-            echo "## 本週量子新聞草稿已就緒"
-            echo ""
-            echo "**草稿 ID**：\`${DRAFT_ID}\`"
-            echo "**週次**：${WEEK}"
-            echo ""
-            echo "### 下一步"
-            echo "1. 到 [Admin → News](https://mrama.org/admin) 審核草稿"
-            echo "2. 修改標題或內容（如果需要）"
-            echo "3. 按「核准並發布」，會另開一個 PR 發布到網站"
-            echo ""
-            echo "此 PR 僅作為通知用途，可直接 merge 或 close。"
-          } > /tmp/pr_body.md
+      - name: Merge pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          # GitHub needs a moment to work out whether a new PR can be merged.
+          for attempt in 1 2 3 4 5; do
+            sleep $((attempt * 5))
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA" || true
+            if [ "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" = "MERGED" ]; then
+              echo "已合併 PR #${PR}（${WEEK}）" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::Could not merge PR #${PR}; check the branch rules of main"
+          exit 1
 
-          gh pr create \
-            --title "news: 本週量子新聞草稿 ${WEEK}" \
-            --body-file /tmp/pr_body.md \
-            --base main \
-            --head "$BRANCH" \
-            --label "auto-draft"
+      - name: Explain how to resume
+        if: failure()
+        run: |
+          echo "::error::Weekly news ${WEEK} was not published. Fix the cause, then run this workflow on main with draft_id=${NEWS_DRAFT_ID}"
+
+  # A merge made with GITHUB_TOKEN does not start deploy.yml, so start it here.
+  # Its own job, so that "Re-run failed jobs" repeats only the deployment.
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Trigger deploy
+        id: trigger
+        run: |
+          since=$(date -u -d '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run deploy.yml --ref main
+          for _ in $(seq 12); do
+            sleep 5
+            id=$(gh run list --workflow deploy.yml --event workflow_dispatch --branch main \
+              --created ">=$since" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ]; then
+              echo "run_id=$id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::deploy.yml did not start"
+          exit 1
+
+      - name: Wait for deploy
+        env:
+          RUN_ID: ${{ steps.trigger.outputs.run_id }}
+        run: |
+          while true; do
+            result=$(gh run view "$RUN_ID" --json status,conclusion --jq '.status + " " + .conclusion') || result=""
+            case "$result" in
+              "completed success")
+                echo "網站已部署" >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              "completed cancelled")
+                # deploy.yml cancels itself when main moves on; the newer run
+                # contains this brief as well.
+                echo "::warning::Deploy $RUN_ID was replaced by a newer one"
+                exit 0 ;;
+              "completed "*)
+                echo "::error::Deploy $RUN_ID ended with: $result"
+                exit 1 ;;
+            esac
+            sleep 20
+          done
+
+  # A draft exists but was not published: the gate held it, NEWS_AUTOPUBLISH is
+  # off, or the run was forced or draft-only.
+  hold:
+    needs: [generate, publish]
+    if: >-
+      !cancelled()
+      && needs.generate.result == 'success'
+      && needs.generate.outputs.draft_id != ''
+      && needs.publish.result == 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+
+    steps:
+      # TODO(N16): open a `news-review` issue here with the week, draft id,
+      # reasons and /admin link. GATE_REASONS is a JSON array of
+      # {code, where, message} that quotes the draft: keep passing it through
+      # env, never through an expression inside the script.
+      - name: Hold for review
+        env:
+          WEEK: ${{ needs.generate.outputs.week_label }}
+          DRAFT_ID: ${{ needs.generate.outputs.draft_id }}
+          GATE: ${{ needs.generate.outputs.gate }}
+          GATE_REASONS: ${{ needs.generate.outputs.gate_reasons }}
+        run: |
+          jq -r '.[] | "\(.code)  \(.where)"' <<< "$GATE_REASONS"
+          echo "::warning::Weekly news ${WEEK} was not published (gate: ${GATE}). Review draft ${DRAFT_ID} at https://mrama.org/admin"

@@ -22,6 +22,11 @@ def check_existing_draft(supabase: Client, week_label: str) -> dict | None:
     return response.data[0] if response.data else None
 
 
+def get_draft(supabase: Client, draft_id: str) -> dict | None:
+    response = supabase.table("news_drafts").select("*").eq("id", draft_id).limit(1).execute()
+    return response.data[0] if response.data else None
+
+
 def save_draft(supabase: Client, draft: dict) -> str:
     response = supabase.table("news_drafts").insert(draft).execute()
     return response.data[0]["id"]
