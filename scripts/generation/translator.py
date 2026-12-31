@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 
-from scripts.generation.brief import validate_translation
+from scripts.generation.brief import DEEP_DIVE_SUMMARY_MAX_CHARS, SUMMARY_MAX_CHARS, validate_translation
 from scripts.generation.writer import generate_draft
 
 MAX_TRANSLATE_ATTEMPTS = 3
@@ -40,6 +40,10 @@ BRIEF_TRANSLATION_TEMPLATE = """You are translating a finished weekly quantum re
 
 {translation_rules}
 
+PLAIN-TEXT FIELDS
+- summary and deepDiveSummary must stay plain text. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- keep amounts in the "USD 5 million" form and never turn "USD" back into "$". A response that breaks this rule is rejected.
+- In {language_label}, summary must not exceed {summary_max_chars} characters and deepDiveSummary must not exceed {deep_dive_summary_max_chars} characters. If a translation runs long, use more concise wording without dropping a claim or caveat.
+
 SOURCE (English)
 {source_json}
 
@@ -47,6 +51,7 @@ Return one JSON object only, in {language_label}. Do not wrap it in a Markdown c
 {{
   "title": "...",
   "summary": "...",
+  "deepDiveSummary": "...",
   "sections": {{
     "weeklyNews": "...",
     "selectedPapers": "...",
@@ -77,6 +82,8 @@ def build_brief_translation_prompt(canonical: dict, target_language: str) -> str
     return BRIEF_TRANSLATION_TEMPLATE.format(
         language_label=LANGUAGE_LABELS[target_language],
         translation_rules=_rules(target_language),
+        summary_max_chars=SUMMARY_MAX_CHARS,
+        deep_dive_summary_max_chars=DEEP_DIVE_SUMMARY_MAX_CHARS,
         source_json=json.dumps(canonical, ensure_ascii=False, indent=2),
     )
 

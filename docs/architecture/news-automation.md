@@ -127,7 +127,7 @@ reviewed_by, reviewed_at, published_at
   "format": "mrama-weekly-brief-v1",
   "contentType": "markdown",
   "translations": {
-    "zh-TW": { "title": "...", "summary": "...", "sections": { "weeklyNews": "...", "selectedPapers": "...", "literatureDeepDive": "..." } },
+    "zh-TW": { "title": "...", "summary": "...", "deepDiveSummary": "...", "sections": { "weeklyNews": "...", "selectedPapers": "...", "literatureDeepDive": "..." } },
     "en": { ... },
     "fr": { ... }
   }

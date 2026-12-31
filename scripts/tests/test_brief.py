@@ -15,6 +15,7 @@ def _translation() -> dict:
     return {
         "title": "Title",
         "summary": "Summary",
+        "deepDiveSummary": "Deep dive summary",
         "sections": {
             "weeklyNews": "News",
             "selectedPapers": "Papers",
@@ -47,6 +48,23 @@ def test_rejects_an_overlong_summary() -> None:
         parse_generated_translation("fr", json.dumps(translation))
 
 
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_rejects_a_missing_deep_dive_summary(value: str | None) -> None:
+    translation = _translation()
+    translation["deepDiveSummary"] = value
+    with pytest.raises(ValueError, match=r"fr\.deepDiveSummary must be a non-empty string"):
+        parse_generated_translation("fr", json.dumps(translation))
+
+
+def test_limits_the_deep_dive_summary_to_300_characters() -> None:
+    translation = _translation()
+    translation["deepDiveSummary"] = "x" * 300
+    parse_generated_translation("fr", json.dumps(translation))
+    translation["deepDiveSummary"] = "x" * 301
+    with pytest.raises(ValueError, match=r"deepDiveSummary must not exceed 300 characters"):
+        parse_generated_translation("fr", json.dumps(translation))
+
+
 @pytest.mark.parametrize(
     "summary",
     [
@@ -70,10 +88,11 @@ def test_rejects_an_overlong_summary() -> None:
         "The company raised $5 million.",
     ],
 )
-def test_rejects_markup_in_summary(summary: str) -> None:
+@pytest.mark.parametrize("field", ["summary", "deepDiveSummary"])
+def test_rejects_markup_in_plain_text_fields(field: str, summary: str) -> None:
     translation = _translation()
-    translation["summary"] = summary
-    with pytest.raises(ValueError, match=r"en\.summary must be plain text"):
+    translation[field] = summary
+    with pytest.raises(ValueError, match=rf"en\.{field} must be plain text"):
         parse_generated_translation("en", json.dumps(translation))
 
 

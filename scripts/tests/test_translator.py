@@ -9,6 +9,7 @@ from scripts.generation import translator
 CANONICAL_BRIEF = {
     "title": "Title",
     "summary": "Summary",
+    "deepDiveSummary": "Deep dive summary",
     "sections": {
         "weeklyNews": "News",
         "selectedPapers": "Papers",
@@ -33,6 +34,20 @@ def test_build_brief_translation_prompt_includes_source_and_rules() -> None:
     assert "Deep read" in prompt
     assert "French" in prompt
     assert "Never add a claim" in prompt
+
+
+def test_build_brief_translation_prompt_requires_plain_text_summaries() -> None:
+    prompt = translator.build_brief_translation_prompt(CANONICAL_BRIEF, "fr")
+    assert "summary and deepDiveSummary must stay plain text" in prompt
+    assert 'never turn "USD" back into "$"' in prompt
+    assert "deepDiveSummary must not exceed 300 characters" in prompt
+    assert '"deepDiveSummary": "..."' in prompt
+
+
+def test_parse_brief_translation_rejects_a_missing_deep_dive_summary() -> None:
+    brief = {key: value for key, value in CANONICAL_BRIEF.items() if key != "deepDiveSummary"}
+    with pytest.raises(ValueError, match=r"fr\.deepDiveSummary must be a non-empty string"):
+        translator.parse_brief_translation(json.dumps(brief), "fr")
 
 
 def test_build_markdown_translation_prompt_includes_source_and_rules() -> None:

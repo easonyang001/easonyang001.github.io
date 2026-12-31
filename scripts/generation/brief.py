@@ -10,9 +10,11 @@ LANGUAGES = ("zh-TW", "en", "fr")
 SECTION_KEYS = ("weeklyNews", "selectedPapers", "literatureDeepDive")
 TITLE_MAX_CHARS = 200
 SUMMARY_MAX_CHARS = 500
+DEEP_DIVE_SUMMARY_MAX_CHARS = 300
 # Fields shown verbatim on the site (cards, page intros), so any markup would
-# be visible to readers. The matching rule for the model is in prompt.py.
-PLAIN_TEXT_FIELDS = ("summary",)
+# be visible to readers. The matching rules for the model are in prompt.py and
+# translator.py.
+PLAIN_TEXT_FIELDS = ("summary", "deepDiveSummary")
 
 _MARKUP_PATTERNS = (
     ("a link or URL", re.compile(
@@ -57,7 +59,11 @@ def validate_plain_text(label: str, text: str) -> None:
 
 
 def validate_translation(language: str, translation: dict) -> None:
-    for field, max_chars in (("title", TITLE_MAX_CHARS), ("summary", SUMMARY_MAX_CHARS)):
+    for field, max_chars in (
+        ("title", TITLE_MAX_CHARS),
+        ("summary", SUMMARY_MAX_CHARS),
+        ("deepDiveSummary", DEEP_DIVE_SUMMARY_MAX_CHARS),
+    ):
         if not isinstance(translation.get(field), str) or not translation[field].strip():
             raise ValueError(f"Weekly brief {language}.{field} must be a non-empty string")
         if len(translation[field]) > max_chars:

@@ -14,6 +14,7 @@ def _translation_json(*, empty_section: bool = False) -> str:
     translation = {
         "title": "Title",
         "summary": "Summary",
+        "deepDiveSummary": "Deep dive summary",
         "sections": {
             "weeklyNews": "News",
             "selectedPapers": "" if empty_section else "Papers",
