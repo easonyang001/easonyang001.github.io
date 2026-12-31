@@ -19,10 +19,11 @@ PLAIN_TEXT_FIELDS = ("summary", "deepDiveSummary")
 _MARKUP_PATTERNS = (
     ("a link or URL", re.compile(
         r"\[[^\]\n]*\]\s?[(\[]"
-        r"|\b(?:https?|ftp)://|\bmailto:|\bwww\."
+        r"|https?://|\bftp://|\bmailto:|\bwww\."
         r"|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|io|ai|dev)/"
         r"|\b10\.\d{4,9}/\S",
-        re.IGNORECASE,
+        # ASCII, so that \b also matches right after a Chinese character.
+        re.IGNORECASE | re.ASCII,
     )),
     ("HTML", re.compile(r"</?[a-z][^<>]*>|<!--|&(?:#\w+|[a-z]{2,}\d*);", re.IGNORECASE)),
     ("math or a $ sign", re.compile(r"\$|\\[A-Za-z(\[]")),

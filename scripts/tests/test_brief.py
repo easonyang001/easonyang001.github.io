@@ -8,6 +8,7 @@ from scripts.generation.brief import (
     BRIEF_FORMAT,
     assemble_brief,
     parse_generated_translation,
+    validate_plain_text,
 )
 
 
@@ -108,6 +109,19 @@ def test_accepts_plain_text_summary(summary: str) -> None:
     translation = _translation()
     translation["summary"] = summary
     assert parse_generated_translation("en", json.dumps(translation))["summary"] == summary
+
+
+@pytest.mark.parametrize("prefix", ["見", "見：", "（", "，", "。", "「", "é", "x", "_", "1"])
+@pytest.mark.parametrize("scheme", ["https", "http", "HTTPS"])
+def test_rejects_url_after_any_character(prefix: str, scheme: str) -> None:
+    with pytest.raises(ValueError, match="contains a link or URL"):
+        validate_plain_text("zh-TW.summary", f"詳{prefix}{scheme}://example.com")
+
+
+@pytest.mark.parametrize("text", ["見www.example.com", "見example.com/a", "見10.1234/abc"])
+def test_rejects_other_links_glued_to_chinese(text: str) -> None:
+    with pytest.raises(ValueError, match="contains a link or URL"):
+        validate_plain_text("zh-TW.summary", text)
 
 
 def test_sections_may_still_contain_markdown() -> None:
