@@ -80,6 +80,39 @@ Entry order is not compared. The exit code is 0 when the comparison finished
 Tests for the comparison logic use fixtures only. From the repo root:
 `npx vitest run server/scripts`.
 
+## Import the repo content into the database
+
+Makes the `content_*` tables match `src/data/{news,publications,projects,people}.ts`
+so the next publish regenerates the same content. Run locally, from an
+up-to-date checkout of `main`, with the same `DATABASE_URL` as above:
+
+```bash
+cd server
+npm run import-content        # dry run: lists every insert/update, writes nothing
+npm run import-content:apply  # same as passing --apply: writes
+npm run diff-content          # afterwards: should report no differences
+```
+
+- Missing slugs are inserted as `published`. Where both sides differ the repo
+  wins: only the differing columns are updated, and a draft or archived row
+  that the repo still lists becomes `published` again.
+- Publishing writes rows newest first, so file order comes from `created_at`.
+  New rows get a `created_at` that keeps the repo order; an existing row's
+  `created_at` changes only if its order is wrong (shown as 調整順序).
+- No row is ever deleted. Published rows that exist only in the database are
+  listed as a warning, and `diff-content` keeps reporting them: archive them in
+  `/admin` if they should not appear on the site.
+- Everything runs in one transaction, so an error leaves the database
+  unchanged. Running it again makes no changes.
+- The dry run also checks the rows against the tables' `CHECK` constraints. If
+  it reports `content_publications_pub_type_check`, the database still has the
+  constraint from `004_content.sql`, which lacks `Oral Presentation`; update
+  that constraint first.
+
+Two fields have no column. `projects.readMoreUrl` is always published as `null`
+and `people.avatarInitials` is derived from the name; the script warns when the
+repo holds anything else.
+
 ## Endpoints
 
 - `POST /api/login` — `{ username, password }` → `{ token }` (401 on bad
