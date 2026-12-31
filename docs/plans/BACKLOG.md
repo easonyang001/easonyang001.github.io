@@ -126,7 +126,7 @@
 
 ### 第 2 階段：網站端顯示
 
-- [ ] [news] N10 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`）；負責人已同意用 KaTeX — 該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動；渲染在 `sanitizeRichText` 之後，不放寬消毒白名單（`package.json`、新檔 `src/lib/renderMath.ts`、`src/pages/NewsDetailPage.tsx`）
+- [x] [news] N10 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`）；負責人已同意用 KaTeX — 該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動；渲染在 `sanitizeRichText` 之後，不放寬消毒白名單（`package.json`、新檔 `src/lib/renderMath.ts`、`src/pages/NewsDetailPage.tsx`）
 - [ ] [news] N11 詳細頁摘要與正文開頭相同時不顯示摘要 — 3 筆精讀同一段出現兩次（`NewsDetailPage.tsx:80`） — 三個 `weekly-quantum-paper-deep-dive-*` 頁面的導言段不存在或不等於正文第一段；其他文章的摘要照常顯示（在 N10 之後，同檔）
 - [ ] [news][簡單] N12 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — `npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`（`scripts/prerender.mjs`；在 N10 之後）
 
@@ -159,6 +159,8 @@
 - [ ] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
 - [ ] [news] N28 文中 arXiv 編號必須在來源內 — 只寫編號、沒連結的論文目前不檢查（N13 回報） — `publish_gate` 擷取 `arXiv:XXXX.XXXXX` / `XXXX.XXXXX` 樣式，不在本週來源就 hold；有測試
 - [ ] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
+- [ ] [news][簡單] N30 修好 W33 中文版損壞的公式 — 已發布資料的反斜線沒跳脫：`\text` 變成 Tab＋ext、`\rangle` 變成換行＋angle，KaTeX 無法解析（N10 回報） — `src/data/news.ts` 該筆的公式字串還原成正確 TeX；W33 中文版 `.katex` ≥ 2、殘留 `$` 原始碼 0
+- [ ] [news][簡單] N31 發布檢查擋下公式裡的控制字元 — 同上，生成端沒發現 JSON 跳脫錯誤 — `publish_gate` 在公式內偵測 Tab／換頁／換行等控制字元就 hold；有測試
 
 ## F. 後台介面
 
