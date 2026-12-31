@@ -1,13 +1,17 @@
-import { safeLinkHref } from "../safeLink.ts";
+import {
+  isCalendarDate,
+  isEmail,
+  isSlug,
+  isYear,
+  MAX_YEAR,
+  MIN_YEAR,
+  safeLinkHref,
+} from "../../../server/src/contentRules.ts";
 import type { ContentType } from "./content.ts";
 import { CONTENT_TYPES, type FieldSpec } from "./contentFields.ts";
 
 /** Error message per field key. A field without an error has no entry. */
 export type FieldErrors = Record<string, string>;
-
-const SLUG_RE = /^[a-z0-9-]+$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const REQUIRED = "此欄位為必填";
 
@@ -23,27 +27,27 @@ function validateField(field: FieldSpec, value: unknown): string | null {
   }
 
   if (value === undefined || value === null || value === "") return field.required ? REQUIRED : null;
-  if (field.kind === "number") return Number.isInteger(value) ? null : "請輸入整數";
+  // Every number field is a year.
+  if (field.kind === "number") return isYear(value) ? null : `請輸入 ${MIN_YEAR} 到 ${MAX_YEAR} 之間的整數年份`;
   if (typeof value !== "string") return "請輸入文字";
   if (field.required && !value.trim()) return REQUIRED;
 
-  if (field.slugify && !SLUG_RE.test(value)) return "只能使用小寫英文字母、數字與連字號（-）";
-  if (field.kind === "date" && !DATE_RE.test(value)) return "日期格式須為 YYYY-MM-DD";
+  if (field.slugify && !isSlug(value)) return "只能使用小寫英文字母、數字與連字號（-）";
+  if (field.kind === "date" && !isCalendarDate(value)) return "請輸入實際存在的日期，格式為 YYYY-MM-DD";
   if (field.maxLength !== undefined && value.length > field.maxLength) {
     return `最多 ${field.maxLength} 個字元，目前 ${value.length} 個`;
   }
   if ((field.format === "url" || field.kind === "image") && !safeLinkHref(value)) {
     return "請輸入 https:// 開頭的網址，或以 / 開頭的站內路徑；沒有連結請留空";
   }
-  if (field.format === "email" && !EMAIL_RE.test(value)) return "請輸入有效的電子郵件地址";
+  if (field.format === "email" && !isEmail(value)) return "請輸入有效的電子郵件地址";
   return null;
 }
 
 /**
- * Checks a content item before it is sent. Everything `validate` in
- * server/src/routes/content.ts rejects is rejected here too; the URL and email
- * format checks exist only here. server/test/contentValidation.test.ts runs
- * both sides on the same fixtures.
+ * Checks a content item before it is sent, by the same rules as `validate` in
+ * server/src/routes/content.ts. server/test/contentValidation.test.ts runs both
+ * sides on the same fixtures.
  */
 export function validateContent(type: ContentType, values: Record<string, unknown>): FieldErrors {
   const errors: FieldErrors = {};

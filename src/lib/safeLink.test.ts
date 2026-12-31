@@ -25,6 +25,8 @@ describe("safeLinkHref", () => {
     expect(safeLinkHref("javascript:alert(1)")).toBeNull();
     expect(safeLinkHref("//evil.example.com/x")).toBeNull();
     expect(safeLinkHref("papers/a.pdf")).toBeNull();
+    expect(safeLinkHref("https:papers/a.pdf")).toBeNull();
+    expect(safeLinkHref("/\t/evil.example.com")).toBeNull();
     expect(safeLinkHref("C:\\Users\\x\\paper.pdf")).toBeNull();
   });
 });

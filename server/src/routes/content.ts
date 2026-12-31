@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
+import { isCalendarDate, isEmail, isSlug, isYear, MAX_YEAR, MIN_YEAR, safeLinkHref } from "../contentRules.js";
 import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import {
@@ -15,9 +16,6 @@ import {
   type PublicationRow,
 } from "../contentConverters.js";
 
-const SLUG_RE = /^[a-z0-9-]+$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function isNonEmptyString(v: unknown, max?: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && (max === undefined || v.length <= max);
 }
@@ -27,8 +25,12 @@ function isOptionalString(v: unknown): v is string | null | undefined {
 function isStringArray(v: unknown): v is string[] {
   return v === undefined || (Array.isArray(v) && v.every((x) => typeof x === "string"));
 }
-function isInt(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v);
+/** The form sends "" or null for a field left empty. */
+function isOptional(v: unknown, isValid: (text: string) => boolean): boolean {
+  return v === undefined || v === null || v === "" || (typeof v === "string" && isValid(v));
+}
+function isOptionalUrl(v: unknown): boolean {
+  return isOptional(v, (text) => safeLinkHref(text) !== null);
 }
 function isOneOf<T extends string>(v: unknown, options: readonly T[]): v is T {
   return typeof v === "string" && (options as readonly string[]).includes(v);
@@ -80,16 +82,16 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.news_id) || !SLUG_RE.test(b.news_id)) errors.push("news_id must be a lowercase-hyphen slug");
-      if (!isNonEmptyString(b.date) || !DATE_RE.test(b.date as string)) errors.push("date must be YYYY-MM-DD");
+      if (!isNonEmptyString(b.news_id) || !isSlug(b.news_id)) errors.push("news_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.date) || !isCalendarDate(b.date)) errors.push("date must be a real date in YYYY-MM-DD format");
       if (!isOneOf(b.category, NEWS_CATEGORIES)) errors.push("category is invalid");
       if (!isNonEmptyString(b.title, 200)) errors.push("title must be 1-200 characters");
       if (!isNonEmptyString(b.summary, 500)) errors.push("summary must be 1-500 characters");
       if (!isOptionalString(b.content)) errors.push("content must be a string");
-      if (!isOptionalString(b.cover_image_url)) errors.push("cover_image_url must be a string");
+      if (!isOptionalUrl(b.cover_image_url)) errors.push("cover_image_url must be an https:// URL or a path starting with /");
       if (!isOptionalString(b.related_project_id)) errors.push("related_project_id must be a string");
       if (!isOptionalString(b.related_publication_id)) errors.push("related_publication_id must be a string");
-      if (!isOptionalString(b.external_url)) errors.push("external_url must be a string");
+      if (!isOptionalUrl(b.external_url)) errors.push("external_url must be an https:// URL or a path starting with /");
       return errors;
     },
     sanitize: (b) => ({ ...b, content: typeof b.content === "string" ? sanitizeRichText(b.content) : b.content }),
@@ -113,12 +115,12 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.project_id) || !SLUG_RE.test(b.project_id)) errors.push("project_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.project_id) || !isSlug(b.project_id)) errors.push("project_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.title)) errors.push("title is required");
-      if (!isInt(b.year)) errors.push("year must be an integer");
+      if (!isYear(b.year)) errors.push(`year must be an integer from ${MIN_YEAR} to ${MAX_YEAR}`);
       if (!isOneOf(b.project_status, PROJECT_STATUSES)) errors.push("project_status is invalid");
       if (!isNonEmptyString(b.summary)) errors.push("summary is required");
-      if (!isOptionalString(b.cover_image_url)) errors.push("cover_image_url must be a string");
+      if (!isOptionalUrl(b.cover_image_url)) errors.push("cover_image_url must be an https:// URL or a path starting with /");
       if (!isStringArray(b.technologies)) errors.push("technologies must be an array of strings");
       if (!isStringArray(b.research_areas)) errors.push("research_areas must be an array of strings");
       return errors;
@@ -149,14 +151,19 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.person_id) || !SLUG_RE.test(b.person_id)) errors.push("person_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.person_id) || !isSlug(b.person_id)) errors.push("person_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.name)) errors.push("name is required");
       if (!isStringArray(b.roles)) errors.push("roles must be an array of strings");
       if (!isStringArray(b.research_interests)) errors.push("research_interests must be an array of strings");
       if (!isOptionalString(b.biography)) errors.push("biography must be a string");
       if (!isOptionalString(b.location_country)) errors.push("location_country must be a string");
       if (!isOptionalString(b.location_city)) errors.push("location_city must be a string");
-      if (!isOptionalString(b.email)) errors.push("email must be a string");
+      if (!isOptionalUrl(b.avatar_url)) errors.push("avatar_url must be an https:// URL or a path starting with /");
+      if (!isOptional(b.email, isEmail)) errors.push("email must be an email address");
+      if (!isOptionalUrl(b.github_url)) errors.push("github_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.scholar_url)) errors.push("scholar_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.linkedin_url)) errors.push("linkedin_url must be an https:// URL or a path starting with /");
+      if (!isOptionalString(b.orcid)) errors.push("orcid must be a string");
       return errors;
     },
     sanitize: (b) => b,
@@ -185,12 +192,18 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.pub_id) || !SLUG_RE.test(b.pub_id)) errors.push("pub_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.pub_id) || !isSlug(b.pub_id)) errors.push("pub_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.title)) errors.push("title is required");
-      if (!isInt(b.year)) errors.push("year must be an integer");
+      if (!isYear(b.year)) errors.push(`year must be an integer from ${MIN_YEAR} to ${MAX_YEAR}`);
       if (!isOneOf(b.pub_type, PUB_TYPES)) errors.push("pub_type is invalid");
       if (b.pub_status !== undefined && !isOneOf(b.pub_status, PUB_STATUSES)) errors.push("pub_status is invalid");
       if (!isStringArray(b.authors)) errors.push("authors must be an array of strings");
+      if (!isOptionalString(b.venue)) errors.push("venue must be a string");
+      if (!isOptionalString(b.abstract)) errors.push("abstract must be a string");
+      if (!isOptionalUrl(b.pdf_url)) errors.push("pdf_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.doi)) errors.push("doi must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.code_url)) errors.push("code_url must be an https:// URL or a path starting with /");
+      if (!isOptionalString(b.bibtex)) errors.push("bibtex must be a string");
       if (!isStringArray(b.keywords)) errors.push("keywords must be an array of strings");
       if (!isStringArray(b.research_areas)) errors.push("research_areas must be an array of strings");
       return errors;

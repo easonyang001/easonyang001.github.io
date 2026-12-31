@@ -21,14 +21,15 @@ describe("validateContent", () => {
     for (const v of ["Upper", "a b", "a_b", "中文"]) expect(errorFor("news", "news_id", v)).toContain("小寫英文字母");
   });
 
-  it("date: YYYY-MM-DD", () => {
+  it("date: a real day as YYYY-MM-DD", () => {
     expect(errorFor("news", "date", "2026-12-31")).toBeUndefined();
-    for (const v of ["2026/12/31", "2026-1-1"]) expect(errorFor("news", "date", v)).toContain("YYYY-MM-DD");
+    for (const v of ["2026/12/31", "2026-1-1", "2026-13-45", "2026-02-30"]) expect(errorFor("news", "date", v)).toContain("YYYY-MM-DD");
   });
 
-  it("year: an integer", () => {
+  it("year: a required integer from 1900 to 2100", () => {
     expect(errorFor("projects", "year", 2026)).toBeUndefined();
-    for (const v of [2026.5, NaN, "2026"]) expect(errorFor("projects", "year", v)).toBe("請輸入整數");
+    for (const v of [2026.5, NaN, "2026", 0, 1899, 2101]) expect(errorFor("projects", "year", v)).toContain("整數年份");
+    for (const v of ["", null, undefined]) expect(errorFor("projects", "year", v)).toBe("此欄位為必填");
   });
 
   it("length: news title 200, news summary 500", () => {

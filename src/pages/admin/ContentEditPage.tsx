@@ -148,7 +148,7 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
                 <input
                   type="number"
                   value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: Number(e.target.value) })}
+                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value === "" ? null : Number(e.target.value) })}
                   className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
                 />
               ) : field.kind === "date" ? (

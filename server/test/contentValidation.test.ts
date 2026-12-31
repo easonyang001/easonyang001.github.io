@@ -5,6 +5,9 @@ import jwt from "jsonwebtoken";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContentType } from "../../src/lib/admin/content.ts";
 import { validateContent } from "../../src/lib/admin/validation.ts";
+import { REPO } from "../scripts/contentDb.js";
+import { CONTENT_TYPES } from "../scripts/contentDiff.js";
+import { itemToRow } from "../scripts/contentImport.js";
 
 // Runs the same bodies through the admin form's validator and the real POST
 // route. No database: fetch is replaced and only answers the insert.
@@ -82,23 +85,37 @@ const VALID: Record<ContentType, Body> = {
 const SLUGS = ["a-1", "", " ", "Upper", "a b", "a_b", "a\n", null, undefined, 5];
 const TEXTS = ["a", "", "   ", null, undefined, 5];
 const OPTIONAL_TEXTS = ["a", "", null, undefined, 5];
-const EMPTY_OR_NOT_TEXT = ["", null, undefined, 5];
-const YEARS = [2026, 0, -1, 2026.5, "2026", "", null, undefined];
+const URLS = [
+  "https://example.org/a",
+  "/lab",
+  "None",
+  "http://example.org",
+  "file:///a",
+  "//example.org",
+  "javascript:alert(1)",
+  "https:example.org",
+  "   ",
+  "",
+  null,
+  undefined,
+  5,
+];
+const YEARS = [2026, 1900, 1899, 2100, 2101, 0, -1, 2026.5, "2026", "", null, undefined];
 const LISTS = [[], ["a"], ["a", 1], "a", null, undefined];
 
 /** Values tried one field at a time on an otherwise valid item. */
 const CASES: Record<ContentType, Record<string, unknown[]>> = {
   news: {
     news_id: SLUGS,
-    date: ["2026-12-31", "2026/12/31", "2026-1-1", "31-12-2026", "", null, undefined, 20261231],
+    date: ["2026-12-31", "2026/12/31", "2026-1-1", "2028-02-29", "2026-02-29", "2026-02-30", "2026-13-45", "2026-00-10", "0000-01-01", "31-12-2026", "", null, undefined, 20261231],
     category: ["Publication", "Research Update", "Project", "Announcement", "Event", "event", "", null, undefined],
     title: [...TEXTS, "a".repeat(200), "a".repeat(201)],
     summary: [...TEXTS, "a".repeat(500), "a".repeat(501)],
     content: OPTIONAL_TEXTS,
-    cover_image_url: EMPTY_OR_NOT_TEXT,
+    cover_image_url: URLS,
     related_project_id: OPTIONAL_TEXTS,
     related_publication_id: OPTIONAL_TEXTS,
-    external_url: EMPTY_OR_NOT_TEXT,
+    external_url: URLS,
   },
   projects: {
     project_id: SLUGS,
@@ -106,7 +123,7 @@ const CASES: Record<ContentType, Record<string, unknown[]>> = {
     year: YEARS,
     project_status: ["Active", "Completed", "On Hold", "Paused", "", null, undefined],
     summary: [...TEXTS, "a".repeat(501)],
-    cover_image_url: EMPTY_OR_NOT_TEXT,
+    cover_image_url: URLS,
     technologies: LISTS,
     research_areas: LISTS,
   },
@@ -116,7 +133,12 @@ const CASES: Record<ContentType, Record<string, unknown[]>> = {
     roles: LISTS,
     biography: OPTIONAL_TEXTS,
     research_interests: LISTS,
-    email: EMPTY_OR_NOT_TEXT,
+    avatar_url: URLS,
+    email: ["a@example.org", "None", "a@b", "a b@example.org", "", null, undefined, 5],
+    github_url: URLS,
+    scholar_url: URLS,
+    linkedin_url: URLS,
+    orcid: OPTIONAL_TEXTS,
     location_country: OPTIONAL_TEXTS,
     location_city: OPTIONAL_TEXTS,
   },
@@ -139,29 +161,17 @@ const CASES: Record<ContentType, Record<string, unknown[]>> = {
       undefined,
     ],
     pub_status: ["Published", "Under Review", "Accepted", "Preprint", "Draft", "", null, undefined],
+    venue: OPTIONAL_TEXTS,
+    abstract: OPTIONAL_TEXTS,
+    pdf_url: URLS,
+    doi: URLS,
+    code_url: URLS,
+    bibtex: OPTIONAL_TEXTS,
     authors: LISTS,
     keywords: LISTS,
     research_areas: LISTS,
   },
 };
-
-/**
- * Values the form rejects but the server still accepts. If the server gains
- * one of these rules, this list fails: move the case up to CASES.
- */
-const FORM_ONLY: [ContentType, string, unknown[]][] = [
-  ["news", "external_url", ["None", "file:///a", "http://example.org"]],
-  ["news", "cover_image_url", ["None"]],
-  ["projects", "cover_image_url", ["None"]],
-  ["people", "avatar_url", ["None"]],
-  ["people", "github_url", ["None"]],
-  ["people", "scholar_url", ["None"]],
-  ["people", "linkedin_url", ["None"]],
-  ["people", "email", ["None"]],
-  ["publications", "pdf_url", ["None", "file:///a", "http://example.org"]],
-  ["publications", "doi", ["None"]],
-  ["publications", "code_url", ["None"]],
-];
 
 const realFetch = globalThis.fetch;
 const token = jwt.sign({ sub: "1", username: "tester" }, env.JWT_SECRET);
@@ -221,12 +231,29 @@ describe.each(Object.keys(VALID) as ContentType[])("%s: form and server validati
   });
 });
 
-describe("format rules only the form has", () => {
-  it.each(FORM_ONLY)("%s.%s", async (type, key, values) => {
+describe("rules both sides enforce", () => {
+  it.each<[ContentType, string, unknown[]]>([
+    ["news", "date", ["2026-13-45", "2026-02-30", "2026-02-29", "0000-01-01"]],
+    ["news", "external_url", ["None", "file:///a", "http://example.org"]],
+    ["projects", "year", [0, 1899, 2101, "", null]],
+    ["people", "email", ["None", "a@b"]],
+    ["publications", "year", [0, 1899, 2101, "", null]],
+    ["publications", "doi", ["10.1000/xyz"]],
+  ])("rejects bad %s.%s", async (type, key, values) => {
     for (const value of values) {
       const body = { ...VALID[type], [key]: value };
-      expect(formErrors(type, body)).toEqual([key]);
-      expect(await serverErrors(type, body)).toEqual([]);
+      expect(formErrors(type, body), JSON.stringify(value)).toEqual([key]);
+      expect(await serverErrors(type, body), JSON.stringify(value)).toEqual([key]);
     }
+  });
+});
+
+describe("what src/data/*.ts holds today stays valid", () => {
+  const entries = CONTENT_TYPES.flatMap((type) => REPO[type].map((item) => [type, item.slug, item] as const));
+
+  it.each(entries)("%s: %s", async (type, _slug, item) => {
+    const row = itemToRow(type, item);
+    expect(formErrors(type, row)).toEqual([]);
+    expect(await serverErrors(type, row)).toEqual([]);
   });
 });
