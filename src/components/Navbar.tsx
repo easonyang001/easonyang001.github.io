@@ -216,7 +216,7 @@ export default function Navbar() {
       initial={reduceMotion ? false : { opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
-      className={`fixed top-0 z-50 w-full transition-all duration-200 ${
+      className={`fixed top-0 z-50 w-full transition-[background-color,border-color] duration-200 ${
         scrolled
           ? "border-b border-border bg-background/80 backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
