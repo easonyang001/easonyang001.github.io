@@ -10,6 +10,7 @@ import {
   nextIncompleteLab,
   readCompletedLabs,
   readLabProgress,
+  saveLabStep,
   subscribeLabProgress,
   writeLabProgress,
 } from "./progress.ts";
@@ -105,6 +106,14 @@ describe("lab progress", () => {
     completeLab("system-recovery");
     expect(readLabProgress("vqc")).toEqual({ stepIndex: 3, completed: true });
     expect(readLabProgress("system-recovery")).toEqual({ stepIndex: 0, completed: true });
+  });
+
+  it("keeps completion when a mission is restarted", () => {
+    saveLabStep("vqc", 2, false);
+    expect(readLabProgress("vqc")).toEqual({ stepIndex: 2, completed: false });
+    saveLabStep("vqc", 4, true);
+    saveLabStep("vqc", 0, false);
+    expect(readLabProgress("vqc")).toEqual({ stepIndex: 0, completed: true });
   });
 
   it("finds the first unfinished tool in path order", () => {

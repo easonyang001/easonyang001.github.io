@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
+import { saveLabStep } from "../lib/lab/progress.ts";
 
 export interface NarrativeHook {
   analogy: string;
@@ -531,10 +532,7 @@ export default function LabNarrative({
 
   useEffect(() => {
     if (!config.labSlug || !mission || !started) return;
-    window.localStorage.setItem(
-      `mrama.lab.${config.labSlug}.progress`,
-      JSON.stringify({ stepIndex, completed: isLastStep })
-    );
+    saveLabStep(config.labSlug, stepIndex, isLastStep);
   }, [config.labSlug, isLastStep, mission, started, stepIndex]);
 
   useEffect(() => {

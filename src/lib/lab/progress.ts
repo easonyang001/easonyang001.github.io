@@ -43,6 +43,11 @@ export function writeLabProgress(slug: string, progress: LabProgress): boolean {
   return true;
 }
 
+/** Saves the mission position. A tool once completed stays completed, e.g. after a restart. */
+export function saveLabStep(slug: string, stepIndex: number, completed: boolean): boolean {
+  return writeLabProgress(slug, { stepIndex, completed: completed || readLabProgress(slug)?.completed === true });
+}
+
 /** Marks a tool finished and keeps any step position already stored. */
 export function completeLab(slug: string): boolean {
   return writeLabProgress(slug, { stepIndex: readLabProgress(slug)?.stepIndex ?? 0, completed: true });
