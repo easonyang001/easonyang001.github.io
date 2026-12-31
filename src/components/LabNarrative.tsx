@@ -224,7 +224,7 @@ function MissionBar({
   onRestart: () => void;
 }) {
   return (
-    <div className="sticky top-4 z-20 mb-6 rounded-panel border border-border bg-background/95 p-4 shadow-[0_16px_50px_rgba(0,0,0,0.28)] backdrop-blur" aria-label="Mission progress">
+    <div className="sticky top-4 z-20 mb-6 rounded-panel border border-border bg-background p-4" aria-label="Mission progress">
       <div className="mb-4 h-1 overflow-hidden bg-border" aria-hidden="true">
         <div
           className="h-full bg-accent transition-[width] duration-300"
