@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export function Segmented({ children }: { children: ReactNode }) {
-  return <div className="flex overflow-hidden rounded-panel border border-border">{children}</div>;
+  return <div className="flex flex-wrap overflow-hidden rounded-panel border border-border">{children}</div>;
 }
 
 export function SegmentedButton({
@@ -16,7 +16,7 @@ export function SegmentedButton({
   return (
     <button
       onClick={onClick}
-      className={`flex-1 whitespace-nowrap border-r border-border px-2 py-2 text-small font-medium transition-colors duration-150 last:border-r-0 ${
+      className={`-mb-px -mr-px flex-1 whitespace-nowrap border-b border-r border-border px-2 py-2 max-md:min-h-11 text-small font-medium transition-colors duration-150 ${
         active ? "bg-accent-subtle text-accent" : "text-text-secondary hover:text-text-primary"
       }`}
     >
