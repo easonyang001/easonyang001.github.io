@@ -81,8 +81,12 @@ any admin-related code.
 - Framer Motion
 - Lucide React
 
-No GSAP, OGL, or Three.js. The project must run `npm install`, `npm run dev`,
-and `npm run build` without errors.
+No GSAP or OGL. **Three.js (`three`, `@react-three/fiber`, `@react-three/drei`)
+is allowed only on `/lab` 3D pages, and only through a lazy-loaded route chunk**
+— it must never end up in the bundle of any non-Lab page. (Owner decision
+2026-12-31: the Lab lobby is a 3D experience; the rest of the site stays
+free of WebGL.) The project must run `npm install`, `npm run dev`, and
+`npm run build` without errors.
 
 ---
 
