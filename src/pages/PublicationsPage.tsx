@@ -209,11 +209,12 @@ export default function PublicationsPage() {
                             <div className="absolute -left-[1.85rem] top-4 h-0.5 w-4 bg-border" />
                             <div className="glass-card p-8">
                               <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
-                                <span>{pub.venue}</span>
-                                <span>&middot;</span>
-                                <span>{pub.type}</span>
-                                <span>&middot;</span>
-                                <span>{pub.status}</span>
+                                {[pub.venue, pub.type, pub.status]
+                                  .filter(
+                                    (part, i, parts): part is NonNullable<typeof part> =>
+                                      !!part && parts.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === i
+                                  )
+                                  .join(" · ")}
                               </div>
 
                               <h3 className="mt-3 text-h3 text-text-primary">{pub.title}</h3>
