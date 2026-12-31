@@ -54,11 +54,11 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
   useSeo({ title, description: summary, path: `/news/${item.slug}` });
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-12 sm:px-8 lg:px-12 lg:pt-16">
+    <div className="section-container section-container--page">
       <Link
         to="/news"
         aria-label="Back to news"
-        className="inline-flex items-center gap-2 text-small font-medium text-text-secondary transition-colors hover:text-text-primary"
+        className="relative inline-flex items-center gap-2 text-small font-medium text-text-secondary transition-colors hover:text-text-primary after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden"
       >
         <ArrowLeft aria-hidden="true" size={17} />
         News
@@ -76,7 +76,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
           <span aria-hidden="true">&middot;</span>
           <span className="text-accent">{item.category}</span>
         </div>
-        <h1 className="mt-4 max-w-4xl text-h1 text-text-primary">{title}</h1>
+        <h1 className="mt-4 max-w-4xl text-h2 md:text-h2-lg text-text-primary">{title}</h1>
         <p className="mt-5 max-w-3xl text-body-lg text-text-secondary">{summary}</p>
         {brief && (
           <div className="mt-8 w-full max-w-sm" aria-label="Article language">
