@@ -13,6 +13,7 @@ import {
   type DraftSummary,
 } from "../lib/admin/content.ts";
 import { useAuth } from "../lib/auth/useAuth.ts";
+import { useSeo } from "../lib/seo/useSeo.ts";
 import ImageUpload from "../components/admin/ImageUpload.tsx";
 import RichTextEditor from "../components/admin/RichTextEditor.tsx";
 import TagInput from "../components/admin/TagInput.tsx";
@@ -92,6 +93,7 @@ function LoginForm({
 }
 
 export default function AdminPage() {
+  useSeo({ title: "後台", path: "/admin", robots: "noindex, nofollow" });
   const { status, error, token, login, logout } = useAuth();
 
   if (status === "checking") {
