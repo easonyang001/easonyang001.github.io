@@ -25,7 +25,7 @@ export default function ToolPageLayout({
   useSeo({ title, description: seoDescription, path });
 
   return (
-    <div className="section-container border-t border-border">
+    <div className="section-container section-container--page border-t border-border">
       <div className="max-w-prose">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1 className={`${eyebrow ? "mt-4" : ""} text-h2 text-text-primary`}>{title}</h1>
