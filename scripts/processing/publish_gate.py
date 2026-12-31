@@ -54,6 +54,15 @@ _URL_TRAILING = ".,;:!?*_~"
 
 _DOI = re.compile(r"(?<![\d.])10\.\d{4,9}/[^\s<>\"'`\[\](){}]+|(?<![A-Za-z0-9-])doi\.org/[^\s<>\"'`\[\](){}]+", re.IGNORECASE)
 
+# 2608.12213v2, or quant-ph/9508027 from before 2007.
+_ARXIV_ID = r"(?:\d{4}\.\d{4,5}|[a-z][a-z-]*(?:\.[a-z]{2})?/\d{7})(?:v\d+)?(?!\d|\.\d)"
+# A bare number may be anything, so an id counts only shortly after "arXiv",
+# which includes arxiv.org addresses, or as the next item of such a list.
+_ARXIV_MENTION = re.compile(
+    rf"(?<![a-z])arxiv[^\d]{{0,20}}?{_ARXIV_ID}(?:[^\d]{{1,8}}?{_ARXIV_ID})*", re.IGNORECASE
+)
+_ARXIV_ID_ONLY = re.compile(_ARXIV_ID, re.IGNORECASE)
+
 _NOT_PEER_REVIEWED = {
     "zh-TW": re.compile(r"(?:未|沒有)[^。；\n]{0,8}(?:同行|同儕|同業)[^。；\n]{0,4}[審評]"),
     "en": re.compile(
@@ -141,6 +150,16 @@ def _find_dois(text: str) -> set[str]:
     return found
 
 
+def _find_arxiv_ids(text: str) -> set[str]:
+    """Return the arXiv ids named in the text, without their version."""
+    text = unicodedata.normalize("NFKC", unquote(html.unescape(text)))
+    return {
+        re.sub(r"v\d+$", "", arxiv_id.lower())
+        for mention in _ARXIV_MENTION.findall(text)
+        for arxiv_id in _ARXIV_ID_ONLY.findall(mention)
+    }
+
+
 def _check_links(texts: list[tuple[str, str]], sources: list[dict]) -> list[dict]:
     allowed = {_normalize_url(source["url"]) for source in sources}
     return [
@@ -157,6 +176,18 @@ def _check_dois(texts: list[tuple[str, str]], sources: list[dict]) -> list[dict]
         _reason("doi_not_in_sources", where, f"DOI 不在本週來源中：{doi}")
         for where, text in texts
         for doi in sorted(_find_dois(text) - allowed)
+    ]
+
+
+def _check_arxiv_ids(texts: list[tuple[str, str]], sources: list[dict]) -> list[dict]:
+    allowed = {arxiv_id for _, text in _strings(sources, "") for arxiv_id in _find_arxiv_ids(text)}
+    for source in sources:
+        if source.get("type") == "arxiv":
+            allowed |= _find_arxiv_ids(f"arXiv:{source.get('id')}")
+    return [
+        _reason("arxiv_id_not_in_sources", where, f"arXiv 編號不在本週來源中：{arxiv_id}")
+        for where, text in texts
+        for arxiv_id in sorted(_find_arxiv_ids(text) - allowed)
     ]
 
 
@@ -372,6 +403,7 @@ def evaluate_draft(draft: dict, published_weeks: Iterable[str] | None = None) ->
         reasons += _check_translations(translations)
         reasons += _check_links(texts, sources)
         reasons += _check_dois(texts, sources)
+        reasons += _check_arxiv_ids(texts, sources)
         reasons += _check_disclaimers(translations, sources)
         reasons += _check_math(texts)
         reasons += _check_math_characters(texts)

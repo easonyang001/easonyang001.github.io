@@ -142,6 +142,50 @@ def test_doi_from_sources_passes(translations):
     assert _codes(draft) == []
 
 
+@pytest.mark.parametrize(
+    ("text", "arxiv_id"),
+    [
+        ("See arXiv:2608.12213.", "2608.12213"),
+        ("見arXiv 2608.12213v2。", "2608.12213"),
+        ("ａｒＸｉｖ：2608.12213", "2608.12213"),
+        ("arXiv 論文編號（2608.12213）", "2608.12213"),
+        ("**arXiv**: `2608.12213`", "2608.12213"),
+        ("arxiv.org/abs/2608.12213", "2608.12213"),
+        ("arxiv.org/pdf/2608.12213v1.pdf", "2608.12213"),
+        ("arXiv:2608.00001 and 2608.12213", "2608.12213"),
+        ("arXiv:quant-ph/9508027", "quant-ph/9508027"),
+        ("arXiv:0704.0001", "0704.0001"),
+    ],
+)
+def test_holds_arxiv_id_outside_sources(translations, text, arxiv_id):
+    translations["fr"]["sections"]["weeklyNews"] = f"{text} {DISCLAIMERS['fr']}"
+    reasons = evaluate_draft(_draft(translations), WEEKS)["reasons"]
+    assert [(r["code"], r["where"]) for r in reasons] == [("arxiv_id_not_in_sources", "fr.sections.weeklyNews")]
+    assert reasons[0]["message"].endswith(f"：{arxiv_id}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "arXiv:2608.00001",
+        "arXiv 2608.00001v2, 2608.00001",
+        "arxiv.org/abs/2608.00002",
+        "Qiskit 2608.12213 and version 1.2.3",
+        "Posted to arXiv on 2026.08.15",
+        "arXiv listed 1234 papers, up 12.5%",
+    ],
+)
+def test_source_arxiv_ids_and_other_numbers_pass(translations, text):
+    assert _codes_with_text(translations, f"{text} {DISCLAIMERS['en']}") == []
+
+
+def test_arxiv_id_matches_a_versioned_source(translations):
+    translations["en"]["sections"]["weeklyNews"] = f"arXiv:2608.00003 {DISCLAIMERS['en']}"
+    draft = _draft(translations)
+    draft["sources"].append({"type": "arxiv", "id": "2608.00003v1", "title": "x", "url": "https://example.org/x"})
+    assert "arxiv_id_not_in_sources" not in _codes(draft)
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("missing", ["first", "second"])
 def test_holds_paper_without_its_own_disclaimer(translations, language, missing):
