@@ -11,37 +11,76 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
+import traceback
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # Allow `python scripts/generate_news.py` to resolve `scripts.*` imports the
 # same way pytest (run from the repo root) does.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.generation.prompt import build_prompts
-from scripts.generation.brief import LANGUAGES, assemble_brief, parse_generated_translation, serialize_brief
-from scripts.generation.writer import generate_draft
-from scripts.processing.dedup import filter_seen
-from scripts.processing.filter import select_top_items
-from scripts.processing.score import score_item
-from scripts.generation.concept import write_concept_of_the_week
-from scripts.generation.critic import review_translation
-from scripts.generation.teacher import write_deep_dive
-from scripts.generation.translator import translate_brief_translation, translate_markdown
-from scripts.research.paper_analyzer import ANALYSIS_MODEL, analyze_paper, compute_analysis_prompt_hash
-from scripts.research.paper_fetcher import fetch_full_text
-from scripts.research.paper_parser import parse_sections
-from scripts.sources.arxiv import fetch_arxiv_papers
-from scripts.sources.google_news import fetch_news_items
-from scripts.storage.supabase_client import (
-    check_existing_draft,
-    get_cached_paper_intelligence,
-    init_supabase_client,
-    mark_as_seen,
-    save_draft,
-    save_paper_intelligence,
-)
+# Which part of the run is executing, so a failure can name it.
+_stage = "import"
+
+
+def _redact(text: str) -> str:
+    """Mask secret values before anything reaches the (public) Actions log."""
+    secrets = set()
+    for name, value in os.environ.items():
+        if re.search(r"KEY|TOKEN|SECRET|PASSWORD|SUPABASE", name.upper()):
+            stripped = value.strip()
+            secrets.update({value, stripped, urlsplit(stripped).netloc if "://" in stripped else ""})
+    for secret in sorted(secrets, key=len, reverse=True):
+        if len(secret) >= 6:
+            text = text.replace(secret, "***")
+    # Secret-shaped strings that did not come from the environment verbatim.
+    text = re.sub(r"\b(sk-[\w*-]{6,}|sb_secret_[\w-]+|eyJ[\w-]+\.[\w-]+\.[\w-]+)", "***", text)
+    text = re.sub(r"(Bearer\s+)[^\s'\"]+", r"\1***", text)
+    text = re.sub(r"(\w+://)[^/\s'\"@]+@", r"\1***@", text)
+    return re.sub(r"(https?://[^\s'\"?#]+)[?#][^\s'\"]*", r"\1?***", text)
+
+
+def _report_failure(error: BaseException) -> None:
+    """Print the redacted traceback plus a one-line cause naming the stage."""
+    print(_redact("".join(traceback.format_exception(error))), file=sys.stderr, flush=True)
+    cause = " ".join(_redact(f"{type(error).__name__}: {error}").split())
+    line = f"News automation failed at stage [{_stage}]: {cause}"
+    print(line, file=sys.stderr, flush=True)
+    if os.environ.get("GITHUB_ACTIONS"):
+        # Workflow commands treat % as an escape character.
+        print("::error::" + line.replace("%", "%25"), flush=True)
+
+
+try:
+    from scripts.generation.prompt import build_prompts
+    from scripts.generation.brief import LANGUAGES, assemble_brief, parse_generated_translation, serialize_brief
+    from scripts.generation.writer import generate_draft
+    from scripts.processing.dedup import filter_seen
+    from scripts.processing.filter import select_top_items
+    from scripts.processing.score import score_item
+    from scripts.generation.concept import write_concept_of_the_week
+    from scripts.generation.critic import review_translation
+    from scripts.generation.teacher import write_deep_dive
+    from scripts.generation.translator import translate_brief_translation, translate_markdown
+    from scripts.research.paper_analyzer import ANALYSIS_MODEL, analyze_paper, compute_analysis_prompt_hash
+    from scripts.research.paper_fetcher import fetch_full_text
+    from scripts.research.paper_parser import parse_sections
+    from scripts.sources.arxiv import fetch_arxiv_papers
+    from scripts.sources.google_news import fetch_news_items
+    from scripts.storage.supabase_client import (
+        check_existing_draft,
+        get_cached_paper_intelligence,
+        init_supabase_client,
+        mark_as_seen,
+        save_draft,
+        save_paper_intelligence,
+    )
+except Exception as error:  # noqa: BLE001 -- a broken dependency must say so in the log
+    _report_failure(error)
+    sys.exit(1)
 
 GENERATION_MODEL = "gpt-4o-mini"
 MAX_BRIEF_ATTEMPTS = 3
@@ -220,6 +259,8 @@ def _build_qa_report(brief: dict, papers: list[dict], news: list[dict], deep_div
 
 
 def main() -> int:
+    global _stage
+    _stage = "setup"
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true")
@@ -228,6 +269,7 @@ def main() -> int:
     week_label = get_week_label()
     supabase = None
     if not args.dry_run:
+        _stage = "Supabase connect"
         supabase = init_supabase_client()
 
         existing = check_existing_draft(supabase, week_label)
@@ -235,8 +277,11 @@ def main() -> int:
             print(f"本週草稿已存在（{week_label}），跳過。使用 --force 強制重新生成。")
             return 0
 
+    _stage = "arXiv"
     papers = fetch_arxiv_papers(days_back=7)
+    _stage = "Google News"
     news = fetch_news_items()
+    _stage = "scoring"
 
     for paper in papers:
         paper["score"] = score_item(paper, ["title", "abstract"])
@@ -244,6 +289,7 @@ def main() -> int:
         item["score"] = score_item(item, ["title", "snippet"])
 
     if supabase is not None and not args.force:
+        _stage = "Supabase dedup"
         papers = filter_seen(papers, supabase)
         news = filter_seen(news, supabase)
 
@@ -256,6 +302,7 @@ def main() -> int:
         print(f"Dry run 完成。選出 {len(selected['papers'])} 篇論文、{len(selected['news'])} 則新聞。")
         return 0
 
+    _stage = "OpenAI"
     deep_dive = None
     deep_dive_title = ""
     deep_dive_arxiv_id = None
@@ -281,6 +328,7 @@ def main() -> int:
 
     title = brief["translations"]["zh-TW"]["title"]
 
+    _stage = "Supabase save"
     assert supabase is not None
     draft_id = save_draft(
         supabase,
@@ -310,9 +358,13 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":
+def run() -> int:
     try:
-        sys.exit(main())
-    except Exception as error:  # noqa: BLE001 -- report a concise failure before exiting non-zero
-        print(f"News automation failed: {error}", file=sys.stderr)
-        sys.exit(1)
+        return main()
+    except Exception as error:  # noqa: BLE001 -- report the cause before exiting non-zero
+        _report_failure(error)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(run())

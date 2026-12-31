@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 
 import pytest
@@ -324,3 +326,51 @@ def test_generate_valid_brief_propagates_a_translation_failure(monkeypatch) -> N
 
     with pytest.raises(ValueError, match="translation refused"):
         generate_news._generate_valid_brief({"zh-TW": "zh-TW prompt", "en": "en prompt", "fr": "fr prompt"})
+
+
+@pytest.mark.parametrize(
+    ("target", "stage"),
+    [
+        ("init_supabase_client", "Supabase connect"),
+        ("fetch_arxiv_papers", "arXiv"),
+        ("build_prompts", "OpenAI"),
+    ],
+)
+def test_failure_prints_traceback_and_stage_without_secrets(monkeypatch, capsys, target, stage) -> None:
+    fake_key = "fake-service-key-123456"
+    fake_url = "https://fakeproject.supabase.co"
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", fake_key)
+    monkeypatch.setenv("SUPABASE_URL", fake_url)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+
+    def fail(*args, **kwargs):
+        raise RuntimeError(f"boom 100%\n{fake_key} fakeproject.supabase.co sk-abcdef123456 https://x.test/a?key=hidden")
+
+    monkeypatch.setattr(sys, "argv", ["generate_news.py", "--force"])
+    monkeypatch.setattr(generate_news, "init_supabase_client", lambda: object())
+    monkeypatch.setattr(generate_news, "check_existing_draft", lambda supabase, week: None)
+    monkeypatch.setattr(generate_news, "fetch_arxiv_papers", lambda days_back: [])
+    monkeypatch.setattr(generate_news, "fetch_news_items", lambda: [])
+    monkeypatch.setattr(generate_news, "select_top_items", lambda papers, news: {"papers": [], "news": []})
+    monkeypatch.setattr(generate_news, target, fail)
+
+    assert generate_news.run() == 1
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    assert "Traceback (most recent call last)" in captured.err
+    assert f"::error::News automation failed at stage [{stage}]: RuntimeError: boom 100%25" in captured.out
+    for secret in (fake_key, "fakeproject", "sk-abcdef", "key=hidden"):
+        assert secret not in output
+
+
+def test_import_failure_prints_traceback_and_stage(tmp_path) -> None:
+    (tmp_path / "supabase.py").write_text("raise ImportError('broken dependency')\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": str(tmp_path), "GITHUB_ACTIONS": "true"}
+
+    result = subprocess.run(
+        [sys.executable, generate_news.__file__, "--dry-run"], env=env, capture_output=True, text=True
+    )
+
+    assert result.returncode == 1
+    assert "Traceback (most recent call last)" in result.stderr
+    assert "::error::News automation failed at stage [import]: ImportError: broken dependency" in result.stdout
