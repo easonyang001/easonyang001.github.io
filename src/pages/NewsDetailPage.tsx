@@ -6,6 +6,7 @@ import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
+import { leadRepeatsBody } from "../lib/news/leadRepeatsBody.ts";
 import { renderMath } from "../lib/news/renderMath.ts";
 import {
   parseWeeklyBrief,
@@ -81,6 +82,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
   const translation = brief?.translations[language];
   const title = translation?.title ?? item.title;
   const summary = toPlainText(translation?.summary ?? item.summary);
+  const showLead = !leadRepeatsBody(summary, translation?.sections.weeklyNews ?? item.content ?? "");
 
   useSeo({ title, description: summary, path: `/news/${item.slug}` });
 
@@ -108,7 +110,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
           <span className="text-accent">{item.category}</span>
         </div>
         <h1 className="mt-4 max-w-4xl text-h2 md:text-h2-lg text-text-primary">{title}</h1>
-        <p className="mt-5 max-w-prose text-body-lg text-text-secondary">{summary}</p>
+        {showLead && <p className="mt-5 max-w-prose text-body-lg text-text-secondary">{summary}</p>}
         {brief && (
           <div className="mt-8 w-full max-w-sm" aria-label="Article language">
             <Segmented>
