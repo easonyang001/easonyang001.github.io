@@ -31,6 +31,8 @@ let mainFile: string | null = null;
 /** Content committed to the PR branch, if any. */
 let committed: string | null = null;
 let githubCalls = 0;
+let pullFails = false;
+let statusWriteFails = false;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -42,6 +44,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/content_projects") {
     if (method === "GET") return json(rows);
     if (method === "PATCH") {
+      if (statusWriteFails) return json({ message: "db boom" }, 500);
       const row = rows.find((r) => `eq.${r.id}` === url.searchParams.get("id"));
       if (row) return json(Object.assign(row, JSON.parse(String(init.body))));
     }
@@ -61,7 +64,12 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
     }
     if (path === "git/ref/heads/main") return json({ object: { sha: "main-sha" } });
     if (path === "git/refs" && method === "POST") return json({});
-    if (path === "pulls" && method === "POST") return json({ html_url: "https://example.test/pr/1", number: 1 });
+    if (path === "pulls" && method === "POST") {
+      // The row must not be marked published before the PR exists.
+      expect(statusOf("id-draft")).toBe("draft");
+      if (pullFails) return json({ message: "boom" }, 500);
+      return json({ html_url: "https://example.test/pr/1", number: 1 });
+    }
   }
   throw new Error(`Unexpected request in test: ${method} ${url}`);
 }
@@ -101,6 +109,8 @@ beforeEach(() => {
   mainFile = null;
   committed = null;
   githubCalls = 0;
+  pullFails = false;
+  statusWriteFails = false;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -124,7 +134,10 @@ const statusOf = (id: string) => rows.find((r) => r.id === id)?.status;
 describe("PATCH /:type/drafts/:id/publish", () => {
   it("publishes when nothing on main is removed", async () => {
     onMain("live");
-    expect(await publish("id-draft")).toEqual({ status: 200, body: { prUrl: "https://example.test/pr/1" } });
+    expect(await publish("id-draft")).toEqual({
+      status: 200,
+      body: { prUrl: "https://example.test/pr/1", prNumber: 1 },
+    });
     expect(extractSlugs(committed ?? "")).toEqual(["draft", "live"]);
     expect(statusOf("id-draft")).toBe("published");
   });
@@ -149,6 +162,26 @@ describe("PATCH /:type/drafts/:id/publish", () => {
     expect(res.status).toBe(502);
     expect(JSON.stringify(res.body)).not.toContain("GitHub API");
     expect(committed).toBeNull();
+    expect(statusOf("id-draft")).toBe("draft");
+  });
+
+  it("leaves the status unchanged when the PR can't be opened", async () => {
+    onMain("live");
+    pullFails = true;
+    const res = await publish("id-draft");
+    expect(res.status).toBe(502);
+    expect(res.body).not.toHaveProperty("prUrl");
+    expect(JSON.stringify(res.body)).not.toContain("GitHub API");
+    expect(statusOf("id-draft")).toBe("draft");
+  });
+
+  it("names the open PR when the status can't be saved", async () => {
+    onMain("live");
+    statusWriteFails = true;
+    const res = await publish("id-draft");
+    expect(res.status).toBe(502);
+    expect(res.body).toMatchObject({ prUrl: "https://example.test/pr/1", prNumber: 1 });
+    expect(JSON.stringify(res.body)).not.toContain("db boom");
     expect(statusOf("id-draft")).toBe("draft");
   });
 

@@ -383,25 +383,9 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     }
   }
 
-  const { data: published, error: publishError } = await supabase
-    .from(spec.table)
-    .update({ status: "published" })
-    .eq("id", req.params.id)
-    .select()
-    .maybeSingle();
-
-  if (publishError) {
-    console.error("Content publish (status update) failed:", publishError);
-    res.status(502).json({ error: "Failed to publish content" });
-    return;
-  }
-  if (!published) {
-    res.status(404).json({ error: "Not found" });
-    return;
-  }
-
+  let pr: Awaited<ReturnType<typeof publishFileChange>>;
   try {
-    const result = await publishFileChange(
+    pr = await publishFileChange(
       `content/${type}`,
       spec.filePath,
       fileContent,
@@ -409,15 +393,31 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
       `content: update ${type}`,
       "Published via the /admin panel. Review before merging — this never writes to main directly."
     );
-    res.json({ prUrl: result.prUrl });
   } catch (err) {
-    // Status is already "published" in Supabase at this point. The next
-    // successful publish of any item in this content type regenerates the
-    // full file (including this one), so this is self-healing rather than
-    // stuck -- but surface the failure now so the admin knows to retry.
     console.error("Content publish (GitHub PR) failed:", err);
-    res.status(502).json({ error: "Marked published, but failed to open the pull request. Try publishing again." });
+    res.status(502).json({ error: "無法開啟 Pull Request，尚未發布，狀態維持不變。請稍後再試。" });
+    return;
   }
+
+  // Only now that the PR exists does the row count as published.
+  const { data: published, error: publishError } = await supabase
+    .from(spec.table)
+    .update({ status: "published" })
+    .eq("id", req.params.id)
+    .select()
+    .maybeSingle();
+
+  if (publishError || !published) {
+    // The PR is already open, so name it: retrying blindly would open a second one.
+    console.error("Content publish (status update) failed:", publishError ?? "row no longer exists");
+    res.status(502).json({
+      error: `已開啟 Pull Request #${pr.prNumber}，但無法把這筆內容標記為已發布。重試前請先關閉該 PR：${pr.prUrl}`,
+      prUrl: pr.prUrl,
+      prNumber: pr.prNumber,
+    });
+    return;
+  }
+  res.json({ prUrl: pr.prUrl, prNumber: pr.prNumber });
 });
 
 contentRouter.patch("/:type/drafts/:id/archive", async (req, res) => {
