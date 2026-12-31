@@ -328,11 +328,11 @@ export default function Navbar() {
         </div>
 
         <button
-          className="text-text-primary md:hidden"
+          className="-m-2.5 p-2.5 text-text-primary md:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label="Toggle menu"
         >
-          {open ? <X size={24} /> : <Menu size={24} />}
+          {open ? <X size={24} className="block" /> : <Menu size={24} className="block" />}
         </button>
       </nav>
 
