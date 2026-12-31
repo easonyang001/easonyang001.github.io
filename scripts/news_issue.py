@@ -3,6 +3,7 @@
 Used by .github/workflows/weekly_news.yml:
 
     python scripts/news_issue.py failure    # a job of this run failed
+    python scripts/news_issue.py review     # a draft waits for a person
 
 Needs the `gh` CLI with GH_TOKEN and GH_REPO, and only the standard library, so
 it works when installing the dependencies is what failed.
@@ -18,7 +19,11 @@ import sys
 from datetime import datetime, timezone
 
 FAILURE_LABEL = "news-automation-failure"
-LABELS = {FAILURE_LABEL: ("B60205", "Weekly news workflow failed")}
+REVIEW_LABEL = "news-review"
+LABELS = {
+    FAILURE_LABEL: ("B60205", "Weekly news workflow failed"),
+    REVIEW_LABEL: ("FBCA04", "Weekly news draft waiting for review"),
+}
 
 # A job that runs into its time limit ends as cancelled or timed_out.
 FAILED = {"failure", "timed_out", "cancelled"}
@@ -86,12 +91,56 @@ def failure_body(week: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _held_because() -> str:
+    """Say which condition of the publish job was not met, in the order it checks them."""
+    if os.environ["GATE"] != "pass":
+        return "publish_gate 檢查沒過"
+    if os.environ.get("AUTOPUBLISH") != "true":
+        return "檢查通過，但自動發布關閉（repository variable `NEWS_AUTOPUBLISH` 不是 `true`）"
+    if os.environ.get("FORCE") == "true":
+        return "檢查通過，但這是以 force 產生的草稿，不會自動發布"
+    if os.environ.get("PUBLISH") == "draft-only":
+        return "檢查通過，但這次執行選了 draft-only"
+    return "檢查通過，但 workflow 不是在 main 上執行"
+
+
+def review_body(week: str) -> str:
+    draft_id = os.environ["DRAFT_ID"]
+    reasons = json.loads(os.environ.get("GATE_REASONS") or "[]")
+    lines = [
+        f"每週量子週報 {week} 的草稿沒有自動發布，需要人工審核。",
+        "",
+        f"- 未發布的原因：{_held_because()}",
+        f"- 草稿 id：`{draft_id}`",
+        f"- 審核頁面：{os.environ['ADMIN_URL'].rstrip('/')}/news-drafts/{draft_id}",
+        f"- 執行紀錄：{os.environ['RUN_URL']}",
+    ]
+    if reasons:
+        # The messages quote the draft, so they are only ever shown as code.
+        lines += ["", "### 檢查結果", ""]
+        lines += [f"- {_code(r['code'])}（{_code(r['where'])}）：{_code(r['message'])}" for r in reasons]
+        lines += ["", "最多列出 20 項，完整清單在執行紀錄的 Validate draft 步驟。"]
+    lines += [
+        "",
+        "### 處理方式",
+        "",
+        "1. 登入後台，開啟上面的審核頁面，依檢查結果修改並儲存。",
+        "2. 可以發布就核准，後台會開 pull request，再到 GitHub 檢視並合併；不發布就退回。",
+        "3. 完成後關閉這個 issue。",
+        "",
+        "後台網址由 repository variable `NEWS_ADMIN_URL` 設定，沒有設定時使用 `https://mrama.org/admin`。",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str]) -> int:
     week = _week()
     if argv == ["failure"]:
         url = report(FAILURE_LABEL, f"每週週報自動化失敗：{week}", failure_body(week))
+    elif argv == ["review"]:
+        url = report(REVIEW_LABEL, f"週報草稿待審核：{week}", review_body(week))
     else:
-        print("usage: news_issue.py failure", file=sys.stderr)
+        print("usage: news_issue.py failure|review", file=sys.stderr)
         return 2
     print(url)
     return 0

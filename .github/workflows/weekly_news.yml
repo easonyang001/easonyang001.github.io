@@ -318,23 +318,33 @@ jobs:
       && needs.generate.outputs.draft_id != ''
       && needs.publish.result == 'skipped'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
 
     steps:
-      # TODO(N16): open a `news-review` issue here with the week, draft id,
-      # reasons and /admin link. GATE_REASONS is a JSON array of
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # One `news-review` issue per week. GATE_REASONS is a JSON array of
       # {code, where, message} that quotes the draft: keep passing it through
       # env, never through an expression inside the script.
-      - name: Hold for review
+      - name: Open or update the review issue
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ADMIN_URL: ${{ vars.NEWS_ADMIN_URL || 'https://mrama.org/admin' }}
           WEEK: ${{ needs.generate.outputs.week_label }}
           DRAFT_ID: ${{ needs.generate.outputs.draft_id }}
           GATE: ${{ needs.generate.outputs.gate }}
           GATE_REASONS: ${{ needs.generate.outputs.gate_reasons }}
-        run: |
-          jq -r '.[] | "\(.code)  \(.where)"' <<< "$GATE_REASONS"
-          echo "::warning::Weekly news ${WEEK} was not published (gate: ${GATE}). Review draft ${DRAFT_ID} at https://mrama.org/admin"
+          AUTOPUBLISH: ${{ vars.NEWS_AUTOPUBLISH }}
+          FORCE: ${{ inputs.force }}
+          PUBLISH: ${{ inputs.publish }}
+        run: python3 scripts/news_issue.py review
 
   # Opens one `news-automation-failure` issue per week, or comments on it. A
   # job that ran out of time counts as cancelled, so failure() would miss it;

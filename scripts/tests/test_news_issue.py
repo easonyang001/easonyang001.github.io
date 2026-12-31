@@ -137,3 +137,49 @@ def test_quoted_text_cannot_add_markdown() -> None:
 def test_unknown_command_is_refused(gh) -> None:
     assert news_issue.main([]) == 2
     assert gh.calls == []
+
+
+@pytest.fixture
+def held(gh, monkeypatch) -> FakeGh:
+    """A draft that the gate held."""
+    reasons = [{"code": "unknown_link", "where": "en.issueSummary", "message": "`@someone`\n# not a heading"}]
+    monkeypatch.setenv("DRAFT_ID", "31a07596-0000-4000-8000-000000000000")
+    monkeypatch.setenv("GATE", "hold")
+    monkeypatch.setenv("GATE_REASONS", json.dumps(reasons))
+    monkeypatch.setenv("ADMIN_URL", "https://mrama.org/admin")
+    monkeypatch.setenv("AUTOPUBLISH", "true")
+    return gh
+
+
+def test_review_lists_the_reasons_and_links_to_the_draft(held) -> None:
+    assert news_issue.main(["review"]) == 0
+    (issue,) = held.issues
+    assert "2026-W53" in issue["title"]
+    assert issue["label"] == "news-review"
+    assert "https://mrama.org/admin/news-drafts/31a07596-0000-4000-8000-000000000000\n" in issue["body"]
+    assert "- `unknown_link`（`en.issueSummary`）：`'@someone' # not a heading`" in issue["body"]
+    assert "NEWS_ADMIN_URL" in issue["body"]
+
+
+def test_second_held_draft_of_the_week_is_a_comment(held) -> None:
+    news_issue.main(["review"])
+    news_issue.main(["review"])
+    assert len(held.issues) == 1
+    assert len(held.ran("issue", "comment")) == 1
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"AUTOPUBLISH": ""}, "NEWS_AUTOPUBLISH"),
+        ({"FORCE": "true"}, "force"),
+        ({"PUBLISH": "draft-only"}, "draft-only"),
+        ({}, "不是在 main"),
+    ],
+)
+def test_review_explains_a_draft_that_passed(held, monkeypatch, env, expected) -> None:
+    for name, value in {"GATE": "pass", "GATE_REASONS": "[]", **env}.items():
+        monkeypatch.setenv(name, value)
+    news_issue.main(["review"])
+    assert expected in held.issues[0]["body"]
+    assert "檢查結果\n" not in held.issues[0]["body"]
