@@ -3,7 +3,7 @@ import { act, lazy, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LabStage, { type StageFrame } from "./LabStage.tsx";
-import { useStageClock, type StageClockHandle } from "./useStageClock.ts";
+import { useStageClock, useStageClockController, type StageClockHandle } from "./useStageClock.ts";
 import WebGLGate from "./WebGLGate.tsx";
 
 let root: Root;
@@ -172,6 +172,26 @@ describe("LabStage", () => {
     expect([canvas.width, canvas.height]).toEqual([600, 400]);
     expect(context.setTransform).toHaveBeenLastCalledWith(2, 0, 0, 2, 0, 0);
     expect(draw.mock.lastCall?.[1]).toMatchObject({ width: 300, height: 200, dpr: 2 });
+  });
+
+  it("repaints on clock changes without rendering the tool", async () => {
+    getContext.mockReturnValue({ setTransform: vi.fn(), clearRect: vi.fn(), save: vi.fn(), restore: vi.fn() });
+    const draw = vi.fn();
+    let renders = 0;
+    let clock!: ReturnType<typeof useStageClockController>["clock"];
+    function Tool() {
+      renders += 1;
+      ({ clock } = useStageClockController({ duration: 200, stepMs: 50 }));
+      return <LabStage label="Energy" description="E = 1" draw={draw} clock={clock} />;
+    }
+    await render(<Tool />);
+    const before = { renders, draws: draw.mock.calls.length };
+    act(() => clock.seek(100));
+    expect(draw).toHaveBeenCalledTimes(before.draws + 1);
+    expect(renders).toBe(before.renders);
+    act(() => intersect(false));
+    act(() => clock.seek(150));
+    expect(draw).toHaveBeenCalledTimes(before.draws + 1);
   });
 
   it("suspends the clock offscreen and resumes it in view", async () => {

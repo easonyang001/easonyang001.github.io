@@ -47,6 +47,8 @@ export interface StageClock {
   reset: () => void;
   /** Jump to the final state. */
   finish: () => void;
+  /** Pause at `time` (scrubbing). The end counts as ended. */
+  seek: (time: number) => void;
   /** Stop requesting frames without losing the "playing" status (offscreen, hidden tab). */
   setSuspended: (suspended: boolean) => void;
   setReducedMotion: (reducedMotion: boolean) => void;
@@ -145,6 +147,7 @@ export function createStageClock(options: StageClockOptions): StageClock {
     },
     reset: () => commit(0, "idle"),
     finish: () => commit(duration, "ended"),
+    seek: (time) => commit(Math.min(Math.max(time, 0), duration), "paused"),
     setSuspended: (next) => {
       suspended = next;
       if (suspended) stopFrames();

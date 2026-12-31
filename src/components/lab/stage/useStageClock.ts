@@ -19,15 +19,25 @@ export interface StageClockHandle extends StageClockSnapshot {
   clock: StageClock;
 }
 
-/** Shared play / pause / step clock for Lab stages. Never starts by itself. */
-export function useStageClock({ duration, stepMs }: StageClockTiming): StageClockHandle {
+/**
+ * The clock alone, without re-rendering the caller on every frame. For pages
+ * that draw through `<LabStage draw clock>` and read the clock where needed.
+ */
+export function useStageClockController({ duration, stepMs }: StageClockTiming) {
   const reducedMotion = usePrefersReducedMotion();
   const [clock] = useState(() => createStageClock({ duration, stepMs, reducedMotion }));
-  const snapshot = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
 
   useLayoutEffect(() => clock.configure({ duration, stepMs }), [clock, duration, stepMs]);
   useLayoutEffect(() => clock.setReducedMotion(reducedMotion), [clock, reducedMotion]);
   useEffect(() => () => clock.pause(), [clock]);
+
+  return { clock, reducedMotion };
+}
+
+/** Shared play / pause / step clock for Lab stages. Never starts by itself. */
+export function useStageClock(timing: StageClockTiming): StageClockHandle {
+  const { clock, reducedMotion } = useStageClockController(timing);
+  const snapshot = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
 
   return useMemo(
     () => ({

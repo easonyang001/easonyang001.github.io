@@ -146,6 +146,18 @@ describe("createStageClock", () => {
     expect(() => setup({ stepMs: 0 })).toThrow(RangeError);
   });
 
+  it("seeks to a clamped time, stops playing, and treats the end as ended", () => {
+    const { clock, pending } = setup();
+    clock.play();
+    clock.seek(75);
+    expect(clock.getSnapshot()).toMatchObject({ time: 75, stepIndex: 1, status: "paused" });
+    expect(pending.size).toBe(0);
+    clock.seek(-5);
+    expect(clock.getSnapshot()).toMatchObject({ time: 0, status: "paused" });
+    clock.seek(900);
+    expect(clock.getSnapshot()).toMatchObject({ time: 200, status: "ended" });
+  });
+
   describe("reduced motion", () => {
     it("starts on the final state and never requests a frame", () => {
       const { clock, request } = setup({ reducedMotion: true });

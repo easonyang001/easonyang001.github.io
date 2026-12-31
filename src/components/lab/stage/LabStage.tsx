@@ -29,11 +29,13 @@ export interface LabStageProps {
   /**
    * Paints the stage canvas in CSS-pixel coordinates on a cleared context.
    * Runs when this function or the frame changes, so memoize it on its data.
+   * With `clock`, it also runs on every clock change without a React render;
+   * read the time from `clock.getSnapshot()` inside.
    */
   draw?: (context: CanvasRenderingContext2D, frame: StageFrame) => void;
   /** SVG or HTML content; the function form receives the measured frame. */
   children?: ReactNode | ((frame: StageFrame) => ReactNode);
-  /** Clock to suspend while the stage is not visible. */
+  /** Clock to suspend while the stage is not visible. Also repaints `draw`. */
   clock?: StageClock;
   /** Sizing classes. The height must not depend on the content. */
   className?: string;
@@ -147,12 +149,17 @@ export default function LabStage({
     // Assigning a canvas size clears it and reallocates; only do so on change.
     if (canvas.width !== pixels.width) canvas.width = pixels.width;
     if (canvas.height !== pixels.height) canvas.height = pixels.height;
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.save();
-    draw(context, { width, height, dpr, active, reducedMotion });
-    context.restore();
-  }, [draw, measured, active, width, height, dpr, reducedMotion]);
+    const frame: StageFrame = { width, height, dpr, active, reducedMotion };
+    const paint = () => {
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.save();
+      draw(context, frame);
+      context.restore();
+    };
+    paint();
+    return clock?.subscribe(paint);
+  }, [draw, clock, measured, active, width, height, dpr, reducedMotion]);
 
   return (
     <figure
