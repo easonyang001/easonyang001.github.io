@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
 import { site } from "../../data/site.ts";
 
 const FAQ_ITEMS = [
@@ -26,7 +27,15 @@ const FAQ_ITEMS = [
   },
   {
     question: "How can I get in touch?",
-    answer: "Reach out through the Contact page, by email, or on GitHub — see the links in the footer.",
+    answer: (
+      <>
+        Reach out through the{" "}
+        <Link to="/contact" className="text-accent transition-colors duration-150 hover:text-accent-hover">
+          Contact page
+        </Link>
+        , which lists email and GitHub.
+      </>
+    ),
   },
 ];
 
