@@ -33,6 +33,8 @@
 - [x] [layout] 桌機版列表頁標題被 header 蓋住約 8px — 1440 寬時 `/lab`、`/publications`、`/news` 的 header 底緣 137px、`h1` 頂緣 129px（commit 4f695ea 量到） — 1440 下三頁 `h1` 頂緣 ≥ header 底緣 + 24px；手機版與首頁不變
 - [x] [publications][簡單] 年份分組框圓角改為 8px — `/publications` 年份分組框用 `rounded-2xl`（16px），CLAUDE.md 卡片/面板只用 8px（commit 0e3df1d 回報） — `/publications` 上 header 以外沒有圓角 > 8px 的卡片或面板
 - [x] [global] 減少動態時 navbar 停在往上偏 12px — navbar 的 framer-motion 進場動畫（y: -12 → 0）在 `prefers-reduced-motion: reduce` 下量到 header top = -12px（commit 4228b1f 回報） — reduced motion 下 header `getBoundingClientRect().top` 為 0 且沒有進場位移；一般模式動畫不變
+- [ ] [global][簡單] navbar 的 `transition-all` 只過渡背景與邊框 — header 同時有 CSS `transition-all duration-200` 與 framer-motion 的 transform，一般模式下量到位移約 3.5–4.5 秒才歸零（commit 2f61e8f 回報） — `Navbar.tsx` 改用 `transition-[background-color,border-color]`（或 transition-colors）；一般模式 header top 在 1 秒內為 0；捲動時背景/邊框淡入照舊
+- [ ] [about][簡單] `AboutHero` 進場位移在減少動態下不生效 — `src/components/about/AboutHero.tsx:11` 有 `y: 12` 進場，About 頁沒有判斷 reduced motion（commit 2f61e8f 回報） — 照 Navbar 的 `useReducedMotion` 寫法；reduced motion 下 hero 載入當下就在最終位置；順便量 `HomeAbout` 並回報（首頁不改）
 
 ## C. 規劃
 
