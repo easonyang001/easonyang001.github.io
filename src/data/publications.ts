@@ -4,7 +4,7 @@ export const publications: Publication[] = [
   {
     slug: "hybrid-reverse-annealing-truck-drone-delivery-qubo",
     title: "Hybrid Reverse Annealing for Carbon-Efficient Truck-Drone Delivery with Scalable QUBO Decomposition",
-    authors: ["Chia-Ho Ou", "Chia-Chen yang", "Masayuki Ohzeki", "Chih-Yu Chen"],
+    authors: ["Chia-Ho Ou", "Chia-Chen Yang", "Masayuki Ohzeki", "Chih-Yu Chen"],
     year: 2026,
     venue: "IEEE QCE",
     type: "Full Paper",

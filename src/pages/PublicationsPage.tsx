@@ -217,6 +217,11 @@ export default function PublicationsPage() {
                               </div>
 
                               <h3 className="mt-3 text-h3 text-text-primary">{pub.title}</h3>
+                              {pub.authors.length > 0 && (
+                                <p data-authors className="mt-2 text-small text-text-secondary">
+                                  {pub.authors.join(", ")}
+                                </p>
+                              )}
                               <div
                                 className="mt-3 max-w-prose text-small text-text-secondary [&_a]:text-accent [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5"
                                 dangerouslySetInnerHTML={{ __html: sanitizeRichText(pub.abstract) }}
