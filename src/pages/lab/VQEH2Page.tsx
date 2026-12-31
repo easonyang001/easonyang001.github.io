@@ -76,7 +76,7 @@ export default function VQEH2Page() {
         <>
           <div data-lab-control="bond-length">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">
+              <label htmlFor="vqe-bond-length" className="font-mono text-mono-label uppercase text-text-muted">
                 Bond Length R
               </label>
               <span className="readout font-mono text-small text-text-primary">
@@ -84,6 +84,7 @@ export default function VQEH2Page() {
               </span>
             </div>
             <input
+              id="vqe-bond-length"
               type="range"
               min={0.3}
               max={2.5}
@@ -96,12 +97,13 @@ export default function VQEH2Page() {
 
           <div className="mt-6" data-lab-control="theta">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Theta</label>
+              <label htmlFor="vqe-theta" className="font-mono text-mono-label uppercase text-text-muted">Theta</label>
               <span className="readout font-mono text-small text-text-primary">
                 {theta.toFixed(3)} rad
               </span>
             </div>
             <input
+              id="vqe-theta"
               type="range"
               min={0}
               max={2 * Math.PI}
