@@ -4,13 +4,16 @@ import ListPageLayout from "../components/ListPageLayout.tsx";
 import EmptyState from "../components/EmptyState.tsx";
 import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
+import { dedupeNewsByTitle } from "../lib/news/dedupe.ts";
+
+const listedNews = dedupeNewsByTitle(news);
 
 export default function NewsPage() {
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matched = q === "" ? news : news.filter((item) => item.title.toLowerCase().includes(q));
+    const matched = q === "" ? listedNews : listedNews.filter((item) => item.title.toLowerCase().includes(q));
     return [...matched].sort((a, b) => b.date.localeCompare(a.date));
   }, [query]);
 
