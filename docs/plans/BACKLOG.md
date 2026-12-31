@@ -184,7 +184,7 @@
 - [x] [admin] A08 新增 `danger` 與 `warning` 色 — 錯誤訊息與說明文字同色，調色盤沒有錯誤色 — `tailwind.config.js` 各新增一個值；在 `#020617` 與 `#0F172A` 上對比皆 ≥ 4.5:1（附量測數字）；`InlineAlert` 使用它們（在 A07 之後；另一位執行者正在為按鈕對比改 `tailwind.config.js`，等那項合併後再做）
 - [x] [admin] A09 統一後台 API 請求與錯誤型別 — 三個檔各自有一份 `request()`，401 只丟字串，欄位錯誤被串成一行 — 新增 `src/lib/admin/apiClient.ts`：回傳含 `status`、`message`、`details[]` 的錯誤物件，401 觸發註冊的回呼；`content.ts`、`newsDrafts.ts`、`uploadImage.ts` 改用它；有單元測試
 - [ ] [admin] A10 `ConfirmDialog` 取代 `window.confirm` — 兩處破壞性操作用瀏覽器原生對話框 — 新元件有焦點鎖定、Esc 關閉、焦點還原；`grep -rn "window.confirm" src` 無結果（`src/components/admin/ui/ConfirmDialog.tsx`、`AdminPage.tsx`、`NewsDraftsAdmin.tsx`）
-- [ ] [admin] A11 後台改用獨立外殼與巢狀路由 — 後台包在公開導覽列與頁尾內，按 8 次 Tab 才到表單；畫面無法書籤與返回 — `/admin/*` 掛在公開 `Layout` 之外，使用 `AdminShell`（桌機側欄、手機上方列）；`/admin/login`、`/admin`、`/admin/news-drafts`、`/admin/content/:type` 可直接開啟與重新整理；後台頁面中 `header nav a` 不含公開站連結；未登入開任一後台路由會導到登入並於登入後返回（`src/App.tsx`、新檔 `src/pages/admin/*`、`AdminShell.tsx`；拆分 `AdminPage.tsx`，只搬移不改行為）
+- [x] [admin] A11 後台改用獨立外殼與巢狀路由 — 後台包在公開導覽列與頁尾內，按 8 次 Tab 才到表單；畫面無法書籤與返回 — `/admin/*` 掛在公開 `Layout` 之外，使用 `AdminShell`（桌機側欄、手機上方列）；`/admin/login`、`/admin`、`/admin/news-drafts`、`/admin/content/:type` 可直接開啟與重新整理；後台頁面中 `header nav a` 不含公開站連結；未登入開任一後台路由會導到登入並於登入後返回（`src/App.tsx`、新檔 `src/pages/admin/*`、`AdminShell.tsx`；拆分 `AdminPage.tsx`，只搬移不改行為）
 - [ ] [admin] A12 登入頁重做 — label 未關聯、無 autofocus、對比 4.24:1、限流與斷線訊息不清楚 — 兩個輸入皆有 `label[for]`；載入後焦點在帳號欄；429 與連線失敗有各自的訊息；錯誤為 `role="alert"`；390 與 1440 無橫向捲動（`src/pages/admin/LoginPage.tsx`）
 - [ ] [admin] A13 Session 到期提示與原地重新登入 — token 失效時只出現一行錯誤，表單內容可能遺失；JWT 已是 2 小時，這件事更常發生 — 側欄顯示剩餘時間；剩 10 分鐘出現提示；任一請求 401 時開啟重新登入對話框，成功後重送原請求且表單內容不變（以測試模擬 401 驗證）（`src/lib/admin/session.ts`、`src/lib/auth/useAuth.ts`、`ReauthDialog.tsx`）
 
