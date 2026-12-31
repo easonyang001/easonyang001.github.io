@@ -21,7 +21,7 @@ export default function ProjectsPage() {
       resultCount={filtered.length}
       filters={
         <div>
-          <p className="mb-2 font-mono text-mono-label uppercase text-text-muted">Status</p>
+          <p className="mb-2 font-mono text-mono-label uppercase text-text-secondary">Status</p>
           <Segmented>
             {statuses.map((s) => (
               <SegmentedButton key={s} active={status === s} onClick={() => setStatus(s)}>
