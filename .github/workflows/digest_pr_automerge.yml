@@ -1,0 +1,298 @@
+name: digest-pr-automerge
+
+# Last step of the weekly arXiv digest: digest.yml opens a PR from
+# digest/<week>, and this merges it and deploys. Anything unexpected leaves the
+# PR open for a person. See docs/architecture/news-automation.md.
+#
+# Why `workflow_run`: digest.yml opens its PR with GITHUB_TOKEN, and GitHub does
+# not start `pull_request` workflows for those. This runs the file on main, so a
+# PR cannot change these rules.
+#
+# The build executes the PR's files, so only `check` runs it, with a read-only
+# token. `merge` has the write token, so it never checks out the PR and decides
+# from GitHub's API alone.
+
+on:
+  workflow_run:
+    workflows: ["Weekly arXiv Digest"]
+    types: [completed]
+
+concurrency:
+  group: digest-pr-automerge
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  select:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.select.outputs.number }}
+      head_ref: ${{ steps.select.outputs.head_ref }}
+      head_sha: ${{ steps.select.outputs.head_sha }}
+      reason: ${{ steps.select.outputs.reason }}
+
+    steps:
+      - name: Find the pull request this digest run opened
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STARTED: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          # Only the newest week: every digest PR edits seen-ids.json, so
+          # merging an older one first would make this one conflict.
+          pr=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
+            [.[] | select(.head.repo.full_name == env.GH_REPO
+                          and .user.login == "github-actions[bot]"
+                          and (.draft | not)
+                          and (.head.ref | test("^digest/[0-9]{4}-W[0-9]{2}$")))]
+            | max_by(.head.ref) // empty
+            | "\(.number) \(.head.ref) \(.head.sha)"')
+          if [ -z "$pr" ]; then
+            echo "沒有待合併的 digest PR" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          read -r number head_ref head_sha <<< "$pr"
+
+          # A week without new papers opens no PR. Then the newest open one is
+          # an old one that was left for a person.
+          committed=$(gh api "repos/$GH_REPO/commits/$head_sha" --jq .commit.committer.date)
+          if [[ -z "$STARTED" || "$committed" < "$STARTED" ]]; then
+            echo "這次執行沒有開新的 digest PR；#${number} 是先前留下的，不處理" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "number=$number"
+            echo "head_ref=$head_ref"
+            echo "head_sha=$head_sha"
+          } >> "$GITHUB_OUTPUT"
+
+          # GitHub works this out in the background; `check` needs the result.
+          for attempt in 1 2 3 4 5 6; do
+            mergeable=$(gh api "repos/$GH_REPO/pulls/$number" --jq '.mergeable | tostring')
+            [ "$mergeable" = "null" ] || break
+            sleep $((attempt * 3))
+          done
+          if [ "$mergeable" != "true" ]; then
+            reason="與 main 衝突，或 GitHub 還沒算出能不能合併"
+            echo "reason=$reason" >> "$GITHUB_OUTPUT"
+            echo "::error::$reason"
+            exit 1
+          fi
+
+  check:
+    needs: select
+    if: needs.select.outputs.number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      reason: ${{ steps.guard.outputs.reason }}
+      base_blob: ${{ steps.guard.outputs.base_blob }}
+
+    steps:
+      # The PR merged into main (first parent main, second parent the PR), so
+      # the build tests what main would become.
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ needs.select.outputs.number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+
+      # No npm cache: this run belongs to main, so a cache saved after running
+      # PR code would be reused by main's other workflows.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Before anything from the PR is executed.
+      - name: Check files and content
+        id: guard
+        env:
+          HEAD_REF: ${{ needs.select.outputs.head_ref }}
+          HEAD_SHA: ${{ needs.select.outputs.head_sha }}
+        run: |
+          fail() {
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+          week_file="src/data/digest/${HEAD_REF#digest/}.ts"
+          [ "$(git rev-parse HEAD^2)" = "$HEAD_SHA" ] || fail "取得的內容不是這個 PR 的最新版本"
+          # Added, not modified: a second digest for a published week would
+          # replace the papers that are already on the site.
+          changes=$(git diff --no-renames --name-status HEAD^1 HEAD)
+          [ "$changes" = $'M\tdata/digest/seen-ids.json\nA\t'"$week_file" ] \
+            || fail "變更的檔案不是只有新增 ${week_file} 與更新 data/digest/seen-ids.json"
+
+          git show HEAD^1:data/digest/seen-ids.json > "$RUNNER_TEMP/main-ids.json"
+          node -e '
+            const { readFileSync } = require("node:fs");
+            const [before, after] = process.argv.slice(1).map((f) => JSON.parse(readFileSync(f, "utf8")));
+            const valid = Array.isArray(after) && after.every((id) => typeof id === "string");
+            if (!valid || !before.every((id) => after.includes(id))) process.exit(1);
+          ' "$RUNNER_TEMP/main-ids.json" data/digest/seen-ids.json \
+            || fail "seen-ids.json 格式不對，或少了 main 既有的 id"
+
+          # Digests hold arXiv metadata only. Generated text would need the
+          # checks the weekly news goes through before it may merge by itself.
+          if grep -E '^ *summary:' "$week_file" | grep -qvE '^ *summary: "",$'; then
+            fail "內容含有摘要文字，需要人工檢視"
+          fi
+
+          echo "base_blob=$(git rev-parse HEAD^1:data/digest/seen-ids.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Both values are public: they end up in the site's bundle.
+      - name: Build
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+  # Never add a checkout, or anything else that runs the PR's code, to this job.
+  merge:
+    needs: [select, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      reason: ${{ steps.merge.outputs.reason }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ needs.select.outputs.number }}
+      HEAD_REF: ${{ needs.select.outputs.head_ref }}
+
+    steps:
+      - name: Merge pull request
+        id: merge
+        env:
+          HEAD_SHA: ${{ needs.select.outputs.head_sha }}
+          BASE_BLOB: ${{ needs.check.outputs.base_blob }}
+        run: |
+          fail() {
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+
+          # Asked again here because `check` shared its machine with PR code.
+          files=$(gh api "repos/$GH_REPO/pulls/$PR/files?per_page=100" --jq '.[] | .status + " " + .filename')
+          [ "$files" = $'modified data/digest/seen-ids.json\nadded src/data/digest/'"${HEAD_REF#digest/}.ts" ] \
+            || fail "變更的檔案超出 digest 的範圍"
+
+          # Otherwise the merged list would not be the one that was built.
+          blob=$(gh api "repos/$GH_REPO/contents/data/digest/seen-ids.json?ref=main" --jq .sha)
+          [ "$blob" = "$BASE_BLOB" ] || fail "檢查期間 main 的 seen-ids.json 已更新，這個版本沒有測試過"
+
+          for attempt in 1 2 3 4 5; do
+            # Refuses if anything was pushed after the checks.
+            gh pr merge "$PR" --squash --delete-branch --match-head-commit "$HEAD_SHA" || true
+            if [ "$(gh pr view "$PR" --json state --jq .state)" = "MERGED" ]; then
+              echo "merged=true" >> "$GITHUB_OUTPUT"
+              echo "已合併 PR #${PR}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          fail "GitHub 拒絕合併：可能與 main 衝突、PR 有新的 commit，或 main 的分支規則不允許"
+
+      # An older PR is closed only if every one of its papers is already in the
+      # merged list. Each week normally has its own papers, so it stays open.
+      - name: Close older pull requests that add nothing
+        if: steps.merge.outputs.merged == 'true'
+        continue-on-error: true
+        run: |
+          ids_at() {
+            gh api "repos/$GH_REPO/contents/data/digest/seen-ids.json?ref=$1" \
+              -H "Accept: application/vnd.github.raw+json" --jq '.[]' | sort -u
+          }
+          merged=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
+          live=$(ids_at "$merged")
+          older=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
+            .[] | select(.head.ref < env.HEAD_REF
+                         and .head.repo.full_name == env.GH_REPO
+                         and .user.login == "github-actions[bot]"
+                         and (.head.ref | test("^digest/[0-9]{4}-W[0-9]{2}$")))
+                | "\(.number) \(.head.ref) \(.head.sha)"')
+          while read -r number ref sha; do
+            [ -n "$number" ] || continue
+            files=$(gh api "repos/$GH_REPO/pulls/$number/files?per_page=100" --jq '.[] | .status + " " + .filename')
+            [ "$files" = $'modified data/digest/seen-ids.json\nadded src/data/digest/'"${ref#digest/}.ts" ] || continue
+            ids=$(ids_at "$sha") || continue
+            [ -n "$ids" ] || continue
+            missing=$(comm -23 <(echo "$ids") <(echo "$live"))
+            if [ -z "$missing" ]; then
+              gh pr close "$number" --delete-branch --comment "這裡的論文都已包含在 #${PR}，所以關閉這個 PR。"
+            else
+              echo "::notice::PR #${number} has papers that are not live; left open"
+            fi
+          done <<< "$older"
+
+  # A merge made with GITHUB_TOKEN does not start deploy.yml, so start it here.
+  # Its own job, so that "Re-run failed jobs" repeats only this.
+  deploy:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+
+    steps:
+      - name: Trigger deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --ref main
+
+  # A job that ran out of time counts as cancelled, so failure() would miss it.
+  report:
+    needs: [select, check, merge, deploy]
+    if: >-
+      !cancelled()
+      && needs.select.outputs.number != ''
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.select.outputs.number }}
+          MERGED: ${{ needs.merge.outputs.merged }}
+          CHECK: ${{ needs.check.result }}
+          REASON: ${{ needs.select.outputs.reason || needs.check.outputs.reason || needs.merge.outputs.reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$MERGED" = "true" ]; then
+            body="已合併，但沒有完成部署。請到執行紀錄按「Re-run failed jobs」。"
+          else
+            if [ -z "$REASON" ]; then
+              if [ "$CHECK" = "success" ]; then REASON="合併步驟失敗"; else REASON="安裝或網站 build 失敗"; fi
+            fi
+            body="沒有自動合併：${REASON}。PR 保持開啟，請人工檢視後合併或關閉。"
+          fi
+          gh pr comment "$PR" --body "${body}"$'\n\n'"執行紀錄：${RUN_URL}"

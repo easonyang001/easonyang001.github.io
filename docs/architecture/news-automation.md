@@ -20,6 +20,8 @@ weekly_news.yml（排程 + 手動觸發）
 人工合併的例外只限 News（通過檢查的週報，以及後台核准的 News PR），條款寫在
 `docs/architecture/admin.md`。
 
+arXiv Digest 是另一條獨立的管線，PR 也會自動合併，見第 9 節。
+
 ## 2. 產生草稿（`scripts/generate_news.py`）
 
 ```bash
@@ -246,3 +248,31 @@ workflow 上線前已開啟的 PR 也不會被處理。兩者都由人處理。
 - 公開 repo 連續 60 天沒有活動，GitHub 會停用排程。
 - 來源只有 arXiv quant-ph 與 Google News RSS；評分是純關鍵字；沒有封面圖；
   critic 與撰稿用同一個小模型，可能漏判。
+
+## 9. arXiv Digest
+
+`digest.yml` 每週一抓 arXiv 條目，開一個 `digest/<週次>` PR，內容是
+`src/data/digest/<週次>.ts` 與 `data/digest/seen-ids.json`。只有標題、作者、
+連結等原始資料，沒有模型寫的文字，所以不經過 `publish_gate.py`。
+
+`digest_pr_automerge.yml` 接著檢查、合併（squash）並觸發部署。負責人於
+2027-01-01 同意。以下全部成立才合併，否則 PR 保持開啟並留言說明原因：
+
+- 分支是同一個 repo 的 `digest/<週次>`，由 `github-actions[bot]` 開啟，不是 draft
+- 是這次 digest 執行所開或更新的 PR，而且是週次最新的一個
+- 只新增該週的檔案、更新 `seen-ids.json`；同一週已上線時不覆蓋
+- `seen-ids.json` 沒有少掉 `main` 既有的 id，`summary` 都是空的
+- 合併後的內容通過 `npm ci`、`npm run build`
+- 檢查期間 `main` 的 `seen-ids.json` 與該 PR 都沒有再變更
+
+觸發用 `workflow_run`（`digest.yml` 成功結束後），不用 `pull_request`：
+`digest.yml` 以 `GITHUB_TOKEN` 開 PR，GitHub 不會為這種 PR 執行
+`pull_request` workflow。權限分工與 `news_pr_automerge.yml` 相同：PR 的程式碼
+只在唯讀的 `check` job 執行，`merge` job 不 checkout。
+
+合併後，較舊的 digest PR 只有在論文 id 全部已包含於 `main` 時才會自動關閉。
+每週的論文通常不同，所以舊 PR 會保持開啟、由人處理；衝突時 `seen-ids.json`
+保留兩邊的 id。
+
+暫停：GitHub → Actions → `digest-pr-automerge` → Disable workflow。
+`digest.yml` 改名（`name:`）時，這裡的 `workflows:` 要一起改。
