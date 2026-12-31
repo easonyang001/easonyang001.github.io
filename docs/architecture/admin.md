@@ -159,7 +159,8 @@ PATCH  /api/news/drafts/:id/reject            退回
 - 仍然經由 PR，不直接推 `main`；只使用 Actions 內建的 `GITHUB_TOKEN`，
   不使用本文件的 PAT。
 
-workflow 接線尚未完成（BACKLOG N15、N16）。流程、暫停與回滾見
+接線在 `.github/workflows/weekly_news.yml`。後台核准的 News PR 自動合併（N17）
+尚未完成，仍由人合併。流程、repo 必要設定、暫停與回滾見
 [news-automation.md](news-automation.md)。
 
 ## 支援的內容類型

@@ -1,8 +1,7 @@
 # Weekly Quantum News 自動發布
 
 `weekly_news.yml` 每週產生量子週報；通過檢查的週報自動上線，沒通過的留草稿
-給人審核。本文件描述 repo 內現有的程式。**workflow 的發布接線尚未完成**
-（BACKLOG N15、N16），第 3 節標示的部分以 N15 實作為準。設計理由見
+給人審核。本文件描述 repo 內現有的程式。設計理由見
 `docs/plans/2026-12-31-news-automation.md`，負責人決定見
 `docs/plans/2026-12-31-owner-decisions.md`。
 
@@ -101,22 +100,54 @@ commit／PR，也**不**檢查 gate 與 `NEWS_AUTOPUBLISH`。用法、拒絕發�
 `server/src/weeklyBrief.ts`）：一份草稿產生週報與「論文精讀」兩個條目；
 TeX 先以佔位符保護再交給 `marked`，消毒前放回。
 
-### 3.3 Workflow 接線（依 N15 實作為準）
+### 3.3 Workflow（`.github/workflows/weekly_news.yml`，名稱 `weekly-quantum-news`）
 
-現有的 `.github/workflows/weekly_news.yml` 只產生草稿並開一個通知 PR。
-預定改為（計畫 §4–5）：
+**觸發**
 
-- `permissions`：`contents`、`pull-requests`、`actions`、`issues` 皆 write；
-  加 `concurrency`；手動觸發新增輸入 `publish`（`auto` / `draft-only`）。
-- Generate → 檢查（輸出 `gate=pass|hold` 與原因）。
-- 只有 `gate == pass`、`NEWS_AUTOPUBLISH == 'true'`、非 `force`、
-  `publish == auto` 時：執行發布腳本 → 建分支 → `gh pr create` →
-  build 通過 → `gh pr merge --squash` → `gh workflow run deploy.yml --ref main`
-  （`GITHUB_TOKEN` 的合併不會自己觸發 deploy），並等部署結束。
-- hold 或自動發布關閉：開 `news-review` issue（週次、草稿 id、原因、
-  `/admin` 連結）。
-- 任何步驟失敗：開或更新 `news-automation-failure` issue。
-- 移除通知 PR 步驟。
+- 排程：每週一 01:17 UTC（台灣時間 09:17）。
+- 手動（`workflow_dispatch`）輸入：
+
+| 輸入 | 預設 | 作用 |
+|---|---|---|
+| `publish` | `auto` | `auto`：檢查全過才發布；`draft-only`：不發布 |
+| `draft_id` | 空 | 不產生新草稿，改處理這一份（用於接續失敗的發布）；不可與 `dry_run`、`force` 併用 |
+| `dry_run` | `false` | 只抓取與評分，不呼叫 OpenAI、Supabase，不產生草稿 |
+| `force` | `false` | 同週已有草稿仍再產生一份；永遠不自動發布 |
+
+同時間只跑一個（concurrency group `weekly-news`，不取消執行中的）。
+
+**Jobs**（預設沒有任何權限，各 job 只開自己需要的）
+
+| job | 執行條件（`if:`） | 內容 | 權限 |
+|---|---|---|---|
+| `generate` | 一律執行 | 產生草稿（或採用 `draft_id`），以 `python -m scripts.check_draft` 跑 gate；輸出 `draft_id`、`week_label`、`gate`、`gate_reasons` | `contents: read` |
+| `publish` | `needs.generate.outputs.gate == 'pass'`、`vars.NEWS_AUTOPUBLISH == 'true'`、`!inputs.force`、`inputs.publish != 'draft-only'`、`github.ref == 'refs/heads/main'` 全部成立 | 見下方 | `contents`、`pull-requests`: write |
+| `deploy` | `needs: publish`（沒有另寫 `if:`，`publish` 成功才跑） | `gh workflow run deploy.yml --ref main` 並等它結束（`GITHUB_TOKEN` 的合併不會自己觸發部署）；被更新的部署取代（cancelled）只給警告 | `actions: write` |
+| `hold` | `!cancelled()`、`generate` 成功、`draft_id` 非空、`publish` 被跳過 | `scripts/news_issue.py review` | `contents: read`、`issues: write` |
+| `notify-failure` | `!cancelled()`，且 `generate`、`publish`、`deploy`、`hold` 任一為 failure 或 cancelled | `scripts/news_issue.py failure` | `contents`、`actions`、`checks`: read，`issues: write` |
+
+沒有產生草稿時（dry run、內容不足、本週已有草稿），不跑 gate，也不發布、不開
+`news-review` issue。
+
+`publish` 依序：checkout 最新的 `main` → `npm run publish-news`（不寫資料庫）→
+`npm run build` → `npm run publish-news -- --apply`（寫入資料庫，產生的
+`news.ts` 必須與剛才 build 的相同）→ 分支 `news/publish-<週次>`，只 commit
+`src/data/news.ts` → 開 PR → `gh pr merge --squash`。
+
+**Issue**（每週各一個，open 中的同標題 issue 只追加留言）
+
+- `news-review`：「週報草稿待審核：<週次>」，含未發布原因、草稿 id、gate 結果、
+  `/admin` 審核連結。
+- `news-automation-failure`：「每週週報自動化失敗：<週次>」，含失敗的 job、步驟、
+  `::error::` 訊息。人手動取消的執行不通報；job 超時會通報。
+
+**repo 必要設定**
+
+- Settings → Actions → General：開啟「Allow GitHub Actions to create and approve
+  pull requests」。
+- `main` 的分支規則不得要求他人核准，也不得有 required status checks，否則自動
+  合併會失敗。
+- 允許 squash merge。
 
 ## 4. 人工審核（被擋下的週）
 
@@ -124,9 +155,10 @@ TeX 先以佔位符保護再交給 `marked`，消毒前放回。
 2. 按核准（`PATCH /api/news/drafts/:id/approve`）：後端寫入 `content_news`
    並開 `content/news-*` PR。核准會移除既有條目時回 409，不寫入任何資料。
 3. 在 GitHub 檢視並合併 PR，觸發部署。
+4. 關閉該週的 `news-review` issue。
 
 人工核准不會跑 `publish_gate.py`，審核者自行負責上述規則。
-自動合併這類 PR 是另一個項目（N17），尚未實作。
+後台核准開的 PR 自動合併是另一個項目（N17），尚未完成，目前仍由人合併。
 
 ## 5. 網站端顯示
 
@@ -144,22 +176,34 @@ TeX 先以佔位符保護再交給 `marked`，消毒前放回。
 | `OPENAI_API_KEY` | Actions secret | 產生 |
 | `VITE_API_BASE_URL`、`VITE_SUPABASE_ANON_KEY` | Actions secret | 網站 build |
 | `GITHUB_TOKEN` | Actions 內建 | 開 PR、合併、觸發部署、開 issue |
-| `NEWS_AUTOPUBLISH` | repository variable | 只有 `true` 才自動發布（依 N15 實作為準） |
+| `NEWS_AUTOPUBLISH` | repository variable | 只有 `true` 才自動發布 |
+| `NEWS_ADMIN_URL` | repository variable（選用） | review issue 的後台網址，沒設定用 `https://mrama.org/admin` |
 | `NEWS_DRAFT_ID` | 步驟環境變數 | 發布腳本要處理的草稿 |
 
 `NEWS_AUTOPUBLISH` 在以下完成前不要設為 `true`：查明排程失敗原因（N01）、
 現有 News 已匯入資料庫（`npm run import-content:apply`，之後
-`npm run diff-content` 無差異）、N15 的 workflow 進 `main` 並以 dry run 試過。
-
-`main` 的分支規則若要求他人核准，自動合併會失敗。
+`npm run diff-content` 無差異）、workflow 進 `main` 並以 dry run 試過。
 
 ## 7. 暫停與回滾
 
-**暫停**（前兩項依 N15 實作為準）
+**暫停**
 
 - 只停自動上線、仍產生草稿：`NEWS_AUTOPUBLISH` 改為 `false`。
 - 單次不發布：手動觸發時選 `publish = draft-only`。
 - 整個停掉：GitHub → Actions → `weekly-quantum-news` → Disable workflow。
+
+**失敗後接續**
+
+先看 `news-automation-failure` issue 或執行紀錄，排除原因，再依情況處理：
+
+- `publish` 失敗（週報還沒進 `main` 的 `news.ts`）：在 `main` 上手動執行
+  workflow，填 `draft_id`。重跑是安全的：已寫入資料庫的部分會接著完成，
+  殘留的分支與 PR 會沿用。
+- `deploy` 失敗（週報已合併）：用該次執行的「Re-run failed jobs」，只會重跑
+  部署。`news.ts` 已含該週時不要重跑 `publish`，也不要用 `draft_id` 重新執行
+  （gate 會因該週已發布而 hold）。
+- `generate` 失敗且沒有草稿：直接重新手動執行。已有草稿時填 `draft_id`
+  （不填會因本週已有草稿而跳過）。
 
 **撤掉某一期**（兩步都要做）
 
@@ -175,8 +219,6 @@ TeX 先以佔位符保護再交給 `marked`，消毒前放回。
 - 三語言塞在一次 API 呼叫會超過模型輸出上限、JSON 被截斷，所以分次呼叫。
 - `news_drafts.week_label` 不是 unique（`--force` 需要）。slug 帶草稿 id，
   同週兩份草稿都核准會產生重複條目；`--force` 的草稿因此不應自動發布。
-- repo 設定「Allow GitHub Actions to create and approve pull requests」
-  必須開啟。
 - 公開 repo 連續 60 天沒有活動，GitHub 會停用排程。
 - 來源只有 arXiv quant-ph 與 Google News RSS；評分是純關鍵字；沒有封面圖；
   critic 與撰稿用同一個小模型，可能漏判。
