@@ -227,7 +227,7 @@
 - [x] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
 - [x] [admin] A32 週報核准也要擋下會被移除的條目 — `server/src/routes/newsAutomation.ts` 的 approve 會整檔覆寫 `news.ts`，沒有 A03 的 `findRemovedSlugs` 防護（A03 回報） — approve 前比對 main 上的 `news.ts`，會少掉既有 slug 時回 409 且不開 PR；N13–N15 自動發布沿用同一檢查；有單元測試
 - [x] [admin][簡單] A33 CORS 開放 `Retry-After` 標頭 — 後端有送 `Retry-After`，但 `server/src/index.ts` 的 `cors()` 沒有 `exposedHeaders`，登入頁讀不到剩餘時間，固定顯示 15 分鐘（A12 回報） — `cors()` 加 `exposedHeaders: ["Retry-After"]`；有測試確認回應含 `Access-Control-Expose-Headers: Retry-After`
-- [ ] [admin] A34 後端也擋下無效 URL／email／日期 — 後端仍接受 `None`、`http://`、`file://`；前後端都接受 `2026-13-45`，年份清空變 0（A16 回報） — `server/src/routes/content.ts` 的驗證與 `src/lib/admin/validation.ts` 一致（https 或站內路徑、email 格式、真實日期、年份必填）；`contentValidation.test.ts` 的「前端拒、後端收」組改為共同規則並全過
+- [x] [admin] A34 後端也擋下無效 URL／email／日期 — 後端仍接受 `None`、`http://`、`file://`；前後端都接受 `2026-13-45`，年份清空變 0（A16 回報） — `server/src/routes/content.ts` 的驗證與 `src/lib/admin/validation.ts` 一致（https 或站內路徑、email 格式、真實日期、年份必填）；`contentValidation.test.ts` 的「前端拒、後端收」組改為共同規則並全過
 
 ## 需負責人決定（design-refiner 不要自行處理）
 
