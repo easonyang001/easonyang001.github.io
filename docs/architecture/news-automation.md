@@ -29,7 +29,7 @@ scripts/generate_news.py
   ↓
 GitHub Actions 開一個「通知用」PR（草稿已就緒，僅供提醒，可直接關閉）
   ↓
-人工到 /admin 後台 (NewsDraftsAdmin.tsx) 審核草稿，可編輯 title/content_md
+人工到 /admin 後台 (NewsDraftReviewPage.tsx) 審核草稿，可編輯 title/content_md
   ↓
 按「核准並發布」(server/src/routes/newsAutomation.ts: PATCH /drafts/:id/approve)
   ├─ 把 markdown brief 轉成 HTML（sanitize 過）

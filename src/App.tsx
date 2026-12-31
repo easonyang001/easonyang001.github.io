@@ -31,7 +31,7 @@ const AnnealingPage = lazy(() => import("./pages/lab/AnnealingPage.tsx"));
 const QuantumKernelPage = lazy(() => import("./pages/lab/QuantumKernelPage.tsx"));
 const BarrenPlateauPage = lazy(() => import("./pages/lab/BarrenPlateauPage.tsx"));
 const LabToolPage = lazy(() => import("./pages/lab/LabToolPage.tsx"));
-const AdminPage = lazy(() => import("./pages/AdminPage.tsx"));
+const AdminApp = lazy(() => import("./pages/admin/AdminApp.tsx"));
 const SolutionsPage = lazy(() => import("./pages/solutions/SolutionsPage.tsx"));
 const SolutionDetailPage = lazy(() => import("./pages/solutions/SolutionDetailPage.tsx"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage.tsx"));
@@ -41,6 +41,7 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={null}>
         <Routes>
+          <Route path="admin/*" element={<AdminApp />} />
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="about" element={<AboutPage />} />
@@ -71,7 +72,6 @@ export default function App() {
             <Route path="lab/quantum-kernel" element={<QuantumKernelPage />} />
             <Route path="lab/barren-plateau" element={<BarrenPlateauPage />} />
             <Route path="lab/:toolSlug" element={<LabToolPage />} />
-            <Route path="admin" element={<AdminPage />} />
             <Route path="solutions" element={<SolutionsPage />} />
             <Route path="solutions/:slug" element={<SolutionDetailPage />} />
             <Route path="*" element={<NotFoundPage />} />

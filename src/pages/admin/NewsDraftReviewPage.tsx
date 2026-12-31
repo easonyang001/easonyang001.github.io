@@ -1,25 +1,20 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
+import PageHeader from "../../components/admin/ui/PageHeader.tsx";
+import WeeklyBriefEditor from "../../components/admin/WeeklyBriefEditor.tsx";
 import {
   approveNewsDraft,
   getNewsDraft,
-  listNewsDrafts,
   rejectNewsDraft,
   updateNewsDraft,
   type NewsDraftRecord,
-  type NewsDraftStatus,
-  type NewsDraftSummary,
   type PaperIntelligence,
   type QaReport,
 } from "../../lib/admin/newsDrafts.ts";
 import { parseWeeklyBrief } from "../../lib/news/weeklyBrief.ts";
-import WeeklyBriefEditor from "./WeeklyBriefEditor.tsx";
-
-const STATUS_LABEL_CLASS: Record<NewsDraftStatus, string> = {
-  draft: "text-text-muted",
-  approved: "text-text-muted",
-  published: "text-accent",
-  rejected: "text-text-muted line-through",
-};
+import { useAdminSession } from "./adminSession.ts";
+import { NEWS_DRAFT_STATUS_CLASS } from "./newsDraftStatus.ts";
 
 function ListField({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
@@ -88,13 +83,13 @@ function EvidencePanel({ paperIntelligence }: { paperIntelligence: PaperIntellig
   );
 }
 
-export default function NewsDraftsAdmin({ token }: { token: string }) {
-  const [drafts, setDrafts] = useState<NewsDraftSummary[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+export default function NewsDraftReviewPage() {
+  const id = useParams().id!;
+  const { token } = useAdminSession();
+  const navigate = useNavigate();
 
-  const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<NewsDraftRecord | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [contentMd, setContentMd] = useState("");
   const [saving, setSaving] = useState(false);
@@ -103,49 +98,27 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
   const [prUrl, setPrUrl] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      setDrafts(await listNewsDrafts(token));
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const openDraft = async (id: string) => {
-    setActionError(null);
-    setPrUrl(null);
-    try {
-      const record = await getNewsDraft(token, id);
-      setDetail(record);
-      setTitle(record.title);
-      setContentMd(record.content_md);
-      setOpenId(id);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  const closeDetail = () => {
-    setOpenId(null);
-    setDetail(null);
-    setPrUrl(null);
-  };
+    let current = true;
+    getNewsDraft(token, id).then(
+      (record) => {
+        if (!current) return;
+        setDetail(record);
+        setTitle(record.title);
+        setContentMd(record.content_md);
+      },
+      (err) => current && setLoadError(err instanceof Error ? err.message : String(err)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [token, id]);
 
   const saveEdits = async () => {
-    if (!openId) return;
     setSaving(true);
     setActionError(null);
     try {
-      const updated = await updateNewsDraft(token, openId, { title, content_md: contentMd });
+      const updated = await updateNewsDraft(token, id, { title, content_md: contentMd });
       setDetail(updated);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
@@ -155,15 +128,13 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
   };
 
   const handleApprove = async () => {
-    if (!openId) return;
     setBusy(true);
     setActionError(null);
     setPrUrl(null);
     try {
-      const result = await approveNewsDraft(token, openId);
+      const result = await approveNewsDraft(token, id);
       setPrUrl(result.prUrl);
-      await load();
-      const record = await getNewsDraft(token, openId);
+      const record = await getNewsDraft(token, id);
       setDetail(record);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
@@ -173,14 +144,12 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
   };
 
   const handleReject = async () => {
-    if (!openId) return;
     if (!window.confirm("Reject this week's draft? It will not be published.")) return;
     setBusy(true);
     setActionError(null);
     try {
-      await rejectNewsDraft(token, openId);
-      await load();
-      closeDetail();
+      await rejectNewsDraft(token, id);
+      navigate("/admin/news-drafts");
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -188,21 +157,24 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
     }
   };
 
-  if (openId && detail) {
-    const editable = detail.status === "draft";
-    const weeklyBrief = parseWeeklyBrief(contentMd);
-    return (
-      <div className="mt-8 max-w-2xl">
-        <button
-          onClick={closeDetail}
-          className="text-small font-medium text-text-secondary transition-colors duration-150 hover:text-text-primary"
-        >
-          ← Back to list
-        </button>
+  const editable = detail?.status === "draft";
+  const weeklyBrief = parseWeeklyBrief(contentMd);
 
-        <div className="surface-card mt-6 space-y-5 p-8">
+  return (
+    <>
+      <PageHeader title="審核新聞草稿" back={{ to: "/admin/news-drafts", label: "返回新聞草稿列表" }} />
+
+      {loadError && (
+        <div className="mt-8 max-w-2xl">
+          <InlineAlert title="無法開啟這份草稿">{loadError}</InlineAlert>
+        </div>
+      )}
+      {!detail && !loadError && <p className="mt-8 text-small text-text-secondary">載入中…</p>}
+
+      {detail && (
+        <div className="surface-card mt-8 max-w-2xl space-y-5 p-8">
           <p className="font-mono text-mono-label uppercase text-text-muted">
-            {detail.week_label} · <span className={STATUS_LABEL_CLASS[detail.status]}>{detail.status}</span>
+            {detail.week_label} · <span className={NEWS_DRAFT_STATUS_CLASS[detail.status]}>{detail.status}</span>
           </p>
 
           {weeklyBrief ? (
@@ -347,36 +319,7 @@ export default function NewsDraftsAdmin({ token }: { token: string }) {
             </div>
           )}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-8 max-w-2xl">
-      {loading && <p className="text-small text-text-secondary">Loading…</p>}
-      {loadError && <p className="text-small text-text-secondary">Error: {loadError}</p>}
-
-      {drafts && (
-        <ul className="divide-y divide-border border-t border-border">
-          {drafts.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-4 py-4">
-              <div>
-                <p className="text-body text-text-primary">{item.title}</p>
-                <p className="font-mono text-mono-label uppercase text-text-muted">
-                  {item.week_label} · <span className={STATUS_LABEL_CLASS[item.status]}>{item.status}</span>
-                </p>
-              </div>
-              <button
-                onClick={() => void openDraft(item.id)}
-                className="shrink-0 text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
-              >
-                Review
-              </button>
-            </li>
-          ))}
-          {drafts.length === 0 && <p className="py-4 text-small text-text-secondary">No drafts yet.</p>}
-        </ul>
       )}
-    </div>
+    </>
   );
 }

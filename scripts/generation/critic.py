@@ -4,7 +4,7 @@ Runs as its own OpenAI call per language, same reasoning as teacher.py and
 concept.py -- a critic reviewing content in the same context it was written
 in would be a materially weaker check than a fresh pass. This does NOT
 auto-revise anything: the report is surfaced to the human reviewer in
-/admin (see NewsDraftsAdmin.tsx), who already gates every draft before
+/admin (see NewsDraftReviewPage.tsx), who already gates every draft before
 publish. A failed critic call just means that language's report is absent,
 never a failed generation run.
 """
