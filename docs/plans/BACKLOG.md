@@ -172,8 +172,8 @@
 
 ### 階段 1：外殼與基礎元件
 
-- [ ] [admin] A07 新增後台共用表單元件 — 同一串 input class 重複約 10 次、label 未關聯 — `src/components/admin/ui/` 內有 `Button`、`Field`、`TextInput`、`Textarea`、`Select`、`InlineAlert`、`StatusBadge`；`Field` 產生的 input 都有對應 `label[for]`；有元件測試；尚未被頁面引用也可
-- [ ] [admin] A08 新增 `danger` 與 `warning` 色 — 錯誤訊息與說明文字同色，調色盤沒有錯誤色 — `tailwind.config.js` 各新增一個值；在 `#020617` 與 `#0F172A` 上對比皆 ≥ 4.5:1（附量測數字）；`InlineAlert` 使用它們（在 A07 之後；另一位執行者正在為按鈕對比改 `tailwind.config.js`，等那項合併後再做）
+- [x] [admin] A07 新增後台共用表單元件 — 同一串 input class 重複約 10 次、label 未關聯 — `src/components/admin/ui/` 內有 `Button`、`Field`、`TextInput`、`Textarea`、`Select`、`InlineAlert`、`StatusBadge`；`Field` 產生的 input 都有對應 `label[for]`；有元件測試；尚未被頁面引用也可
+- [x] [admin] A08 新增 `danger` 與 `warning` 色 — 錯誤訊息與說明文字同色，調色盤沒有錯誤色 — `tailwind.config.js` 各新增一個值；在 `#020617` 與 `#0F172A` 上對比皆 ≥ 4.5:1（附量測數字）；`InlineAlert` 使用它們（在 A07 之後；另一位執行者正在為按鈕對比改 `tailwind.config.js`，等那項合併後再做）
 - [x] [admin] A09 統一後台 API 請求與錯誤型別 — 三個檔各自有一份 `request()`，401 只丟字串，欄位錯誤被串成一行 — 新增 `src/lib/admin/apiClient.ts`：回傳含 `status`、`message`、`details[]` 的錯誤物件，401 觸發註冊的回呼；`content.ts`、`newsDrafts.ts`、`uploadImage.ts` 改用它；有單元測試
 - [ ] [admin] A10 `ConfirmDialog` 取代 `window.confirm` — 兩處破壞性操作用瀏覽器原生對話框 — 新元件有焦點鎖定、Esc 關閉、焦點還原；`grep -rn "window.confirm" src` 無結果（`src/components/admin/ui/ConfirmDialog.tsx`、`AdminPage.tsx`、`NewsDraftsAdmin.tsx`）
 - [ ] [admin] A11 後台改用獨立外殼與巢狀路由 — 後台包在公開導覽列與頁尾內，按 8 次 Tab 才到表單；畫面無法書籤與返回 — `/admin/*` 掛在公開 `Layout` 之外，使用 `AdminShell`（桌機側欄、手機上方列）；`/admin/login`、`/admin`、`/admin/news-drafts`、`/admin/content/:type` 可直接開啟與重新整理；後台頁面中 `header nav a` 不含公開站連結；未登入開任一後台路由會導到登入並於登入後返回（`src/App.tsx`、新檔 `src/pages/admin/*`、`AdminShell.tsx`；拆分 `AdminPage.tsx`，只搬移不改行為）
