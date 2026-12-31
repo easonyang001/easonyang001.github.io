@@ -64,8 +64,8 @@
 - [ ] [lab] L09 路徑清單每站加上招牌畫面縮圖 — 純文字的清單看不出每個工具是什麼 — 每個工具一張靜態 SVG 縮圖（單色線稿 + `accent`），不動、不用 Canvas、`aria-hidden`；`/lab` 不請求 three chunk（依賴 L08）
 - [x] [lab] L27 `/lab` 掛上 3D 大廳（LobbyGate + 海報） — 負責人決定 3D 遊戲當大廳；但 878 KB 的 three 不能擋住首次繪製，也不能丟給沒有 WebGL、開啟減少動態或用手機的訪客 — 新增純函式 `lobbyCapability`（測試涵蓋 3.2 的五個條件）與 `LobbyGate`；首次繪製是海報 + 路徑清單；通過條件時在 `load` 後的閒置時間 lazy 載入 L26 的場景；檢視切換寫入 `mrama.lab.lobby.view`，`?view=path` 強制清單；playwright 驗證：預設桌機會在 `load` 之後請求 three；reducedMotion、停用 WebGL、390 寬觸控、`?view=path` 都不請求 three 且清單可用；擋掉 three 時沒有錯誤畫面；海報是場景實際擷取的 WebP ≤ 120 KB（依賴 L04、L09、L26；改 `LabPage.tsx`）
 - [ ] [lab] L23 大廳站點面板接上五站路徑與進度 — 3D 實驗室和 2D 工具是兩個世界；負責人要求五站學習路徑整合進 3D 大廳 — 站點面板依 3.2 的對應表從 `labPath` 取資料（場景內不寫死工具清單）；面板是 HTML，含站號、問題、工具連結與完成狀態；`console` 顯示五站總覽；03 站面板有「古典計算」標示；站點標記分已完成／下一站／其他（形狀 + 顏色，靜態）；面板連結可用鍵盤到達；測試涵蓋「每個已發佈工具都能從某個站點面板到達」（依賴 L01、L27；改 `lobby/*`）
-- [ ] [lab] L28 大廳外框與 HUD 對齊全站規範 — LAB01 外框是 `rounded-[28px]`、膠囊按鈕、`h-[78vh] min-h-[760px]`（矮螢幕會超出視窗） — 外框 8px、按鈕 6px；1440×900 下整個 Stage 在首屏內且不被 header 遮住；HUD 以外沒有 `backdrop-filter`；HUD 文字對比 ≥ 4.5:1（依賴 L23；改 `lobby/*`）
-- [ ] [lab] L29 大廳執行期效能保護 — 場景持續繪製，沒有 DPR 上限與暫停條件，低階裝置會卡 — DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；連續 3 秒平均每格 > 50ms 時 DPR 降為 1，仍超過就顯示「改用路徑清單」提示；判斷邏輯是純函式並有測試（依賴 L28；改 `lobby/*`）
+- [x] [lab] L28 （作廢：大廳改用原型 B）大廳外框與 HUD 對齊全站規範 — LAB01 外框是 `rounded-[28px]`、膠囊按鈕、`h-[78vh] min-h-[760px]`（矮螢幕會超出視窗） — 外框 8px、按鈕 6px；1440×900 下整個 Stage 在首屏內且不被 header 遮住；HUD 以外沒有 `backdrop-filter`；HUD 文字對比 ≥ 4.5:1（依賴 L23；改 `lobby/*`）
+- [x] [lab] L29 （作廢：大廳改用原型 B）大廳執行期效能保護 — 場景持續繪製，沒有 DPR 上限與暫停條件，低階裝置會卡 — DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；連續 3 秒平均每格 > 50ms 時 DPR 降為 1，仍超過就顯示「改用路徑清單」提示；判斷邏輯是純函式並有測試（依賴 L28；改 `lobby/*`）
 
 ### 階段 2：工具
 
@@ -102,7 +102,9 @@
 - [x] [lab][簡單] L31 大廳文字與模擬數值一致 — 頁面寫房間「16.8m x 12.4m」但 `ROOM` 是 24 × 18；Experiment queue 顯示「shots /64」但實際跑 1024 shots（L26 回報） — 文字改成與 `src/components/lab/lobby/` 的實際值一致（由常數產生，不寫死）
 - [ ] [lab] L32 `LabNarrative` 重複報讀與紫紅聚焦框 — LabNarrative 與 LabStage 各有一個 live region，狀態變更可能被唸兩次；任務聚焦框是紫紅色光暈（accent-2，L07 回報）；768 以上舊按鈕 31–38px — 只留一個 live region；聚焦框改 2px accent 外框；按鈕在所有寬度 ≥ 44px 或符合計畫的桌機規格
 - [x] [global] L33 主 chunk 預算只剩約 0.2 kB — L07 後主 chunk 323.77 / 324 kB，下一個共用改動就會超標 — 找出主 chunk 裡可延遲載入的模組（例如只在單一路由用到的元件、資料）並拆出，讓主 chunk ≤ 315 kB；`check-lab-budget` 通過
-- [ ] [lab] L34 3D 大廳提亮（待負責人確認） — 場景與海報都接近全黑（L27 回報；計畫 §11 第 5 點把燈光列為待決定） — 提高環境光／主光讓五個站點在 1440 首屏可辨識，文字對比 ≥ 4.5；重跑 `node scripts/capture-lobby-poster.mjs` 更新海報
+- [x] [lab] L34 （作廢：大廳改用原型 B）3D 大廳提亮（待負責人確認） — 場景與海報都接近全黑（L27 回報；計畫 §11 第 5 點把燈光列為待決定） — 提高環境光／主光讓五個站點在 1440 首屏可辨識，文字對比 ≥ 4.5；重跑 `node scripts/capture-lobby-poster.mjs` 更新海報
+- [ ] [lab] L35 原型 B 正式成為 `/lab` 大廳 — 負責人選定抽象視覺化方向（取代 L27 掛上的 LAB01 場景；L28、L29、L34 隨之作廢） — 把 `src/prototypes/lab-abstract/` 搬進正式元件，由 L27 的 `LobbyGate` 載入（保留 poster＋路徑清單、條件載入、10 秒逾時）；重拍海報；平板寬度資訊卡不壓到節點；站點 01 hover 時大 Bloch 球同步亮起；three 共用 chunk 不變大、主 chunk 不變大；`/lab/prototype/abstract` 移除
+- [ ] [lab] L36 舊 LAB01 從大廳鏈拆開 — 大廳不再用 LAB01 場景 — `LobbyGate` 不再引用 `src/components/lab/lobby/`；`/lab/lab01-first-person` 照舊可玩；L22 改為「保留原網址」
 
 ## E. News 自動發布
 
