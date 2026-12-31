@@ -137,15 +137,11 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
-.katex {
-  font-size: 1em;
-  color: theme("colors.text.primary");
-}
-
+/* KaTeX's own stylesheet loads later and sets the rest (news/renderMath.ts).
+   A long display formula scrolls inside its own box, not the page. */
 .katex-display {
-  margin: 24px 0;
   overflow-x: auto;
-  text-align: center;
+  overflow-y: hidden;
 }
 
 .slider {

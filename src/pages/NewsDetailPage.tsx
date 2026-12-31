@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Segmented, SegmentedButton } from "../components/Segmented.tsx";
@@ -6,6 +6,7 @@ import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
+import { renderMath } from "../lib/news/renderMath.ts";
 import {
   parseWeeklyBrief,
   type WeeklyBriefDocument,
@@ -46,13 +47,31 @@ const CONCEPT_OF_THE_WEEK_LABEL: Record<WeeklyBriefLanguage, string> = {
 const RICH_TEXT_CLASS =
   "mt-5 max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
 
+// The only place article HTML reaches the DOM: sanitized first, then formulas
+// are rendered on the result (KaTeX loads only if there are any). React resets
+// the element's HTML when `html` changes, so rendering again is always safe.
+function RichText({ html }: { html: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const safeHtml = sanitizeRichText(html);
+
+  useEffect(() => {
+    if (!ref.current) return;
+    const controller = new AbortController();
+    // If KaTeX fails to load, the article stays readable with its TeX source.
+    renderMath(ref.current, controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, [safeHtml]);
+
+  return <div ref={ref} className={RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: safeHtml }} />;
+}
+
 // Non-brief articles start their own headings at h3; an sr-only h2 keeps the
 // outline from skipping a level (h1 -> h3) when the body has no h2 of its own.
 function PlainArticle({ html }: { html: string }) {
   return (
     <article className="py-10">
       {!/<h2[\s>]/i.test(html) && <h2 className="sr-only">Article</h2>}
-      <div className={RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: html }} />
+      <RichText html={html} />
     </article>
   );
 }
@@ -112,24 +131,18 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
           {SECTION_KEYS.map((section) => (
             <section key={section} className="border-b border-border py-10 last:border-b-0">
               <h2 className="text-h2 text-text-primary">{SECTION_LABELS[language][section]}</h2>
-              <div
-                className={RICH_TEXT_CLASS}
-                dangerouslySetInnerHTML={{ __html: sanitizeRichText(translation.sections[section]) }}
-              />
+              <RichText html={translation.sections[section]} />
             </section>
           ))}
           {translation.conceptOfTheWeek && (
             <section className="border-b border-border py-10 last:border-b-0">
               <h2 className="text-h2 text-text-primary">{CONCEPT_OF_THE_WEEK_LABEL[language]}</h2>
-              <div
-                className={RICH_TEXT_CLASS}
-                dangerouslySetInnerHTML={{ __html: sanitizeRichText(translation.conceptOfTheWeek) }}
-              />
+              <RichText html={translation.conceptOfTheWeek} />
             </section>
           )}
         </article>
       ) : (
-        item.content && <PlainArticle html={sanitizeRichText(item.content)} />
+        item.content && <PlainArticle html={item.content} />
       )}
     </div>
   );
