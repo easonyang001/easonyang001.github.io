@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, Github, Menu, X } from "lucide-react";
 import { site } from "../data/site.ts";
@@ -183,6 +183,7 @@ export default function Navbar() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
   const closeTimer = useRef<number>();
+  const reduceMotion = useReducedMotion();
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -212,7 +213,7 @@ export default function Navbar() {
 
   return (
     <motion.header
-      initial={{ opacity: 0, y: -12 }}
+      initial={reduceMotion ? false : { opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
       className={`fixed top-0 z-50 w-full transition-all duration-200 ${
