@@ -12,7 +12,7 @@
 ## A. 正確性與信譽
 
 - [x] [publications] 隱藏無效連結 — 第一筆論文實際渲染出 `PDF` → `file:///C:/Users/123/Desktop/...pdf`、`DOI` → `href="None"`、`Code` → `href="None"`（`src/data/publications.ts` 存的是字串 `"None"`，`pub.doiUrl &&` 擋不住） — 連結只在值為 `https://` 或站內存在的路徑時顯示；`/publications` 上 `a[href^="file:"], a[href="None"]` 數量為 0；驗證函式有單元測試；資料中的 `"None"` 與 `file://` 改為 `null`
-- [ ] [publications][簡單] 沒有 BibTeX 時不顯示按鈕 — 5 筆的 `bibtex` 全是 `null`，但 5 張卡都有 `BibTeX` 按鈕，點了沒有任何反應 — `bibtex` 為空時不渲染按鈕；目前頁面上 BibTeX 按鈕數為 0
+- [x] [publications][簡單] 沒有 BibTeX 時不顯示按鈕 — 5 筆的 `bibtex` 全是 `null`，但 5 張卡都有 `BibTeX` 按鈕，點了沒有任何反應 — `bibtex` 為空時不渲染按鈕；目前頁面上 BibTeX 按鈕數為 0
 - [ ] [publications] 卡片顯示作者 — `authors` 在資料裡有，但卡片完全沒渲染，學術論文列表少了作者是硬傷 — 標題下方一行 `text-small text-text-secondary` 列出作者（照資料順序，不增刪）；順手把第一筆的 `Chia-Chen yang` 改為 `Chia-Chen Yang`
 - [ ] [publications][簡單] metadata 列不出現孤立的間隔點與重複字 — 3 筆 preprint 的 `venue` 是 `null`，實際顯示為 `· JOURNAL ARTICLE · PREPRINT`、`· PREPRINT · PREPRINT` — 空值不輸出、`type` 與 `status` 相同時只顯示一次；沒有任何一列以 `·` 開頭
 - [ ] [publications] 摘要文字清理 — 第一筆摘要開頭是 `oordinated truck-drone…`（漏字），多筆帶有 PDF 複製來的硬換行與斷字（`Exper\niments`、`Bi\nnary`），第三筆以 `Abstract—` 開頭 — 對照原論文只修漏字、斷字、換行與 `Abstract—` 前綴，不改寫內容；摘要為連續段落

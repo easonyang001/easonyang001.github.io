@@ -247,13 +247,15 @@ export default function PublicationsPage() {
                                     <Code2 size={14} /> Code
                                   </a>
                                 )}
-                                <button
-                                  onClick={() => handleCopyBibtex(pub.bibtex, pub.slug)}
-                                  className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
-                                >
-                                  <Quote size={14} />
-                                  {copiedSlug === pub.slug ? "Copied!" : "BibTeX"}
-                                </button>
+                                {pub.bibtex?.trim() && (
+                                  <button
+                                    onClick={() => handleCopyBibtex(pub.bibtex, pub.slug)}
+                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                  >
+                                    <Quote size={14} />
+                                    {copiedSlug === pub.slug ? "Copied!" : "BibTeX"}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>
