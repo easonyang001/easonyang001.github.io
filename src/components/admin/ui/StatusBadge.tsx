@@ -1,0 +1,37 @@
+import { Archive, Check, CircleDashed, Clock, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import type { DraftStatus } from "../../../lib/admin/content.ts";
+import type { NewsDraftStatus, QaReport } from "../../../lib/admin/newsDrafts.ts";
+
+type Status = DraftStatus | NewsDraftStatus | QaReport["status"];
+
+const NEUTRAL = "border-border text-text-secondary";
+const ACTIVE = "border-transparent bg-accent-subtle text-accent-hover";
+const WARNING = "border-warning text-warning";
+
+const STATUSES: Record<Status, { label: string; Icon: LucideIcon; className: string }> = {
+  draft: { label: "草稿", Icon: CircleDashed, className: NEUTRAL },
+  approved: { label: "發布中", Icon: Clock, className: ACTIVE },
+  published: { label: "已發布", Icon: Check, className: ACTIVE },
+  rejected: { label: "已退回", Icon: Undo2, className: NEUTRAL },
+  archived: { label: "已封存", Icon: Archive, className: NEUTRAL },
+  pass: { label: "檢查通過", Icon: Check, className: NEUTRAL },
+  needs_review: { label: "需檢查", Icon: TriangleAlert, className: WARNING },
+};
+
+interface StatusBadgeProps {
+  status: Status;
+  /** Overrides the wording, e.g. a news draft awaiting review is "待審". */
+  label?: string;
+}
+
+export default function StatusBadge({ status, label }: StatusBadgeProps) {
+  const { label: defaultLabel, Icon, className } = STATUSES[status];
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 font-mono text-small ${className}`}
+    >
+      <Icon size={12} aria-hidden="true" />
+      {label ?? defaultLabel}
+    </span>
+  );
+}
