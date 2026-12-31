@@ -50,6 +50,36 @@ npm run dev
 To add another admin later, run `npm run create-user` locally again (pointed
 at the production `DATABASE_URL` via `.env`) — no redeploy needed.
 
+## Compare the database with the repo
+
+Publishing from `/admin` regenerates the whole `src/data/<type>.ts` file from
+the database, so anything that exists only in the repo would be lost. Check
+first with this read-only script (run locally, from an up-to-date checkout of
+`main`):
+
+```bash
+cd server
+npm run diff-content
+```
+
+It needs one environment variable, `DATABASE_URL` (read from `server/.env`),
+pointing at the database that holds the `content_*` tables. All queries run in
+a `READ ONLY` transaction; nothing is written to the database or to disk.
+
+For news, publications, projects and people it lists slugs under:
+
+- **只在 repo** — missing from the database; publishing would remove it.
+- **只在資料庫** — not in the repo, with the row's status. Only `published`
+  rows count as a difference; drafts and archived rows are ignored by publishing.
+- **兩邊不同** — in both, with each differing field. Also listed when the row is
+  not `published`, because publishing would then drop it from the repo.
+
+Entry order is not compared. The exit code is 0 when the comparison finished
+(with or without differences) and 1 when it could not run.
+
+Tests for the comparison logic use fixtures only. From the repo root:
+`npx vitest run server/scripts`.
+
 ## Endpoints
 
 - `POST /api/login` — `{ username, password }` → `{ token }` (401 on bad
