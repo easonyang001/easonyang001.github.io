@@ -196,7 +196,7 @@ export default function PublicationsPage() {
               ) : (
                 <div className="space-y-6">
                   {section.years.map(([year, pubs]) => (
-                    <div key={`${section.title}-${year}`} className="rounded-2xl border border-border bg-surface/40 p-5">
+                    <div key={`${section.title}-${year}`} className="rounded-lg border border-border bg-surface/40 p-5">
                       <div className="flex items-center justify-between gap-4">
                         <p className="font-mono text-mono-label uppercase tracking-[0.22em] text-accent">{year}</p>
                         <span className="font-mono text-mono-label uppercase text-text-secondary">
