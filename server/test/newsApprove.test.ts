@@ -1,0 +1,203 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import jwt from "jsonwebtoken";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { newsToTypeScript, type NewsRow } from "../src/contentConverters.js";
+import { extractSlugs } from "../src/publishGuard.js";
+
+// No database and no GitHub: fetch is replaced, and any URL the fake doesn't
+// know throws (same approach as contentPublish.test.ts).
+const { env } = vi.hoisted(() => {
+  const env = {
+    JWT_SECRET: "test-only-secret",
+    SUPABASE_URL: "http://supabase.test",
+    SUPABASE_SERVICE_ROLE_KEY: "test-only-key",
+    GITHUB_TOKEN: "test-only-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "repo",
+  };
+  Object.assign(process.env, env);
+  return { env };
+});
+
+const FILE_PATH = "src/data/news.ts";
+const DRAFT_ID = "0a1b2c3d-0000-0000-0000-000000000000";
+const WEEKLY = "weekly-quantum-news-2026-w01-0a1b2c3d";
+const DEEP_DIVE = "weekly-quantum-paper-deep-dive-2026-w01-0a1b2c3d";
+
+type Row = NewsRow & { status: string };
+let draft: Record<string, unknown>;
+/** content_news, newest first. */
+let rows: Row[] = [];
+/** File on main; null makes GitHub answer 500. */
+let mainFile: string | null = null;
+/** Content committed to the PR branch, if any. */
+let committed: string | null = null;
+let pulls = 0;
+let upserts = 0;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const url = new URL(input instanceof Request ? input.url : input);
+  const method = init.method ?? "GET";
+
+  if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/news_drafts") {
+    if (method === "GET") return json([draft]);
+    if (method === "PATCH") return json([Object.assign(draft, JSON.parse(String(init.body)))]);
+  }
+  if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/content_news") {
+    if (method === "GET") {
+      expect(url.searchParams.get("status")).toBe("eq.published");
+      return json(rows.filter((r) => r.status === "published"));
+    }
+    if (method === "POST") {
+      upserts++;
+      const entry = JSON.parse(String(init.body)) as Row;
+      rows = [entry, ...rows.filter((r) => r.news_id !== entry.news_id)];
+      return new Response(null, { status: 201 });
+    }
+  }
+  if (url.origin === "https://api.github.com") {
+    if (mainFile === null) return json({ message: "boom" }, 500);
+    const path = url.pathname.replace("/repos/owner/repo/", "");
+    if (path === `contents/${FILE_PATH}` && method === "GET") {
+      return json({ content: Buffer.from(mainFile).toString("base64"), sha: "file-sha" });
+    }
+    if (path === `contents/${FILE_PATH}` && method === "PUT") {
+      const { content, branch } = JSON.parse(String(init.body));
+      expect(branch).toMatch(/^content\/news-/);
+      committed = Buffer.from(content, "base64").toString("utf8");
+      return json({});
+    }
+    if (path === "git/ref/heads/main") return json({ object: { sha: "main-sha" } });
+    if (path === "git/refs" && method === "POST") return json({});
+    if (path === "pulls" && method === "POST") {
+      pulls++;
+      return json({ html_url: "https://example.test/pr/1", number: 1 });
+    }
+  }
+  throw new Error(`Unexpected request in test: ${method} ${url}`);
+}
+
+const row = (slug: string, status = "published"): Row => ({
+  status,
+  news_id: slug,
+  date: "2026-01-01",
+  category: "Research Update",
+  title: slug,
+  summary: slug,
+  content: null,
+  cover_image_url: null,
+  related_project_id: null,
+  related_publication_id: null,
+  external_url: null,
+});
+
+const realFetch = globalThis.fetch;
+const token = jwt.sign({ sub: "1", username: "tester" }, env.JWT_SECRET);
+let server: Server;
+let base: string;
+
+beforeAll(async () => {
+  const { newsAutomationRouter } = await import("../src/routes/newsAutomation.js");
+  const app = express().use(express.json()).use("/api/news", newsAutomationRouter);
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, "127.0.0.1", resolve);
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/news/drafts`;
+}, 60_000);
+afterAll(() => new Promise((resolve) => server.close(resolve)));
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fakeFetch);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  draft = {
+    id: DRAFT_ID,
+    week_label: "2026-W01",
+    title: "Weekly",
+    status: "draft",
+    content_md: "# Weekly\n\nA summary paragraph.",
+  };
+  rows = [row("live"), row("old", "archived")];
+  mainFile = null;
+  committed = null;
+  pulls = 0;
+  upserts = 0;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const onMain = (...slugs: string[]) => {
+  mainFile = newsToTypeScript(slugs.map((slug) => row(slug)));
+};
+
+async function approve() {
+  const res = await realFetch(`${base}/${DRAFT_ID}/approve`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+function expectNothingWritten() {
+  expect(draft.status).toBe("draft");
+  expect(upserts).toBe(0);
+  expect(committed).toBeNull();
+  expect(pulls).toBe(0);
+}
+
+describe("PATCH /drafts/:id/approve", () => {
+  it("publishes when nothing on main is removed", async () => {
+    onMain("live");
+    expect(await approve()).toEqual({ status: 200, body: { prUrl: "https://example.test/pr/1" } });
+    expect(extractSlugs(committed ?? "")).toEqual([WEEKLY, "live"]);
+    expect(draft.status).toBe("published");
+  });
+
+  it("publishes the weekly brief and its deep dive, matching what is saved", async () => {
+    onMain("live");
+    const sections = { weeklyNews: "News", selectedPapers: "Papers", literatureDeepDive: "Deep dive" };
+    const translation = { title: "Brief", summary: "Brief summary", sections };
+    draft.content_md = JSON.stringify({
+      format: "mrama-weekly-brief-v1",
+      contentType: "markdown",
+      translations: { "zh-TW": translation, en: translation, fr: translation },
+    });
+    expect((await approve()).status).toBe(200);
+    expect(extractSlugs(committed ?? "")).toEqual([DEEP_DIVE, WEEKLY, "live"]);
+    expect(committed).toBe(newsToTypeScript(rows.filter((r) => r.status === "published")));
+  });
+
+  it("replaces the entry left by an earlier failed attempt", async () => {
+    onMain("live", WEEKLY);
+    rows.push(row(WEEKLY));
+    expect((await approve()).status).toBe(200);
+    expect(extractSlugs(committed ?? "")).toEqual(["live", WEEKLY]);
+    expect(committed).toContain("A summary paragraph.");
+  });
+
+  it("refuses when entries on main would disappear", async () => {
+    onMain("live", "repo-only", "old");
+    const res = await approve();
+    expect(res.status).toBe(409);
+    expect(res.body.error).toContain("核准後會從網站移除 2 筆");
+    expect(res.body.details).toEqual(["repo-only", "old"]);
+    expectNothingWritten();
+  });
+
+  it.each([
+    ["GitHub fails", null],
+    ["the file can't be parsed", "export const news = [...others];"],
+  ])("does not publish when %s", async (_name, file) => {
+    mainFile = file;
+    const res = await approve();
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(res.body)).not.toContain("GitHub API");
+    expectNothingWritten();
+  });
+});

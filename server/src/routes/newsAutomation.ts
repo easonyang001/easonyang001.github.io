@@ -2,11 +2,13 @@ import { Router } from "express";
 import { marked } from "marked";
 import { requireAuth, type AuthedRequest } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
-import { publishFileChange } from "../github.js";
+import { getFile, publishFileChange } from "../github.js";
+import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
 import { parseWeeklyBrief, renderWeeklyBrief } from "../weeklyBrief.js";
 
+const NEWS_FILE_PATH = "src/data/news.ts";
 const NEWS_CATEGORY = "Research Update";
 const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
@@ -227,19 +229,64 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     return;
   }
 
+  const today = new Date().toISOString().slice(0, 10);
+  const toRow = (newsId: string, entry: { title: string; summary: string; content: string }) => ({
+    status: "published",
+    news_id: newsId,
+    date: today,
+    category: NEWS_CATEGORY,
+    title: entry.title,
+    summary: entry.summary,
+    content: entry.content,
+    cover_image_url: null,
+    related_project_id: null,
+    related_publication_id: null,
+    external_url: null,
+  });
   const entries = [
-    { news_id: slugFromWeekLabel(draft.week_label, draft.id), title: publishedTitle, summary, content },
-    ...(deepDive
-      ? [
-          {
-            news_id: deepDiveSlugFromWeekLabel(draft.week_label, draft.id),
-            title: deepDive.title,
-            summary: deepDive.summary,
-            content: deepDive.content,
-          },
-        ]
-      : []),
+    toRow(slugFromWeekLabel(draft.week_label, draft.id), { title: publishedTitle, summary, content }),
+    ...(deepDive ? [toRow(deepDiveSlugFromWeekLabel(draft.week_label, draft.id), deepDive)] : []),
   ];
+
+  const { data: published, error: listError } = await supabase
+    .from("content_news")
+    .select("*")
+    .eq("status", "published")
+    .order("created_at", { ascending: false });
+
+  if (listError || !published) {
+    console.error("News draft approve (load) failed:", listError);
+    res.status(502).json({ error: "Failed to load published content" });
+    return;
+  }
+
+  // The file as it will be once these entries are saved, newest first. An
+  // entry left behind by an earlier failed attempt is replaced where it is.
+  const rows = published as NewsRow[];
+  for (const entry of entries) {
+    const index = rows.findIndex((row) => row.news_id === entry.news_id);
+    if (index === -1) rows.unshift(entry);
+    else rows[index] = entry;
+  }
+  const fileContent = newsToTypeScript(rows);
+
+  // Nothing has been written yet, so a refusal here leaves the draft as it was.
+  let removedSlugs: string[];
+  try {
+    const current = await getFile(NEWS_FILE_PATH);
+    removedSlugs = findRemovedSlugs(current.content, fileContent);
+  } catch (err) {
+    console.error("News draft approve (removal check) failed:", err);
+    res.status(502).json({ error: "無法檢查網站上的現有內容，尚未核准。請稍後再試。" });
+    return;
+  }
+  if (removedSlugs.length > 0) {
+    res.status(409).json({
+      error: `核准後會從網站移除 ${removedSlugs.length} 筆現有內容，尚未核准`,
+      details: removedSlugs,
+    });
+    return;
+  }
 
   for (const entry of entries) {
     // Upsert on news_id rather than insert: if a prior approve attempt got
@@ -247,22 +294,7 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     // left behind with nothing actually published. A plain insert would
     // hit the unique constraint on news_id and permanently block retrying
     // this week's draft, so upsert lets a retry overwrite it and continue.
-    const { error: insertError } = await supabase.from("content_news").upsert(
-      {
-        status: "published",
-        news_id: entry.news_id,
-        date: new Date().toISOString().slice(0, 10),
-        category: NEWS_CATEGORY,
-        title: entry.title,
-        summary: entry.summary,
-        content: entry.content,
-        cover_image_url: null,
-        related_project_id: null,
-        related_publication_id: null,
-        external_url: null,
-      },
-      { onConflict: "news_id" }
-    );
+    const { error: insertError } = await supabase.from("content_news").upsert(entry, { onConflict: "news_id" });
 
     if (insertError) {
       console.error("News draft approve (content_news upsert) failed:", insertError);
@@ -271,25 +303,11 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     }
   }
 
-  const { data: allPublished, error: listError } = await supabase
-    .from("content_news")
-    .select("*")
-    .eq("status", "published")
-    .order("created_at", { ascending: false });
-
-  if (listError || !allPublished) {
-    console.error("News draft approve (reload) failed:", listError);
-    res.status(502).json({
-      error: "News entry created, but failed to reload published content. Publish it again from Content -> News.",
-    });
-    return;
-  }
-
   try {
     const result = await publishFileChange(
       "content/news",
-      "src/data/news.ts",
-      newsToTypeScript(allPublished as NewsRow[]),
+      NEWS_FILE_PATH,
+      fileContent,
       "content: update news",
       "content: update news",
       "Published via News Drafts (weekly automation). Review before merging — this never writes to main directly."
