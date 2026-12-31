@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import Button from "../../components/admin/ui/Button.tsx";
 import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
@@ -96,6 +97,8 @@ export default function NewsDraftReviewPage() {
   const [saving, setSaving] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  // State only disables the button on the next render; this stops a second click before that.
+  const approving = useRef(false);
   const [prUrl, setPrUrl] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -131,6 +134,8 @@ export default function NewsDraftReviewPage() {
   };
 
   const handleApprove = async () => {
+    if (approving.current) return;
+    approving.current = true;
     setBusy(true);
     setActionError(null);
     setPrUrl(null);
@@ -142,6 +147,7 @@ export default function NewsDraftReviewPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
+      approving.current = false;
       setBusy(false);
     }
   };
@@ -305,13 +311,10 @@ export default function NewsDraftReviewPage() {
 
           {editable && (
             <div className="flex gap-3 border-t border-border pt-5">
-              <button
-                onClick={() => void handleApprove()}
-                disabled={busy}
-                className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {busy ? "Publishing…" : "Approve & Publish"}
-              </button>
+              {/* prUrl: the PR exists even if reloading the draft afterwards failed. */}
+              <Button onClick={() => void handleApprove()} busy={busy} disabled={prUrl !== null}>
+                Approve & Publish
+              </Button>
               <button
                 onClick={() => setConfirmingReject(true)}
                 disabled={busy}
