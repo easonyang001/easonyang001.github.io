@@ -33,7 +33,7 @@ export default function DetailPageLayout({ eyebrow, title, description, meta = [
             <div className="space-y-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:border-border lg:pl-8 lg:pt-0">
               {meta.map((item) => (
                 <div key={item.label}>
-                  <p className="font-mono text-mono-label uppercase text-text-muted">{item.label}</p>
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">{item.label}</p>
                   <p className="mt-1 text-small text-text-primary">{item.value}</p>
                 </div>
               ))}
