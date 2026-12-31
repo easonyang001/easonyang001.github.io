@@ -56,10 +56,19 @@ function RichText({ html }: { html: string }) {
   const safeHtml = sanitizeRichText(html);
 
   useEffect(() => {
-    if (!ref.current) return;
+    const root = ref.current;
+    if (!root) return;
     const controller = new AbortController();
-    // If KaTeX fails to load, the article stays readable with its TeX source.
-    renderMath(ref.current, controller.signal).catch(() => {});
+    // data-math is what scripts/prerender.mjs waits for before capturing.
+    const settle = (state: "done" | "none" | "error") => {
+      if (!controller.signal.aborted) root.dataset.math = state;
+    };
+    root.dataset.math = "pending";
+    renderMath(root, controller.signal).then(
+      () => settle(root.querySelector(".katex") ? "done" : "none"),
+      // If KaTeX fails to load, the article stays readable with its TeX source.
+      () => settle("error"),
+    );
     return () => controller.abort();
   }, [safeHtml]);
 

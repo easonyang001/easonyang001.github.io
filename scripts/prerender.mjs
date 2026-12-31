@@ -75,6 +75,19 @@ function outputPathFor(routePath) {
   return resolve(DIST_DIR, "." + routePath, "index.html");
 }
 
+/** Resolves once every rich-text container reports its formulas rendered; throws otherwise. */
+async function waitForMath(page) {
+  await page.waitForFunction(
+    () => {
+      const roots = [...document.querySelectorAll("[data-math]")];
+      return roots.length > 0 && roots.every((root) => root.dataset.math !== "pending");
+    },
+    undefined,
+    { timeout: 15000 }
+  );
+  if (await page.$('[data-math="error"]')) throw new Error("formula rendering failed (KaTeX did not load)");
+}
+
 async function main() {
   if (!existsSync(resolve(DIST_DIR, "404.html"))) {
     throw new Error("dist/404.html not found -- run scripts/copy-404.mjs before prerender.mjs");
@@ -114,6 +127,9 @@ async function main() {
     for (const routePath of routePaths) {
       try {
         await page.goto(`http://localhost:${PORT}${routePath}`, { waitUntil: "networkidle", timeout: 30000 });
+        // Article pages render formulas after a dynamic KaTeX import; capturing
+        // early would ship raw TeX. See RichText in NewsDetailPage.tsx.
+        if (routePath.startsWith("/news/")) await waitForMath(page);
         // Let any post-networkidle client-side rendering (e.g. Framer Motion
         // entrance state, useSeo's effect) settle.
         await page.waitForTimeout(300);
