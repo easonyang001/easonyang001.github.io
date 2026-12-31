@@ -362,7 +362,7 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     .from(spec.table)
     .select("*")
     .eq("status", "published")
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false });
 
   if (listError || !allPublished) {
     console.error("Content publish (reload) failed:", listError);

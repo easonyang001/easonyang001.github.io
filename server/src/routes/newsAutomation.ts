@@ -275,7 +275,7 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     .from("content_news")
     .select("*")
     .eq("status", "published")
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false });
 
   if (listError || !allPublished) {
     console.error("News draft approve (reload) failed:", listError);

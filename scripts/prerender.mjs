@@ -11,7 +11,6 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from "node:fs";
 import { resolve, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import serverlessChromium from "@sparticuz/chromium";
 import { chromium } from "playwright";
 import { getAllRoutePaths } from "./all-routes.mjs";
 
@@ -78,8 +77,9 @@ async function main() {
 
   const routePaths = await getAllRoutePaths(REPO_ROOT);
   const server = await startStaticServer();
+  const serverlessChromium = process.env.VERCEL ? await import("@sparticuz/chromium").then((mod) => mod.default) : null;
   const browser = await chromium.launch(
-    process.env.VERCEL
+    process.env.VERCEL && serverlessChromium
       ? {
           args: serverlessChromium.args,
           executablePath: await serverlessChromium.executablePath(),

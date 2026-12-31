@@ -1,5 +1,6 @@
 import { CATEGORY_COLORS, gateCategory } from "../../lib/quantum/gates.ts";
 import { NUM_COLUMNS, type Circuit } from "../../lib/quantum/circuit.ts";
+import type { Measurement } from "../../lib/quantum/simulator.ts";
 
 const WIRE_COLOR = "#1E293B";
 const LABEL_COLOR = "#64748B";
@@ -14,14 +15,14 @@ interface CircuitDiagramProps {
   circuit: Circuit;
   pendingControl: { column: number; qubit: number } | null;
   onCellClick: (column: number, qubit: number) => void;
-  onGateClick: (id: string) => void;
+  measurements?: Measurement[];
 }
 
 export default function CircuitDiagram({
   circuit,
   pendingControl,
   onCellClick,
-  onGateClick,
+  measurements = [],
 }: CircuitDiagramProps) {
   const width = LABEL_W + NUM_COLUMNS * CELL_W;
   const height = circuit.numQubits * ROW_H;
@@ -90,9 +91,7 @@ export default function CircuitDiagram({
           if (gate.name === "CNOT" && gate.control !== undefined) {
             const controlY = cy(gate.control);
             return (
-              <g key={gate.id} className="cursor-pointer" role="button" tabIndex={0} aria-label={`Remove CNOT in column ${gate.column + 1}`} onClick={() => onGateClick(gate.id)} onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") onGateClick(gate.id);
-              }}>
+              <g key={gate.id} pointerEvents="none">
                 <line x1={x} y1={controlY} x2={x} y2={y} stroke={colors.fill} strokeWidth="1.5" />
                 <circle cx={x} cy={controlY} r="5" fill={colors.fill} />
                 <circle cx={x} cy={y} r="10" fill="none" stroke={colors.fill} strokeWidth="1.5" />
@@ -102,10 +101,13 @@ export default function CircuitDiagram({
             );
           }
 
+          const measurement =
+            gate.name === "M"
+              ? measurements.find((m) => m.qubit === gate.qubit && m.column === gate.column)
+              : undefined;
+
           return (
-            <g key={gate.id} className="cursor-pointer" role="button" tabIndex={0} aria-label={`Remove ${gate.name} from qubit ${gate.qubit}, column ${gate.column + 1}`} onClick={() => onGateClick(gate.id)} onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") onGateClick(gate.id);
-            }}>
+            <g key={gate.id} pointerEvents="none">
               <rect
                 x={x - GATE_SIZE / 2}
                 y={y - GATE_SIZE / 2}
@@ -118,12 +120,12 @@ export default function CircuitDiagram({
                 x={x}
                 y={y + 4}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize={measurement ? "10" : "12"}
                 fontWeight="500"
                 fill={colors.text}
                 className="font-mono"
               >
-                {gate.name}
+                {measurement ? `${gate.name}→${measurement.outcome}` : gate.name}
               </text>
             </g>
           );
