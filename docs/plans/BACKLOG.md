@@ -132,7 +132,7 @@
 
 ### 第 3 階段：自動發布
 
-- [ ] [news] N13 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 新模組 `scripts/processing/publish_gate.py` 對草稿回報 pass / hold 與原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆存在且 pass、出現 `[SAMPLE]` 即擋下；有 pytest
+- [x] [news] N13 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 新模組 `scripts/processing/publish_gate.py` 對草稿回報 pass / hold 與原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆存在且 pass、出現 `[SAMPLE]` 即擋下；有 pytest
 - [ ] [news] N14 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）；不 import `server/src/github.ts`（在 N07、N08 之後）
 - [ ] [news] N15 `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟（在 N04、N13、N14 之後；`NEWS_AUTOPUBLISH` 在 N01 與 A02 完成前不設為 `true`）
 - [ ] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
@@ -155,6 +155,9 @@
 - 負責人或協調者：`N01`、`N20`、`N21`、`N22`。另需確認 `main` 的分支規則沒有「需要他人核准」，以及 workflow 的修改何時進 `main`（進了才生效）。
 - [ ] [news] N24 critic 也審 `summary` 與 `deepDiveSummary` — 目前 `critic.py` 不看這兩欄，「不得抄正文第一段」只寫在 prompt（N06 回報） — critic 檢查兩欄與正文的重複度、事實是否出自來源；不合格走現有重試；有測試
 - [ ] [news] N25 後台編輯器可以看到並修改 `deepDiveSummary` — `src/lib/news/weeklyBrief.ts` 型別沒宣告這欄，審稿者看不到也改不了（N07 回報） — 型別加入選用欄位；後台週報編輯畫面有對應的純文字欄位（≤ 300 字、繁中標籤）；有測試
+- [ ] [news] N26 精讀也要有預印本警語 — `teacher.py` 的 prompt 沒要求「未經同行審查」說明，沒有 arXiv 連結時 gate 不擋（N13 回報） — teacher prompt 要求警語；`publish_gate` 對精讀一律檢查警語；有測試
+- [ ] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
+- [ ] [news] N28 文中 arXiv 編號必須在來源內 — 只寫編號、沒連結的論文目前不檢查（N13 回報） — `publish_gate` 擷取 `arXiv:XXXX.XXXXX` / `XXXX.XXXXX` 樣式，不在本週來源就 hold；有測試
 
 ## F. 後台介面
 
