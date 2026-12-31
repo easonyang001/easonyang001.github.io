@@ -123,12 +123,13 @@ export default function AnnealingPage() {
 
           <div className="mt-6" data-lab-control="temperature">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Initial T</label>
+              <label htmlFor="anneal-initial-t" className="font-mono text-mono-label uppercase text-text-muted">Initial T</label>
               <span className="readout font-mono text-small text-text-primary">
                 {initialTemperature.toFixed(2)}
               </span>
             </div>
             <input
+              id="anneal-initial-t"
               type="range"
               min={0.2}
               max={8}
@@ -141,12 +142,13 @@ export default function AnnealingPage() {
 
           <div className="mt-6" data-lab-control="cooling">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Cooling</label>
+              <label htmlFor="anneal-cooling" className="font-mono text-mono-label uppercase text-text-muted">Cooling</label>
               <span className="readout font-mono text-small text-text-primary">
                 {coolingRate.toFixed(3)}
               </span>
             </div>
             <input
+              id="anneal-cooling"
               type="range"
               min={0.9}
               max={0.995}
@@ -159,10 +161,11 @@ export default function AnnealingPage() {
 
           <div className="mt-6" data-lab-control="steps">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Steps</label>
+              <label htmlFor="anneal-steps" className="font-mono text-mono-label uppercase text-text-muted">Steps</label>
               <span className="readout font-mono text-small text-text-primary">{steps}</span>
             </div>
             <input
+              id="anneal-steps"
               type="range"
               min={40}
               max={320}
@@ -179,12 +182,13 @@ export default function AnnealingPage() {
 
           <div className="mt-6" data-lab-control="trace">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Trace</label>
+              <label htmlFor="anneal-trace" className="font-mono text-mono-label uppercase text-text-muted">Trace</label>
               <span className="readout font-mono text-small text-text-primary">
                 {clampedCursor} / {steps}
               </span>
             </div>
             <input
+              id="anneal-trace"
               type="range"
               min={0}
               max={steps}
@@ -196,10 +200,11 @@ export default function AnnealingPage() {
           </div>
 
           <div className="mt-6">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="anneal-seed" className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
               Seed
             </label>
             <input
+              id="anneal-seed"
               type="number"
               value={seed}
               onChange={(event) => setSeed(Number(event.target.value) || 0)}
@@ -272,7 +277,7 @@ export default function AnnealingPage() {
 
         <section className="mt-10" data-lab-visual="best-trace">
           <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Best Energy Trace</p>
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-md border border-border bg-readout-bg">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Best energy found so far, plotted against annealing step." className="w-full rounded-md border border-border bg-readout-bg">
             <path d={bestPath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" />
             <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="#1E293B" />
             <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke="#1E293B" />
