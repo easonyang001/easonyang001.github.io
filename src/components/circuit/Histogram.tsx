@@ -12,7 +12,7 @@ export default function Histogram({ basisLabels, probabilities }: HistogramProps
   );
 
   return (
-    <div className="flex items-end gap-2" style={{ height: 180 }}>
+    <div className="flex items-end gap-2 overflow-x-auto" style={{ height: 180 }}>
       {basisLabels.map((label, i) => {
         const p = probabilities[i];
         const barHeight = Math.max(2, p * 150);

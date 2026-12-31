@@ -252,13 +252,13 @@ export default function CircuitPage() {
         </div>
 
         <div className="mt-12 grid gap-10 lg:grid-cols-2">
-          <div data-lab-visual="probabilities">
+          <div className="min-w-0" data-lab-visual="probabilities">
             <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">
               Probability Distribution
             </p>
             <Histogram basisLabels={result.basisLabels} probabilities={result.probabilities} />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Statevector</p>
             <AmplitudeTable
               basisLabels={result.basisLabels}
