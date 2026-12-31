@@ -7,7 +7,6 @@ export interface SiteConfig {
   description: string;
   aboutBlurb: string;
   foundedYear: number;
-  email: string | null;
   githubUrl: string | null;
   githubHandle: string | null;
   location: string | null;

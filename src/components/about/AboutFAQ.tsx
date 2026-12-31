@@ -33,7 +33,7 @@ const FAQ_ITEMS = [
         <Link to="/contact" className="text-accent transition-colors duration-150 hover:text-accent-hover">
           Contact page
         </Link>
-        , which lists email and GitHub.
+        , which links to our GitHub.
       </>
     ),
   },
