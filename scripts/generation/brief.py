@@ -3,12 +3,38 @@
 from __future__ import annotations
 
 import json
+import re
 
 BRIEF_FORMAT = "mrama-weekly-brief-v1"
 LANGUAGES = ("zh-TW", "en", "fr")
 SECTION_KEYS = ("weeklyNews", "selectedPapers", "literatureDeepDive")
 TITLE_MAX_CHARS = 200
 SUMMARY_MAX_CHARS = 500
+# Fields shown verbatim on the site (cards, page intros), so any markup would
+# be visible to readers. The matching rule for the model is in prompt.py.
+PLAIN_TEXT_FIELDS = ("summary",)
+
+_MARKUP_PATTERNS = (
+    ("a link or URL", re.compile(
+        r"\[[^\]\n]*\]\s?[(\[]"
+        r"|\b(?:https?|ftp)://|\bmailto:|\bwww\."
+        r"|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|io|ai|dev)/"
+        r"|\b10\.\d{4,9}/\S",
+        re.IGNORECASE,
+    )),
+    ("HTML", re.compile(r"</?[a-z][^<>]*>|<!--|&(?:#\w+|[a-z]{2,}\d*);", re.IGNORECASE)),
+    ("math or a $ sign", re.compile(r"\$|\\[A-Za-z(\[]")),
+    ("a Markdown list", re.compile(r"^\s*(?:[-*+\u2022]|\d{1,3}[.)])\s+", re.MULTILINE)),
+    ("a Markdown heading", re.compile(r"^\s*#{1,6}\s", re.MULTILINE)),
+    ("a Markdown quote, table or rule", re.compile(r"^\s*(?:>|\||(?:[-*_=]\s*){3,}$)", re.MULTILINE)),
+    ("backticks", re.compile(r"`")),
+    ("Markdown emphasis", re.compile(
+        r"\*\*|~~"
+        r"|\*(?=\S)[^*\n]*(?<=\S)\*"
+        # Underscores inside identifiers (snake_case) are not emphasis.
+        r"|(?<![A-Za-z0-9_])_+(?=[^\s_])[^\n]*?(?<=[^\s_])_+(?![A-Za-z0-9_])"
+    )),
+)
 
 
 def _strip_code_fence(raw: str) -> str:
@@ -23,12 +49,21 @@ def _strip_code_fence(raw: str) -> str:
     return text
 
 
+def validate_plain_text(label: str, text: str) -> None:
+    """Raise ValueError if text contains Markdown, links, HTML or math markup."""
+    for description, pattern in _MARKUP_PATTERNS:
+        if pattern.search(text):
+            raise ValueError(f"Weekly brief {label} must be plain text but contains {description}")
+
+
 def validate_translation(language: str, translation: dict) -> None:
     for field, max_chars in (("title", TITLE_MAX_CHARS), ("summary", SUMMARY_MAX_CHARS)):
         if not isinstance(translation.get(field), str) or not translation[field].strip():
             raise ValueError(f"Weekly brief {language}.{field} must be a non-empty string")
         if len(translation[field]) > max_chars:
             raise ValueError(f"Weekly brief {language}.{field} must not exceed {max_chars} characters")
+        if field in PLAIN_TEXT_FIELDS:
+            validate_plain_text(f"{language}.{field}", translation[field])
     sections = translation.get("sections")
     if not isinstance(sections, dict):
         raise ValueError(f"Weekly brief {language}.sections must be an object")

@@ -62,6 +62,18 @@ def test_generate_valid_translation_retries_after_a_bad_response(monkeypatch, ca
     assert "未通過驗證" in capsys.readouterr().out
 
 
+def test_generate_valid_translation_retries_after_markup_in_summary(monkeypatch, capsys) -> None:
+    bad = json.loads(_translation_json())
+    bad["summary"] = "This week:\n- First result"
+    responses = iter([json.dumps(bad), _translation_json()])
+    monkeypatch.setattr(generate_news, "generate_draft", lambda *args, **kwargs: next(responses))
+
+    translation = generate_news._generate_valid_translation("en", "prompt")
+
+    assert translation["summary"] == "Summary"
+    assert "must be plain text" in capsys.readouterr().out
+
+
 def test_generate_valid_translation_retries_when_generate_draft_itself_raises(monkeypatch) -> None:
     # generate_draft can raise ValueError directly too (e.g. a truncated,
     # unparseable response) -- that must be retried the same as a

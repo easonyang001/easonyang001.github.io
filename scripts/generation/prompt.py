@@ -40,13 +40,16 @@ Return one JSON object only, written in {language_label}. Do not wrap it in a Ma
 Use this exact shape and include every field:
 {{
   "title": "{language_label} issue title",
-  "summary": "2-3 sentence issue summary",
+  "summary": "2-3 sentence issue summary, plain text only",
   "sections": {{
     "weeklyNews": "Markdown",
     "selectedPapers": "Markdown",
     "literatureDeepDive": "Markdown"
   }}
 }}
+
+PLAIN-TEXT FIELDS
+- summary must be plain text: 2-3 complete sentences in one paragraph. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- write amounts as "USD 5 million". The Markdown-link rule above applies only to the section values. A response that breaks this rule is rejected.
 
 SECTION REQUIREMENTS
 - weeklyNews: 3-5 items when sources permit. For each item, structure it with these subsections, using only what the supplied title/snippet/source actually say:

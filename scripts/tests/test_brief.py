@@ -47,6 +47,56 @@ def test_rejects_an_overlong_summary() -> None:
         parse_generated_translation("fr", json.dumps(translation))
 
 
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "This week:\n- First result\n- Second result",
+        "* First result",
+        "1. First result\n2. Second result",
+        "## Highlights\nA new result.",
+        "> A quoted result.",
+        "A **major** result.",
+        "A *notable* result.",
+        "A _notable_ result.",
+        "本週__重點__整理。",
+        "The `QAOA` result.",
+        "See [the paper](https://arxiv.org/abs/2608.00001).",
+        "See https://example.com for details.",
+        "See arxiv.org/abs/2608.00001 for details.",
+        "A <strong>major</strong> result.",
+        "Research&nbsp;news.",
+        r"Depth $p \geq 2$ is needed.",
+        r"Depth \(p\) is needed.",
+        "The company raised $5 million.",
+    ],
+)
+def test_rejects_markup_in_summary(summary: str) -> None:
+    translation = _translation()
+    translation["summary"] = summary
+    with pytest.raises(ValueError, match=r"en\.summary must be plain text"):
+        parse_generated_translation("en", json.dumps(translation))
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "A 3-qubit test - run on hardware - beat A* search by 0.8% (p < 0.05). It raised USD 5 million.",
+        "本週重點：量子退火與 QAOA 的比較，誤差低於 1%；所有 arXiv 論文皆為未經同儕審查的預印本。",
+        "Cette semaine : l'algorithme quantique d'IBM & ses limites. Le paramètre max_iter vaut 100.",
+    ],
+)
+def test_accepts_plain_text_summary(summary: str) -> None:
+    translation = _translation()
+    translation["summary"] = summary
+    assert parse_generated_translation("en", json.dumps(translation))["summary"] == summary
+
+
+def test_sections_may_still_contain_markdown() -> None:
+    translation = _translation()
+    translation["sections"]["weeklyNews"] = "- **News** [link](https://example.com) $x$"
+    parse_generated_translation("en", json.dumps(translation))
+
+
 def test_rejects_invalid_json() -> None:
     with pytest.raises(ValueError, match="invalid en translation JSON"):
         parse_generated_translation("en", "not json")
