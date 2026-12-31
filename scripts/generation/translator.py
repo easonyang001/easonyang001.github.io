@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 
 from scripts.generation.brief import DEEP_DIVE_SUMMARY_MAX_CHARS, SUMMARY_MAX_CHARS, validate_translation
+from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES
 from scripts.generation.writer import generate_draft
 
 MAX_TRANSLATE_ATTEMPTS = 3
@@ -34,7 +35,8 @@ TRANSLATION_RULES = """TRANSLATION RULES
 3. Never shift evidence-strength framing -- don't turn "suggests" into "proves", or "the authors report" into "research demonstrates".
 4. Preserve all URLs, arXiv IDs, and numeric values exactly as given.
 5. Preserve Markdown structure (headings, lists, tables) -- translate heading text but do not add, remove, or reorder headings or sections.
-6. Translate meaning, not just words -- the result should read naturally in {language_label}, not like a literal word-for-word conversion."""
+6. Translate meaning, not just words -- the result should read naturally in {language_label}, not like a literal word-for-word conversion.
+7. Copy every formula, including its delimiters, character for character. Keep amounts in the "USD 5 million" form. The math and currency rules below describe how the source was written: follow them to preserve it, never to add a formula or an explanation the source does not have."""
 
 BRIEF_TRANSLATION_TEMPLATE = """You are translating a finished weekly quantum research brief from English into {language_label}. This is a translation task, not an editorial one -- every fact, claim, and caveat below has already been decided; your job is to carry it faithfully into {language_label}.
 
@@ -75,7 +77,8 @@ Return one JSON object only, in {language_label}. Do not wrap it in a Markdown c
 
 
 def _rules(language: str) -> str:
-    return TRANSLATION_RULES.format(language_label=LANGUAGE_LABELS[language])
+    rules = TRANSLATION_RULES.format(language_label=LANGUAGE_LABELS[language])
+    return f"{rules}\n\n{MATH_AND_CURRENCY_RULES}"
 
 
 def build_brief_translation_prompt(canonical: dict, target_language: str) -> str:

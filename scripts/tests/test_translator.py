@@ -5,6 +5,7 @@ import json
 import pytest
 
 from scripts.generation import translator
+from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES
 
 CANONICAL_BRIEF = {
     "title": "Title",
@@ -55,6 +56,17 @@ def test_build_markdown_translation_prompt_includes_source_and_rules() -> None:
     assert "Body text." in prompt
     assert "Traditional Chinese" in prompt
     assert "Never shift evidence-strength framing" in prompt
+
+
+@pytest.mark.parametrize("language", ["zh-TW", "fr"])
+def test_translation_prompts_include_math_and_currency_rules(language: str) -> None:
+    for prompt in (
+        translator.build_brief_translation_prompt(CANONICAL_BRIEF, language),
+        translator.build_markdown_translation_prompt(r"Depth $x_i \geq 2$.", language),
+    ):
+        assert MATH_AND_CURRENCY_RULES in prompt
+        assert "Copy every formula" in prompt
+    assert r"Depth $x_i \geq 2$." in prompt
 
 
 def test_parse_brief_translation_accepts_valid_response() -> None:
