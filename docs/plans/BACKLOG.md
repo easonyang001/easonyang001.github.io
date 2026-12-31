@@ -115,7 +115,7 @@
 - [ ] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
 - [x] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
 - [x] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過
-- [ ] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
+- [x] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
 
 ### 第 1 階段：內容品質（生成端與轉檔端）
 
@@ -136,7 +136,7 @@
 - [x] [news] N13 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 新模組 `scripts/processing/publish_gate.py` 對草稿回報 pass / hold 與原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆存在且 pass、出現 `[SAMPLE]` 即擋下；有 pytest
 - [x] [news] N14 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）；不 import `server/src/github.ts`（在 N07、N08 之後）
 - [x] [news] N15 `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟（在 N04、N13、N14 之後；`NEWS_AUTOPUBLISH` 在 N01 與 A02 完成前不設為 `true`）
-- [ ] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
+- [x] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
 - [ ] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 新檔 `.github/workflows/news_pr_automerge.yml` 符合 §4.2；只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 - [ ] [news][簡單] N18 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — `src/components/admin/NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態（排在 A10、A20 之前；A20 已開工就併入 A20）
 - [x] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程；負責人已同意 News 例外 — `docs/architecture/` 兩份文件反映 §3 的管線、「通過檢查的 News 由 workflow 合併，其他內容類型維持人工合併」的例外條款、暫停與回滾方式（最後做；與 A06 同檔，依序）
