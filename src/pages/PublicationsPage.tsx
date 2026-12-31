@@ -228,11 +228,11 @@ export default function PublicationsPage() {
                                 dangerouslySetInnerHTML={{ __html: sanitizeRichText(pub.abstract) }}
                               />
 
-                              <div className="mt-5 flex flex-wrap gap-5">
+                              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-8 md:gap-y-5">
                                 {safeLinkHref(pub.pdfUrl) && (
                                   <a
                                     href={safeLinkHref(pub.pdfUrl) ?? undefined}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <FileText size={14} /> PDF
                                   </a>
@@ -240,7 +240,7 @@ export default function PublicationsPage() {
                                 {safeLinkHref(pub.doiUrl) && (
                                   <a
                                     href={safeLinkHref(pub.doiUrl) ?? undefined}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Link2 size={14} /> DOI
                                   </a>
@@ -248,7 +248,7 @@ export default function PublicationsPage() {
                                 {safeLinkHref(pub.codeUrl) && (
                                   <a
                                     href={safeLinkHref(pub.codeUrl) ?? undefined}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Code2 size={14} /> Code
                                   </a>
@@ -256,7 +256,7 @@ export default function PublicationsPage() {
                                 {pub.bibtex?.trim() && (
                                   <button
                                     onClick={() => handleCopyBibtex(pub.bibtex, pub.slug)}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Quote size={14} />
                                     {copiedSlug === pub.slug ? "Copied!" : "BibTeX"}

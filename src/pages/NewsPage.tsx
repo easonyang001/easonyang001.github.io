@@ -47,7 +47,7 @@ export default function NewsPage() {
           </div>
           <Link
             to="/digest"
-            className="inline-block text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
+            className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-block text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
           >
             arXiv Digest &rarr;
           </Link>
@@ -90,7 +90,7 @@ export default function NewsPage() {
                 {item.content && (
                   <Link
                     to={`/news/${item.slug}`}
-                    className="mt-3 inline-block text-small font-medium text-accent transition-colors hover:text-accent-hover"
+                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden mt-3 inline-block text-small font-medium text-accent transition-colors hover:text-accent-hover"
                   >
                     Read article &rarr;
                   </Link>
