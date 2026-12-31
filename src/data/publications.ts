@@ -52,7 +52,7 @@ export const publications: Publication[] = [
   {
     slug: "none1",
     title: "Stabilizing Extreme-Compression Quantum-Train: Structure-Aware Hierarchical Residual Generation for FX Stress Forecasting",
-    authors: ["Chia Chen Yang"],
+    authors: ["Chia-Chen Yang"],
     year: 2026,
     venue: null,
     type: "Preprint",
@@ -68,7 +68,7 @@ export const publications: Publication[] = [
   {
     slug: "5",
     title: "Decision-Function Stability of a Small Quantum Classifier under Training-Sample Variation",
-    authors: ["Chia Chen Yang"],
+    authors: ["Chia-Chen Yang"],
     year: 2026,
     venue: null,
     type: "Preprint",
