@@ -13,6 +13,8 @@ export default {
         "accent-strong": "#7C3AED", // solid fills behind light text (AA)
         "accent-hover": "#A78BFA",
         "accent-subtle": "rgba(139, 92, 246, 0.12)",
+        danger: "#F87171", // error text, destructive borders (AA on background/surface)
+        warning: "#FE9F6D", // pending notices; same value as magma.4
         accent2: "#D946EF",
         text: {
           primary: "#F8FAFC",
