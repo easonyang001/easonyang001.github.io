@@ -37,13 +37,13 @@ export default function AboutNetwork() {
               {person.avatarUrl ? (
                 <img src={person.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
               ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-subtle text-small text-accent">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-subtle text-small text-accent-hover">
                   {person.avatarInitials}
                 </div>
               )}
               <div>
                 <p className="text-small font-medium text-text-primary">{person.name}</p>
-                <p className="font-mono text-mono-label uppercase text-text-muted">
+                <p className="font-mono text-mono-label uppercase text-text-secondary">
                   {person.roles.join(", ")}
                   {person.locationCountry ? ` · ${person.locationCountry}` : ""}
                 </p>

@@ -28,7 +28,7 @@ export default function PersonDetailPage() {
       {person.avatarUrl ? (
         <img src={person.avatarUrl} alt="" className="mb-6 h-20 w-20 rounded-full object-cover" />
       ) : (
-        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-accent-subtle text-h4 text-accent">
+        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-accent-subtle text-h4 text-accent-hover">
           {person.avatarInitials}
         </div>
       )}

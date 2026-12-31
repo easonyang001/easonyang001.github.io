@@ -24,12 +24,12 @@ function FounderCard({ founder }: { founder: Person }) {
       {founder.avatarUrl ? (
         <img src={founder.avatarUrl} alt="" className="h-16 w-16 rounded-full object-cover" />
       ) : (
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-subtle text-h4 text-accent">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-subtle text-h4 text-accent-hover">
           {founder.avatarInitials}
         </div>
       )}
       <h3 className="mt-5 text-h3 text-text-primary">{founder.name}</h3>
-      <p className="mt-1 text-small font-medium text-accent">{founder.roles.join(", ")}</p>
+      <p className="mt-1 text-small font-medium text-text-secondary">{founder.roles.join(", ")}</p>
       {founder.biography && <p className="mt-4 text-small text-text-secondary">{founder.biography}</p>}
 
       {founder.researchInterests.length > 0 && (

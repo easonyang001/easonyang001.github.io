@@ -25,7 +25,7 @@ export default function ContactInfo() {
           </div>
           <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-mono text-mono-label uppercase text-text-muted">Email</p>
+              <p className="font-mono text-mono-label uppercase text-text-secondary">Email</p>
               <a
                 href={`mailto:${site.email}`}
                 className="text-body text-text-primary transition-colors duration-150 hover:text-accent"
@@ -50,7 +50,7 @@ export default function ContactInfo() {
             <Github size={18} />
           </div>
           <div>
-            <p className="font-mono text-mono-label uppercase text-text-muted">GitHub</p>
+            <p className="font-mono text-mono-label uppercase text-text-secondary">GitHub</p>
             <a
               href={site.githubUrl}
               target="_blank"
@@ -69,7 +69,7 @@ export default function ContactInfo() {
             <MapPin size={18} />
           </div>
           <div>
-            <p className="font-mono text-mono-label uppercase text-text-muted">Location</p>
+            <p className="font-mono text-mono-label uppercase text-text-secondary">Location</p>
             <p className="text-body text-text-primary">{site.location}</p>
           </div>
         </div>
