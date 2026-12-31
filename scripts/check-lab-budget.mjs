@@ -14,7 +14,7 @@ const ASSETS = join(DIST, "assets");
 // Chunks are matched by the name Rollup gives them (the source module's name).
 // If L26/L27 end up with a different lobby scene chunk name, add it here.
 const BUDGETS = {
-  main: 324,
+  main: 225, // lowered after L33 moved framer-motion out of the main chunk (212 kB)
   three: 878,
   labShared: 70,
   tool: 60,
