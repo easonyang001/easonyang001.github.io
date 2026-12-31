@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
 import WeeklyBriefEditor from "../../components/admin/WeeklyBriefEditor.tsx";
@@ -97,6 +98,7 @@ export default function NewsDraftReviewPage() {
   const [busy, setBusy] = useState(false);
   const [prUrl, setPrUrl] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingReject, setConfirmingReject] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -144,7 +146,7 @@ export default function NewsDraftReviewPage() {
   };
 
   const handleReject = async () => {
-    if (!window.confirm("Reject this week's draft? It will not be published.")) return;
+    setConfirmingReject(false);
     setBusy(true);
     setActionError(null);
     try {
@@ -310,7 +312,7 @@ export default function NewsDraftReviewPage() {
                 {busy ? "Publishing…" : "Approve & Publish"}
               </button>
               <button
-                onClick={() => void handleReject()}
+                onClick={() => setConfirmingReject(true)}
                 disabled={busy}
                 className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -319,6 +321,17 @@ export default function NewsDraftReviewPage() {
             </div>
           )}
         </div>
+      )}
+
+      {confirmingReject && (
+        <ConfirmDialog
+          title="退回本週草稿？"
+          description="退回後，這份草稿不會發布。"
+          confirmLabel="退回"
+          destructive
+          onConfirm={() => void handleReject()}
+          onCancel={() => setConfirmingReject(false)}
+        />
       )}
     </>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
 import { archiveDraft, deleteDraft, listDrafts, publishDraft, type DraftSummary } from "../../lib/admin/content.ts";
 import { CONTENT_TYPES, type ContentTypeConfig } from "../../lib/admin/contentFields.ts";
@@ -27,6 +28,7 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [publishResult, setPublishResult] = useState<{ prUrl: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DraftSummary | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -71,7 +73,7 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Delete this draft? This cannot be undone.")) return;
+    setPendingDelete(null);
     setActionError(null);
     try {
       await deleteDraft(token, config.key, id);
@@ -148,7 +150,7 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
                   )}
                   {item.status === "draft" && (
                     <button
-                      onClick={() => void handleDelete(item.id)}
+                      onClick={() => setPendingDelete(item)}
                       className="text-small font-medium text-text-secondary transition-colors duration-150 hover:text-text-primary"
                     >
                       Delete
@@ -161,6 +163,17 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
           </ul>
         )}
       </div>
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="刪除這份草稿？"
+          description={`「${String(pendingDelete[config.titleKey] ?? pendingDelete[config.idKey])}」刪除後無法復原。`}
+          confirmLabel="刪除"
+          destructive
+          onConfirm={() => void handleDelete(pendingDelete.id)}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
     </>
   );
 }
