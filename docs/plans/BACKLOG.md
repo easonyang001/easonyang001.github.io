@@ -162,6 +162,7 @@
 - [x] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
 - [x] [news][簡單] N30 修好 W33 中文版損壞的公式 — 已發布資料的反斜線沒跳脫：`\text` 變成 Tab＋ext、`\rangle` 變成換行＋angle，KaTeX 無法解析（N10 回報） — `src/data/news.ts` 該筆的公式字串還原成正確 TeX；W33 中文版 `.katex` ≥ 2、殘留 `$` 原始碼 0
 - [x] [news][簡單] N31 發布檢查擋下公式裡的控制字元 — 同上，生成端沒發現 JSON 跳脫錯誤 — `publish_gate` 在公式內偵測 Tab／換頁／換行等控制字元就 hold；有測試
+- [ ] [news] N32 摘要不合格時自動重寫 — N24 的 critic 只會擋下（needs_review），重試只重問 critic，不會重寫文章（N24 回報） — `generate_news.py` 的生成／翻譯重試接上 `critic.find_repeated_summaries()`，重複時重新產生摘要；事實不符時重寫或交人工，依計畫設計；有測試
 
 ## F. 後台介面
 
