@@ -105,6 +105,9 @@ async function main() {
     // mounts during prerendering.
     await page.addInitScript(() => {
       window.sessionStorage.setItem("mrama-intro-seen", "1");
+      // This browser passes every check for the 3D lobby on /lab. The saved
+      // HTML must hold its poster and path list, not a scene and three.js.
+      Object.defineProperty(navigator, "connection", { value: { saveData: true } });
     });
     let failures = 0;
 

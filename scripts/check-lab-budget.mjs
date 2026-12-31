@@ -12,7 +12,7 @@ const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const ASSETS = join(DIST, "assets");
 
 // Chunks are matched by the name Rollup gives them (the source module's name).
-// If L26/L27 end up with a different lobby scene chunk name, add it here.
+// `useLobbyGame` holds the scene shared by /lab and the old LAB01 page.
 const BUDGETS = {
   main: 225, // lowered after L33 moved framer-motion out of the main chunk (212 kB)
   three: 878,
@@ -36,7 +36,7 @@ const TOOLS = [
   "LabToolPage",
 ];
 const LOBBY_SHELL = ["LabPage", "LabPathList", "LobbyGate"];
-const SCENE = ["LobbyScene", "Lab01FirstPersonPage"];
+const SCENE = ["LobbyScene", "useLobbyGame", "Lab01FirstPersonPage"];
 const POSTER = join(DIST, "lab", "lobby-poster.webp");
 // Prerendered pages that are allowed to reference three.js. /lab is not one:
 // its 3D scene may only be requested after `load`, so it must not be in the HTML.
