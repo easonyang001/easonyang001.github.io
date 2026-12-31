@@ -69,12 +69,13 @@ export default function ControlPanel({
       <div className="space-y-6">
         <div data-lab-control="theta">
           <div className="mb-2 flex items-center justify-between">
-            <label className="font-mono text-mono-label uppercase text-text-muted">Theta (Polar)</label>
+            <label htmlFor="bloch-theta" className="font-mono text-mono-label uppercase text-text-muted">Theta (Polar)</label>
             <span className="readout font-mono text-small text-text-primary">
               {formatAngleDegrees(theta)}
             </span>
           </div>
           <input
+            id="bloch-theta"
             type="range"
             min={0}
             max={180}
@@ -91,12 +92,13 @@ export default function ControlPanel({
 
         <div data-lab-control="phi">
           <div className="mb-2 flex items-center justify-between">
-            <label className="font-mono text-mono-label uppercase text-text-muted">Phi (Azimuthal)</label>
+            <label htmlFor="bloch-phi" className="font-mono text-mono-label uppercase text-text-muted">Phi (Azimuthal)</label>
             <span className="readout font-mono text-small text-text-primary">
               {formatAngleDegrees(phi)}
             </span>
           </div>
           <input
+            id="bloch-phi"
             type="range"
             min={0}
             max={360}
@@ -129,7 +131,7 @@ export default function ControlPanel({
 
         <div className="mt-4" data-lab-control="rotation-angle">
           <div className="mb-2 flex items-center justify-between">
-            <label className="font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="bloch-rotation-angle" className="font-mono text-mono-label uppercase text-text-muted">
               Rotation Angle ({ROTATION_GATES.join(", ")})
             </label>
             <span className="readout font-mono text-small text-text-primary">
@@ -137,6 +139,7 @@ export default function ControlPanel({
             </span>
           </div>
           <input
+            id="bloch-rotation-angle"
             type="range"
             min={0}
             max={360}

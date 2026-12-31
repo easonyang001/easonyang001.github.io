@@ -175,7 +175,11 @@ function RotationArc({
 
 export default function BlochCanvas({ theta, phi, previousTheta, previousPhi, gateRevision = 0, lastGate }: BlochCanvasProps) {
   return (
-    <Canvas camera={{ position: [2.2, 1.6, 2.2], fov: 40 }}>
+    <Canvas
+      camera={{ position: [2.2, 1.6, 2.2], fov: 40 }}
+      role="img"
+      aria-label="Bloch sphere showing the current single-qubit state vector; drag to rotate the view."
+    >
       <WireframeSphere />
       <Axes />
       <TargetMarker />
