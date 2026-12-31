@@ -116,7 +116,7 @@
 ### 第 1 階段：內容品質（生成端與轉檔端）
 
 - [x] [news] N05 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — `scripts/generation/brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；`prompt.py` 寫明規則；新增測試通過
-- [ ] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過（在 N05 之後，同檔 `brief.py`、`prompt.py`）
+- [x] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過（在 N05 之後，同檔 `brief.py`、`prompt.py`）
 - [ ] [news] N07 發布時改用 `deepDiveSummary` — 同上 — `server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再用 `extractSummary` 取正文；`server` 測試與 `tsc` 通過
 - [ ] [news] N08 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — `renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入保留完整 TeX 並統一輸出成 `\(…\)` / `\[…\]`；有單元測試（在 N07 之後，同檔 `weeklyBrief.ts`）
 - [ ] [news] N09 prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — `scripts/generation/` 的 `prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有（在 N06 之後，同檔 `prompt.py`；三個檔，不標 `[簡單]`）
@@ -150,6 +150,7 @@
 - 必須序列：`N05 → N06 → N09`（`brief.py`、`prompt.py`）；`N07 → N08 → N14`（`weeklyBrief.ts`）；`N10 → N11`、`N10 → N12`（`NewsDetailPage.tsx`、需要 KaTeX）；`N04 → N15 → N16`（`weekly_news.yml`；N15 另外要等 N13、N14）；`N19` 最後。
 - 跨區序列：`N07` 與 A19、A28、A29 都改 `server/src/routes/newsAutomation.ts`；`N18` 與 A10、A20 都改 `NewsDraftsAdmin.tsx`；`N19` 與 A06 都改 `docs/architecture/admin.md`。
 - 負責人或協調者：`N01`、`N20`、`N21`、`N22`。另需確認 `main` 的分支規則沒有「需要他人核准」，以及 workflow 的修改何時進 `main`（進了才生效）。
+- [ ] [news] N24 critic 也審 `summary` 與 `deepDiveSummary` — 目前 `critic.py` 不看這兩欄，「不得抄正文第一段」只寫在 prompt（N06 回報） — critic 檢查兩欄與正文的重複度、事實是否出自來源；不合格走現有重試；有測試
 
 ## F. 後台介面
 
