@@ -1,7 +1,7 @@
 ---
 name: site-architect
 description: Plans larger or harder work on the Mrama site — design direction, information architecture, the Quantum Lab / game roadmap, and multi-step refactors. Use before any change that touches more than one page, when design-refiner or site-auditor says "needs site-architect", or for items under "需負責人決定". Routine page checks and backlog verification go to the cheaper site-auditor. Produces plans and backlog items; does not edit src/.
-model: fable
+model: claude-fable-5-2
 effort: medium
 ---
 
