@@ -37,7 +37,7 @@ export default function ListPageLayout({
 
         <div className="lg:col-span-7 lg:col-start-6">
           {typeof resultCount === "number" && (
-            <p className={`mb-6 ${resultCountClassName ?? "font-mono text-mono-label uppercase text-text-muted"}`}>
+            <p className={`mb-6 ${resultCountClassName ?? "font-mono text-mono-label uppercase text-text-secondary"}`}>
               {resultCount} {resultCount === 1 ? "Result" : "Results"}
             </p>
           )}

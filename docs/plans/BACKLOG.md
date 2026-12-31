@@ -24,7 +24,7 @@
 
 - [x] [layout] 行動版列表頁標題不要貼到 logo — 390px 時 `/lab`、`/publications`、`/news` 的 navbar 高約 120px，logo 底緣 y=87，`h1` 頂緣 y=81，兩者相疊（見 `review/audit-1231-news-390-top.jpg`） — 390 與 360 寬度下 `h1` 頂緣 ≥ header 底緣 + 16px；桌機版不變
 - [x] [publications][簡單] Directory 兩張卡改回一般卡片樣式 — 用了首頁的 `home-explore-card`：量到 `backdrop-filter: blur(64px)`、圓角 26px、外加 box-shadow 與 `font-semibold` 標籤，同頁其他卡片是 8px + border（見 `review/audit-1231-publications-1440.jpg`） — 改用 `border-border bg-surface rounded-lg p-8`、eyebrow 用 mono-label；`/publications` 上 header 以外沒有 `backdrop-filter`，卡片圓角只有 8px
-- [ ] [global] metadata 文字對比達 AA — `text-muted`（#64748B）在 `bg` 上 4.24:1、在 `surface` 卡片上 3.75:1，用在篩選標籤、結果數、論文 metadata 列、Lab 目錄分類等 12–15px 小字 — 這些位置改用 `text-secondary`（不新增近似色）；四個頁面量不到對比 < 4.5 的可見文字（`accent` 連結另計）
+- [x] [global] metadata 文字對比達 AA — `text-muted`（#64748B）在 `bg` 上 4.24:1、在 `surface` 卡片上 3.75:1，用在篩選標籤、結果數、論文 metadata 列、Lab 目錄分類等 12–15px 小字 — 這些位置改用 `text-secondary`（不新增近似色）；四個頁面量不到對比 < 4.5 的可見文字（`accent` 連結另計）
 - [ ] [news] 行動版日期列不要留孤立的 `·` — 390px 時日期一行、`·` 掛在行尾、分類掉到下一行 — 換行時 `·` 不顯示（或日期與分類固定分兩行且無間隔點）
 - [ ] [publications, news] 行動版文字連結的觸控高度 — `PDF` / `BibTeX` / `Read article` / `arXiv Digest` 連結高度只有 19px（ROADMAP 目標 ≥ 44px） — 768px 以下以 padding 撐到 ≥ 44px，外觀與桌機版不變
 - [ ] [lab] 行動版目錄樹連結的觸控高度 — `/lab` 目錄樹 9 個工具連結高度 19px — 768px 以下每列可點高度 ≥ 44px

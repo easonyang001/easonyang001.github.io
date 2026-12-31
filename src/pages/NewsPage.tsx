@@ -34,7 +34,7 @@ export default function NewsPage() {
       filters={
         <div className="space-y-6">
           <div>
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
               Search
             </label>
             <input
@@ -62,7 +62,7 @@ export default function NewsPage() {
             const summary = listSummary(item.summary);
             return (
               <div key={item.slug} className="mb-8 last:mb-0">
-                <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
+                <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
                   <time>
                     {new Date(item.date).toLocaleDateString("en-US", {
                       year: "numeric",

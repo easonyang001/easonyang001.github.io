@@ -29,7 +29,7 @@ function FilterSelect({
 }) {
   return (
     <div>
-      <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">{label}</label>
+      <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">{label}</label>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -123,7 +123,7 @@ export default function PublicationsPage() {
       filters={
         <div className="space-y-6">
           <div>
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
               Search
             </label>
             <input
@@ -148,7 +148,7 @@ export default function PublicationsPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="eyebrow">
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">
                     Directory
                   </p>
                   <h2 className="mt-2 text-h3 text-text-primary">{section.title}</h2>
@@ -178,12 +178,12 @@ export default function PublicationsPage() {
             <section key={section.title} id={section.title.toLowerCase()} className="space-y-8 scroll-mt-24">
               <div className="flex items-end justify-between gap-4 border-b border-border pb-3">
                 <div>
-                  <p className="eyebrow">{section.title}</p>
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">{section.title}</p>
                   <h2 className="mt-3 text-h2 text-text-primary">
                     {section.title === "Publication" ? "Published work" : "Working papers"}
                   </h2>
                 </div>
-                <span className="font-mono text-mono-label uppercase text-text-muted">
+                <span className="font-mono text-mono-label uppercase text-text-secondary">
                   {section.years.reduce((count, [, pubs]) => count + pubs.length, 0)} items
                 </span>
               </div>
@@ -199,7 +199,7 @@ export default function PublicationsPage() {
                     <div key={`${section.title}-${year}`} className="rounded-2xl border border-border bg-surface/40 p-5">
                       <div className="flex items-center justify-between gap-4">
                         <p className="font-mono text-mono-label uppercase tracking-[0.22em] text-accent">{year}</p>
-                        <span className="font-mono text-mono-label uppercase text-text-muted">
+                        <span className="font-mono text-mono-label uppercase text-text-secondary">
                           {pubs.length} {pubs.length === 1 ? "item" : "items"}
                         </span>
                       </div>
@@ -208,7 +208,7 @@ export default function PublicationsPage() {
                           <div key={pub.slug} className="relative">
                             <div className="absolute -left-[1.85rem] top-4 h-0.5 w-4 bg-border" />
                             <div className="glass-card p-8">
-                              <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
+                              <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
                                 {[pub.venue, pub.type, pub.status]
                                   .filter(
                                     (part, i, parts): part is NonNullable<typeof part> =>

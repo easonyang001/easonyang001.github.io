@@ -87,19 +87,19 @@ export default function LabPage() {
     >
       <div className="grid gap-4 border-y border-border py-6 sm:grid-cols-4">
         <div>
-          <p className="eyebrow">Live tools</p>
+          <p className="font-mono text-mono-label uppercase text-text-secondary">Live tools</p>
           <p className="mt-2 text-h2 text-text-primary">{liveCount}</p>
         </div>
         <div>
-          <p className="eyebrow">Planned tools</p>
+          <p className="font-mono text-mono-label uppercase text-text-secondary">Planned tools</p>
           <p className="mt-2 text-h2 text-text-primary">{plannedCount}</p>
         </div>
         <div>
-          <p className="eyebrow">Learning modes</p>
+          <p className="font-mono text-mono-label uppercase text-text-secondary">Learning modes</p>
           <p className="mt-2 text-h2 text-text-primary">3</p>
         </div>
         <div>
-          <p className="eyebrow">Completed</p>
+          <p className="font-mono text-mono-label uppercase text-text-secondary">Completed</p>
           <p className="mt-2 text-h2 text-text-primary">{completedCount} / {liveCount}</p>
         </div>
       </div>
@@ -107,7 +107,7 @@ export default function LabPage() {
       <section className="mt-12 border-b border-border pb-12">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
-            <p className="text-small font-medium text-text-muted">Directory</p>
+            <p className="text-small font-medium text-text-secondary">Directory</p>
             <h2 className="mt-3 text-h2 text-text-primary">Choose a lab path</h2>
           </div>
           <Route className="hidden text-accent md:block" size={26} />
@@ -127,7 +127,7 @@ export default function LabPage() {
                     <h3 className="text-h3 text-text-primary">{section.title}</h3>
                     <p className="mt-2 text-small text-text-secondary">{section.description}</p>
                   </div>
-                  <span className="shrink-0 font-mono text-mono-label uppercase text-text-muted">
+                  <span className="shrink-0 font-mono text-mono-label uppercase text-text-secondary">
                     {sectionCompleted}/{section.slugs.length}
                   </span>
                 </div>
@@ -137,7 +137,7 @@ export default function LabPage() {
                     if (!tool) return null;
                     return (
                       <div key={tool.slug} className="flex items-center gap-3">
-                        <span className="text-text-muted">{index < sectionTools.length - 1 ? "├─" : "└─"}</span>
+                        <span className="text-text-muted" aria-hidden="true">{index < sectionTools.length - 1 ? "├─" : "└─"}</span>
                         <Link
                           to={`/lab/${tool.slug}`}
                           className="inline-flex items-center gap-1.5 text-small font-medium text-text-primary hover:text-accent"
@@ -172,7 +172,7 @@ export default function LabPage() {
       <section className="mt-14">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
-            <p className="text-small font-medium text-text-muted">Tools</p>
+            <p className="text-small font-medium text-text-secondary">Tools</p>
             <h2 className="mt-3 text-h2 text-text-primary">Lab roadmap</h2>
           </div>
           <FlaskConical className="hidden text-accent md:block" size={28} />
@@ -184,7 +184,7 @@ export default function LabPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md border border-border px-2 py-1 font-mono text-mono-label uppercase text-text-muted">
+                    <span className="rounded-md border border-border px-2 py-1 font-mono text-mono-label uppercase text-text-secondary">
                       {tool.category}
                     </span>
                     <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
