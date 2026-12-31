@@ -51,9 +51,9 @@ export default function ContactPage() {
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-12">
           <section>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-6 sm:grid-cols-2">
               {INQUIRY_TYPES.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="surface-card p-6">
+                <article key={title} className="surface-card p-6 md:p-8">
                   <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-md bg-accent-subtle text-accent">
                     <Icon size={18} />
                   </div>
@@ -108,14 +108,14 @@ export default function ContactPage() {
         </div>
 
         <aside className="space-y-8">
-          <div className="surface-card p-6">
+          <div className="surface-card p-6 md:p-8">
             <p className="section-kicker">Direct contact</p>
             <div className="mt-6">
               <ContactInfo />
             </div>
           </div>
 
-          <div className="surface-card p-6">
+          <div className="surface-card p-6 md:p-8">
             <p className="section-kicker">Response window</p>
             <p className="mt-4 text-body text-text-primary">Usually within 3-5 business days.</p>
             <p className="mt-2 text-small text-text-secondary">
@@ -124,7 +124,7 @@ export default function ContactPage() {
             </p>
           </div>
 
-          <div className="surface-card p-6">
+          <div className="surface-card p-6 md:p-8">
             <p className="section-kicker">Explore first</p>
             <div className="mt-4 divide-y divide-border">
               {QUICK_LINKS.map(({ label, href, icon: Icon }) => (
