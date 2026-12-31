@@ -17,7 +17,9 @@ import { getAllRoutePaths } from "./all-routes.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
 const DIST_DIR = resolve(REPO_ROOT, "dist");
-const PORT = 4174;
+// 0 = let the OS pick a free port, so parallel builds (e.g. agent worktrees)
+// do not collide. Set PRERENDER_PORT to pin one.
+let PORT = Number(process.env.PRERENDER_PORT) || 0;
 
 const MIME_TYPES = {
   ".html": "text/html",
@@ -61,7 +63,10 @@ function startStaticServer() {
   });
 
   return new Promise((resolvePromise) => {
-    server.listen(PORT, () => resolvePromise(server));
+    server.listen(PORT, () => {
+      PORT = server.address().port;
+      resolvePromise(server);
+    });
   });
 }
 
