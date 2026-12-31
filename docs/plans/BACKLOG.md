@@ -194,7 +194,7 @@
 
 - [ ] [admin] A14 內容列表頁 — 列表沒有搜尋、篩選、日期，操作全部攤在列上 — `/admin/content/:type` 有搜尋框、狀態篩選、最後更新日期、列尾操作選單；載入／空／錯誤三種狀態各有畫面；390px 下每列可點高度 ≥ 44px（`src/pages/admin/ContentListPage.tsx`）
 - [ ] [admin] A15 內容編輯頁與欄位分組 — 所有欄位一長串，無欄位層級錯誤 — `/admin/content/:type/:id` 與 `/new` 依計畫 4.6 分三組；錯誤顯示在對應欄位下方並有 `aria-invalid`；儲存失敗時表單內容保留；介面不提供 DOI、venue 的任何自動填入或建議值（`ContentEditPage.tsx`、`ContentForm.tsx`）
-- [ ] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
+- [x] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
 - [ ] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
 - [ ] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
 - [ ] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
@@ -227,6 +227,7 @@
 - [x] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
 - [x] [admin] A32 週報核准也要擋下會被移除的條目 — `server/src/routes/newsAutomation.ts` 的 approve 會整檔覆寫 `news.ts`，沒有 A03 的 `findRemovedSlugs` 防護（A03 回報） — approve 前比對 main 上的 `news.ts`，會少掉既有 slug 時回 409 且不開 PR；N13–N15 自動發布沿用同一檢查；有單元測試
 - [ ] [admin][簡單] A33 CORS 開放 `Retry-After` 標頭 — 後端有送 `Retry-After`，但 `server/src/index.ts` 的 `cors()` 沒有 `exposedHeaders`，登入頁讀不到剩餘時間，固定顯示 15 分鐘（A12 回報） — `cors()` 加 `exposedHeaders: ["Retry-After"]`；有測試確認回應含 `Access-Control-Expose-Headers: Retry-After`
+- [ ] [admin] A34 後端也擋下無效 URL／email／日期 — 後端仍接受 `None`、`http://`、`file://`；前後端都接受 `2026-13-45`，年份清空變 0（A16 回報） — `server/src/routes/content.ts` 的驗證與 `src/lib/admin/validation.ts` 一致（https 或站內路徑、email 格式、真實日期、年份必填）；`contentValidation.test.ts` 的「前端拒、後端收」組改為共同規則並全過
 
 ## 需負責人決定（design-refiner 不要自行處理）
 
