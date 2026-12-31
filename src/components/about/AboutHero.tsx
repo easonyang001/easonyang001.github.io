@@ -5,7 +5,7 @@ export default function AboutHero() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <section id="story" className="section-container relative overflow-hidden border-t border-border scroll-mt-24">
+    <section id="story" className="section-container section-container--page relative overflow-hidden border-t border-border scroll-mt-24">
       <AboutCircuitBackground />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-background/40 to-background" />
 

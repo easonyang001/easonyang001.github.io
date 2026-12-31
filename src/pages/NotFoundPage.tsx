@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 export default function NotFoundPage() {
   return (
-    <section className="section-container">
+    <section className="section-container section-container--page">
       <div className="max-w-prose">
         <p className="eyebrow">404</p>
         <h1 className="mt-4 text-h2 text-text-primary">Page not found</h1>

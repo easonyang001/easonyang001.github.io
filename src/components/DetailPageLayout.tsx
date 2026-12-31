@@ -20,7 +20,7 @@ export default function DetailPageLayout({ eyebrow, title, description, meta = [
   useSeo({ title, description, path });
 
   return (
-    <section className="section-container border-t border-border">
+    <section className="section-container section-container--page border-t border-border">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-8">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
