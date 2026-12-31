@@ -159,7 +159,7 @@
 
 ### 階段 0：安全與資料正確
 
-- [ ] [admin] A01 盤點資料庫與 repo 資料檔的差異 — 發布會整檔覆寫 `src/data/<type>.ts`，repo 近期有直接改檔的修正（publications 4 個 commit），資料庫若未同步會被還原 — 新增只讀腳本 `server/scripts/diff-content.ts`（由負責人在本機執行），輸出四個類型各自「只在 repo」「只在資料庫」「兩邊不同」的 slug 清單；不寫入任何資料；`server/README.md` 補上用法
+- [x] [admin] A01 盤點資料庫與 repo 資料檔的差異 — 發布會整檔覆寫 `src/data/<type>.ts`，repo 近期有直接改檔的修正（publications 4 個 commit），資料庫若未同步會被還原 — 新增只讀腳本 `server/scripts/diff-content.ts`（由負責人在本機執行），輸出四個類型各自「只在 repo」「只在資料庫」「兩邊不同」的 slug 清單；不寫入任何資料；`server/README.md` 補上用法
 - [ ] [admin] A02 把 repo 現有內容匯入資料庫 — 負責人決定四個資料檔以後只由後台產生；資料庫若少了 repo 已有的條目，第一次發布就會把它們蓋掉 — 新增 `server/scripts/import-content.ts`：把資料庫沒有的 slug 寫入對應的 `content_*` 表，兩邊不同的以 repo 為準；預設 `--dry-run`，加 `--apply` 才寫入；不刪除任何資料庫列；以假資料跑的測試通過。實際執行由負責人在本機做；執行後 A01 的腳本對四個類型都回報無差異（在 A01 之後）
 - [ ] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
 - [ ] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
