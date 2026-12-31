@@ -212,6 +212,8 @@ function World(props: SceneProps) {
   const parallax = useRef({ x: 0, y: 0 });
   const invalidate = useThree((state) => state.invalidate);
   const aspect = useThree((state) => state.size.width / state.size.height);
+  // Narrow screens shrink the scene; moving the camera back would lose it in fog.
+  const fit = Math.min(1, aspect / 1.5);
   const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => invalidate(), [active, still, reduced, invalidate]);
@@ -241,9 +243,7 @@ function World(props: SceneProps) {
     const p = parallax.current;
     p.x = still ? 0 : THREE.MathUtils.damp(p.x, pointer.current.x, 2.5, delta);
     p.y = still ? 0 : THREE.MathUtils.damp(p.y, pointer.current.y, 2.5, delta);
-    // Narrow screens step back so the whole sheet stays in frame.
-    const distance = Math.max(1, 1.5 / aspect);
-    camera.position.set(CAMERA[0] + p.x * 0.7, (CAMERA[1] - p.y * 0.35) * distance, CAMERA[2] * distance);
+    camera.position.set(CAMERA[0] + p.x * 0.7, CAMERA[1] - p.y * 0.35, CAMERA[2]);
     camera.lookAt(0, 1.9, 0);
 
     if (!announced.current) {
@@ -258,7 +258,7 @@ function World(props: SceneProps) {
       <ambientLight intensity={0.55} />
       <directionalLight position={[-6, 10, 6]} intensity={2.6} />
       <directionalLight position={[8, 3, -8]} intensity={1.6} color="#8B5CF6" />
-      <group ref={pivot} position-x={aspect > 1.2 ? 1.3 : 0}>
+      <group ref={pivot} position-x={aspect > 1.2 ? 1.3 : 0} scale={fit}>
         <Landscape clock={clock} />
         <Lattice clock={clock} active={active} reduced={reduced} anchors={props.anchors} />
         <BlochSphere clock={clock} {...BLOCH_A} />
