@@ -15,6 +15,10 @@ export interface FieldSpec {
   pathKey?: string;
   /** text only -- normalize input to the ^[a-z0-9-]+$ shape the backend requires. */
   slugify?: boolean;
+  /** Longest value the backend accepts, in characters. */
+  maxLength?: number;
+  /** text only -- checked by validation.ts. Image fields are always checked as URLs. */
+  format?: "url" | "email";
 }
 
 export interface ContentTypeConfig {
@@ -41,13 +45,13 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
       { key: "news_id", label: "Slug", kind: "text", required: true, slugify: true },
       { key: "date", label: "Date", kind: "date", required: true },
       { key: "category", label: "Category", kind: "select", required: true, options: NEWS_CATEGORIES },
-      { key: "title", label: "Title", kind: "text", required: true },
-      { key: "summary", label: "Summary (max 500 characters)", kind: "textarea", required: true },
+      { key: "title", label: "Title", kind: "text", required: true, maxLength: 200 },
+      { key: "summary", label: "Summary (max 500 characters)", kind: "textarea", required: true, maxLength: 500 },
       { key: "content", label: "Content", kind: "richtext", imageType: "news" },
       { key: "cover_image_url", label: "Cover Image", kind: "image", imageType: "news", pathKey: "cover_image_path" },
       { key: "related_project_id", label: "Related Project Slug", kind: "text" },
       { key: "related_publication_id", label: "Related Publication Slug", kind: "text" },
-      { key: "external_url", label: "External URL", kind: "text" },
+      { key: "external_url", label: "External URL", kind: "text", format: "url" },
     ],
     emptyItem: () => ({
       news_id: "",
@@ -102,10 +106,10 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
       { key: "biography", label: "Biography", kind: "textarea" },
       { key: "research_interests", label: "Research Interests", kind: "tags" },
       { key: "avatar_url", label: "Avatar (square photo recommended)", kind: "image", imageType: "people", pathKey: "avatar_path" },
-      { key: "email", label: "Email", kind: "text" },
-      { key: "github_url", label: "GitHub URL", kind: "text" },
-      { key: "scholar_url", label: "Google Scholar URL", kind: "text" },
-      { key: "linkedin_url", label: "LinkedIn URL", kind: "text" },
+      { key: "email", label: "Email", kind: "text", format: "email" },
+      { key: "github_url", label: "GitHub URL", kind: "text", format: "url" },
+      { key: "scholar_url", label: "Google Scholar URL", kind: "text", format: "url" },
+      { key: "linkedin_url", label: "LinkedIn URL", kind: "text", format: "url" },
       { key: "orcid", label: "ORCID", kind: "text" },
       { key: "location_country", label: "Country (for the About page's network map)", kind: "text" },
       { key: "location_city", label: "City", kind: "text" },
@@ -143,9 +147,9 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
       { key: "abstract", label: "Abstract", kind: "textarea" },
       { key: "keywords", label: "Keywords", kind: "tags" },
       { key: "research_areas", label: "Research Areas", kind: "tags" },
-      { key: "pdf_url", label: "PDF URL", kind: "text" },
-      { key: "doi", label: "DOI URL", kind: "text" },
-      { key: "code_url", label: "Code URL", kind: "text" },
+      { key: "pdf_url", label: "PDF URL", kind: "text", format: "url" },
+      { key: "doi", label: "DOI URL", kind: "text", format: "url" },
+      { key: "code_url", label: "Code URL", kind: "text", format: "url" },
       { key: "bibtex", label: "BibTeX", kind: "code" },
     ],
     emptyItem: () => ({

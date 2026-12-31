@@ -163,6 +163,8 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
               ) : (
                 <input
                   type="text"
+                  // Changing the slug of an existing item would break its public URL.
+                  readOnly={Boolean(id) && field.slugify}
                   value={String(formValues[field.key] ?? "")}
                   onChange={(e) =>
                     setFormValues({
@@ -170,7 +172,7 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
                       [field.key]: field.slugify ? slugify(e.target.value) : e.target.value,
                     })
                   }
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
+                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 read-only:text-text-secondary"
                 />
               )}
             </div>

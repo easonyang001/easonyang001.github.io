@@ -101,6 +101,17 @@ describe("AdminApp", () => {
     expect(heading()).toBe("找不到這個後台頁面");
   });
 
+  it.each([
+    ["new", false],
+    ["abc", true],
+  ])("content/people/%s: slug read-only is %s, other fields stay editable", async (id, readOnly) => {
+    localStorage.setItem(TOKEN_KEY, "test-token");
+    await open(`/admin/content/people/${id}`);
+    const [slug, name] = host.querySelectorAll<HTMLInputElement>('main input[type="text"]');
+    expect(slug.readOnly).toBe(readOnly);
+    expect(name.readOnly).toBe(false);
+  });
+
   it("goes back and forward between screens, moving focus to the heading", async () => {
     localStorage.setItem(TOKEN_KEY, "test-token");
     await open("/admin/content/news");
