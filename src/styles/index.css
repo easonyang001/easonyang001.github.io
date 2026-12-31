@@ -58,10 +58,11 @@ h4 {
   @apply relative mx-auto w-full max-w-content px-6 py-20 md:px-12 md:py-32;
 }
 
-/* Top-level page sections sit under the fixed navbar (120px tall on mobile):
-   clear it with a 24px gap. Desktop keeps the standard 128px. */
+/* Top-level page sections sit under the fixed navbar: clear it with a 24px
+   gap. Navbar is 121px tall below md (72px logo + 48px padding + 1px border)
+   and 137px from md up (88px logo), so 144px / 160px top padding. */
 .section-container--page {
-  @apply pt-36 md:pt-32;
+  @apply pt-36 md:pt-40;
 }
 
 .eyebrow {
