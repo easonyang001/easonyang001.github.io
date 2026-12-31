@@ -2,14 +2,28 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { useReducedMotion } from "framer-motion";
 import { canMoveTo } from "./collision.ts";
 import { createLobbyActions } from "./lobbyActions.ts";
+import { lobbyOwnsKey } from "./lobbyKeys.ts";
 import { clamp, distance2, lerp, nearlyFacing } from "./math.ts";
 import { advanceBellShots, advanceWorld, bellTotalShots, createEventFlags } from "./simulation.ts";
 import { STATIONS } from "./stations.ts";
 import { BELL_TASK_STORAGE_KEY, EMERGENCY_STATE_STORAGE_KEY, createBellTaskState, createWorldState, loadWorldState } from "./worldState.ts";
 import type { FocusId, NearestStation, Proximity, StationId, StationSpec, Vec2, WorldState } from "./types.ts";
 
-/** Player movement, look, fullscreen/pointer lock and world state for the LAB01 scene. */
-export function useLobbyGame() {
+/** Saved world, but always opening on the room rather than a paused or zoomed-in view. */
+const loadLobbyState = (): WorldState => ({
+  ...loadWorldState(),
+  focus: null,
+  paused: false,
+  overviewOpen: false,
+  cameraMode: "walk",
+});
+
+/**
+ * Player movement, look, fullscreen/pointer lock and world state for the LAB01 scene.
+ * `embedded` is for the lab as part of a longer page: it skips the boot overlay
+ * and takes keys only while the stage has focus or the visitor is inside.
+ */
+export function useLobbyGame({ embedded = false }: { embedded?: boolean } = {}) {
   const reduceMotion = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const keysRef = useRef<Record<string, boolean>>({});
@@ -28,8 +42,8 @@ export function useLobbyGame() {
   const [player, setPlayer] = useState<Vec2>(playerRef.current);
   const [look, setLook] = useState(lookRef.current);
   const [jumpHeight, setJumpHeight] = useState(0);
-  const [state, setState] = useState<WorldState>(() => loadWorldState());
-  const [introVisible, setIntroVisible] = useState(true);
+  const [state, setState] = useState<WorldState>(embedded ? loadLobbyState : loadWorldState);
+  const [introVisible, setIntroVisible] = useState(!embedded);
   const [bootLine, setBootLine] = useState("SYSTEM ACCESS GRANTED");
   const [enteredLab, setEnteredLab] = useState(false);
   const [fullscreenLocked, setFullscreenLocked] = useState(false);
@@ -155,6 +169,17 @@ export function useLobbyGame() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (embedded) {
+        const scene = sceneRef.current;
+        const target = event.target instanceof Element ? event.target : null;
+        const owned = lobbyOwnsKey(event.key, {
+          engaged: !!scene && (document.pointerLockElement === scene || document.fullscreenElement === scene),
+          focusInside: !!scene && !!target && scene.contains(target),
+          onControl: !!target?.closest("button, a, input"),
+          modified: event.ctrlKey || event.altKey || event.metaKey,
+        });
+        if (!owned) return;
+      }
       const key = event.key.toLowerCase();
       if (
         ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "tab", "escape", "e", "r"].includes(key) ||
