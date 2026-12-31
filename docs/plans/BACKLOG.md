@@ -186,7 +186,7 @@
 - [x] [admin] A09 統一後台 API 請求與錯誤型別 — 三個檔各自有一份 `request()`，401 只丟字串，欄位錯誤被串成一行 — 新增 `src/lib/admin/apiClient.ts`：回傳含 `status`、`message`、`details[]` 的錯誤物件，401 觸發註冊的回呼；`content.ts`、`newsDrafts.ts`、`uploadImage.ts` 改用它；有單元測試
 - [x] [admin] A10 `ConfirmDialog` 取代 `window.confirm` — 兩處破壞性操作用瀏覽器原生對話框 — 新元件有焦點鎖定、Esc 關閉、焦點還原；`grep -rn "window.confirm" src` 無結果（`src/components/admin/ui/ConfirmDialog.tsx`、`AdminPage.tsx`、`NewsDraftsAdmin.tsx`）
 - [x] [admin] A11 後台改用獨立外殼與巢狀路由 — 後台包在公開導覽列與頁尾內，按 8 次 Tab 才到表單；畫面無法書籤與返回 — `/admin/*` 掛在公開 `Layout` 之外，使用 `AdminShell`（桌機側欄、手機上方列）；`/admin/login`、`/admin`、`/admin/news-drafts`、`/admin/content/:type` 可直接開啟與重新整理；後台頁面中 `header nav a` 不含公開站連結；未登入開任一後台路由會導到登入並於登入後返回（`src/App.tsx`、新檔 `src/pages/admin/*`、`AdminShell.tsx`；拆分 `AdminPage.tsx`，只搬移不改行為）
-- [ ] [admin] A12 登入頁重做 — label 未關聯、無 autofocus、對比 4.24:1、限流與斷線訊息不清楚 — 兩個輸入皆有 `label[for]`；載入後焦點在帳號欄；429 與連線失敗有各自的訊息；錯誤為 `role="alert"`；390 與 1440 無橫向捲動（`src/pages/admin/LoginPage.tsx`）
+- [x] [admin] A12 登入頁重做 — label 未關聯、無 autofocus、對比 4.24:1、限流與斷線訊息不清楚 — 兩個輸入皆有 `label[for]`；載入後焦點在帳號欄；429 與連線失敗有各自的訊息；錯誤為 `role="alert"`；390 與 1440 無橫向捲動（`src/pages/admin/LoginPage.tsx`）
 - [ ] [admin] A13 Session 到期提示與原地重新登入 — token 失效時只出現一行錯誤，表單內容可能遺失；JWT 已是 2 小時，這件事更常發生 — 側欄顯示剩餘時間；剩 10 分鐘出現提示；任一請求 401 時開啟重新登入對話框，成功後重送原請求且表單內容不變（以測試模擬 401 驗證）（`src/lib/admin/session.ts`、`src/lib/auth/useAuth.ts`、`ReauthDialog.tsx`）
 
 ### 階段 2：核心畫面
@@ -225,6 +225,7 @@
 - 負責人：在本機執行 A01、A02 的腳本（執行者只寫腳本）；A02 執行前不要從後台發布任何類型。待決定：PAT 是否增加 `Actions: read`（顯示部署結果用）；Cases 是否納入後台。
 - [x] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
 - [x] [admin] A32 週報核准也要擋下會被移除的條目 — `server/src/routes/newsAutomation.ts` 的 approve 會整檔覆寫 `news.ts`，沒有 A03 的 `findRemovedSlugs` 防護（A03 回報） — approve 前比對 main 上的 `news.ts`，會少掉既有 slug 時回 409 且不開 PR；N13–N15 自動發布沿用同一檢查；有單元測試
+- [ ] [admin][簡單] A33 CORS 開放 `Retry-After` 標頭 — 後端有送 `Retry-After`，但 `server/src/index.ts` 的 `cors()` 沒有 `exposedHeaders`，登入頁讀不到剩餘時間，固定顯示 15 分鐘（A12 回報） — `cors()` 加 `exposedHeaders: ["Retry-After"]`；有測試確認回應含 `Access-Control-Expose-Headers: Retry-After`
 
 ## 需負責人決定（design-refiner 不要自行處理）
 
