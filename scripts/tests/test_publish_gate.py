@@ -37,7 +37,7 @@ def _translation(language: str) -> dict:
         "sections": {
             "weeklyNews": f"**What Happened**: funding of $5 million. [Source]({NEWS_URL})",
             "selectedPapers": _papers(language),
-            "literatureDeepDive": r"Depth $p \geq 2$ and $$E = \langle H \rangle$$ in words.",
+            "literatureDeepDive": rf"{DISCLAIMERS[language]} Depth $p \geq 2$ and $$E = \langle H \rangle$$ in words.",
         },
         "conceptOfTheWeek": "## In One Sentence\nA concept.",
     }
@@ -182,6 +182,29 @@ def test_disclaimer_wordings(translations, language, text):
 def test_other_wordings_are_not_a_disclaimer(translations, text):
     translations["en"]["sections"]["selectedPapers"] = _papers("en").replace(DISCLAIMERS["en"], text)
     assert _codes(_draft(translations)) == ["preprint_disclaimer_missing"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("link", ["", f" [link]({PAPER_1})"])
+@pytest.mark.parametrize("has_disclaimer", [True, False])
+def test_deep_dive_always_needs_a_disclaimer(translations, language, link, has_disclaimer):
+    note = DISCLAIMERS[language] if has_disclaimer else ""
+    translations[language]["sections"]["literatureDeepDive"] = f"A walkthrough.{link} {note}"
+    reasons = evaluate_draft(_draft(translations), WEEKS)["reasons"]
+    assert [(r["code"], r["where"]) for r in reasons] == (
+        [] if has_disclaimer else [("preprint_disclaimer_missing", f"{language}.sections.literatureDeepDive")]
+    )
+
+
+def test_deep_dive_needs_a_disclaimer_without_arxiv_sources(translations):
+    for translation in translations.values():
+        translation["sections"]["selectedPapers"] = "No papers this week."
+    draft = _draft(translations)
+    draft["sources"] = [source for source in draft["sources"] if source["type"] != "arxiv"]
+    assert _codes(draft) == []
+    translations["en"]["sections"]["literatureDeepDive"] = "A walkthrough."
+    draft["content_md"] = serialize_brief(assemble_brief(translations))
+    assert _codes(draft) == ["preprint_disclaimer_missing"]
 
 
 @pytest.mark.parametrize("text", ["Paper one: a result.", "Some unnamed work."])

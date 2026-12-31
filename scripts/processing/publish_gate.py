@@ -184,8 +184,6 @@ def _missing_disclaimers(text: str, positions: dict[str, int], pattern: re.Patte
 
 def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
     papers = [source for source in sources if source.get("type") == "arxiv"]
-    if not papers:
-        return []
     reasons = []
     for language in LANGUAGES:
         translation = translations.get(language)
@@ -199,7 +197,13 @@ def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
             where = f"{language}.sections.{section}"
             is_paper_list = section == "selectedPapers"
             positions = _paper_positions(text, papers, match_titles=is_paper_list)
-            if is_paper_list and not positions:
+            if section == "literatureDeepDive" and not positions:
+                # A deep dive is about a paper even when it does not link to it.
+                if not _NOT_PEER_REVIEWED[language].search(text):
+                    reasons.append(_reason(
+                        "preprint_disclaimer_missing", where, "精讀缺少「預印本、未經同行審查」說明"
+                    ))
+            if is_paper_list and papers and not positions:
                 reasons.append(_reason(
                     "preprint_disclaimer_missing", where, "找不到任何可對應到來源的 arXiv 論文，無法確認預印本警語"
                 ))

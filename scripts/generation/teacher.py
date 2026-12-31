@@ -29,6 +29,7 @@ STRICT RULES
 3. Use uncertainty language (suggests, indicates, is consistent with) rather than certainty language (proves, demonstrates) unless the evidence strength is "strong".
 4. Explicitly separate what the results support from what they do not yet support -- do not blur author claims with verified findings.
 5. Do not use hype words (breakthrough, revolutionary, groundbreaking) unless the source material itself uses them, and even then attribute it as the authors' framing.
+6. In section 1, always state in one plain sentence that this paper is a preprint that has not been peer reviewed. This sentence is mandatory even if the analysis does not mention it; a walkthrough without it is not published.
 
 {math_and_currency_rules}
 
@@ -55,7 +56,7 @@ Evidence assessment (claim -> evidence -> strength): {evidence}
 REQUIRED STRUCTURE
 Write one Markdown document (use ## for each of these headings, translated into {language_label}, in this order):
 
-1. 30-Second Overview -- 150-250 words: what problem, what was tried, what happened, the most important caveat.
+1. 30-Second Overview -- 150-250 words: what problem, what was tried, what happened, the most important caveat, and the preprint / not peer reviewed statement from rule 6.
 2. What You Need to Know First -- 2-4 prerequisite terms, each explained in one or two plain-language sentences.
 3. The Research Problem -- what existing approaches don't handle, and what this paper set out to do.
 4. Why This Problem Matters -- the real-world or scientific stakes.
