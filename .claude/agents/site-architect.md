@@ -49,7 +49,17 @@ screenshots" below.
      the whole page;
    - `type: "jpeg"`, and `scale: "css"` where the tool supports it;
    - do not re-take a screenshot you already have.
-3. Budget: about 4 images per audit run unless something needs a closer look.
+3. **Make the page still before any screenshot**, or shots drift and must be
+   retaken: call `browser_emulate_media` with `reducedMotion: "reduce"`
+   (the site's CSS then turns off `scroll-behavior: smooth`, entrance
+   animations, and particles). Skip this only when the item is about motion.
+4. **Check the real width after every resize**: `browser_evaluate`
+   `innerWidth`. This browser runs at devicePixelRatio 0.9, so 1440/390/360
+   CSS px need viewport 1296/351/324. Fix the viewport until `innerWidth`
+   matches, then measure — never measure at the wrong width.
+5. **Read narrowly**: grep for the class/prop first, then read only the
+   lines you need; don't read whole large components or re-read files.
+6. Budget: about 4 images per audit run unless something needs a closer look.
    Save them under `review/` (gitignored), never the repo root.
 
 ## Output

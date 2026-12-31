@@ -21,7 +21,10 @@ judgment: if the item needs a taste call, stop.
 4. Verify without images where possible: grep, `npm test` if `src/lib/` is
    touched, and a `browser_evaluate` check if the item is about the rendered
    page (start `npm run dev` in the background only if needed; stop it when
-   done). `npm run build` must pass. Take at most one viewport/element JPEG
+   done). Before measuring, `browser_emulate_media` with
+   `reducedMotion: "reduce"`, and check `innerWidth` after resizing
+   (devicePixelRatio is 0.9: 390 CSS px = viewport 351, 1440 = 1296).
+   `npm run build` must pass. Take at most one viewport/element JPEG
    screenshot, and only if the item is visual; save to `review/`.
 5. Commit `<type>: <summary>` (feat / fix / docs / refactor) with the item
    ticked in BACKLOG.md in the same commit.

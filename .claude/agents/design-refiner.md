@@ -46,6 +46,14 @@ what already exists. You polish; you do not redesign.
   `scale: "css"` where supported. Do not re-take one you already have.
 - Before/after: diff locally with `.claude/tools/shot-diff.mjs`; only the
   cropped changed area goes to the model.
+- Before any screenshot, `browser_emulate_media` with
+  `reducedMotion: "reduce"` so smooth scroll, entrance animations, and
+  particles stop (otherwise shots drift and the diff is noisy). Skip only
+  when the item is about motion.
+- After every resize, check `innerWidth` with `browser_evaluate`. The
+  browser runs at devicePixelRatio 0.9: 1440/390/360 CSS px need viewport
+  1296/351/324.
+- Grep first, then read only the lines you need.
 - Budget: about 2–3 images per iteration.
 
 ## Taste rules
