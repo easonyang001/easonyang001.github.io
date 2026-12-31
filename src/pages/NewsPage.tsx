@@ -70,8 +70,10 @@ export default function NewsPage() {
                       day: "numeric",
                     })}
                   </time>
-                  <span>&middot;</span>
-                  <span className="text-accent">{item.category}</span>
+                  <span className="inline-flex items-center gap-3 whitespace-nowrap">
+                    <span>&middot;</span>
+                    <span className="text-accent">{item.category}</span>
+                  </span>
                 </div>
                 <h2 className="mt-1 text-h3 text-text-primary">
                   {item.content ? (
