@@ -194,7 +194,7 @@
 
 ### 階段 2：核心畫面
 
-- [ ] [admin] A14 內容列表頁 — 列表沒有搜尋、篩選、日期，操作全部攤在列上 — `/admin/content/:type` 有搜尋框、狀態篩選、最後更新日期、列尾操作選單；載入／空／錯誤三種狀態各有畫面；390px 下每列可點高度 ≥ 44px（`src/pages/admin/ContentListPage.tsx`）
+- [x] [admin] A14 內容列表頁 — 列表沒有搜尋、篩選、日期，操作全部攤在列上 — `/admin/content/:type` 有搜尋框、狀態篩選、最後更新日期、列尾操作選單；載入／空／錯誤三種狀態各有畫面；390px 下每列可點高度 ≥ 44px（`src/pages/admin/ContentListPage.tsx`）
 - [ ] [admin] A15 內容編輯頁與欄位分組 — 所有欄位一長串，無欄位層級錯誤 — `/admin/content/:type/:id` 與 `/new` 依計畫 4.6 分三組；錯誤顯示在對應欄位下方並有 `aria-invalid`；儲存失敗時表單內容保留；介面不提供 DOI、venue 的任何自動填入或建議值（`ContentEditPage.tsx`、`ContentForm.tsx`）
 - [x] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
 - [ ] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
