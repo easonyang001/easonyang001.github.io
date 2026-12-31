@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+import { adminRequest } from "./apiClient.ts";
 
 export type NewsDraftStatus = "draft" | "approved" | "published" | "rejected";
 
@@ -80,47 +80,26 @@ export interface NewsDraftRecord extends NewsDraftSummary {
   paper_intelligence: PaperIntelligence | null;
 }
 
-async function request(path: string, token: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed: ${response.status}`);
-  }
-  return response;
+export function listNewsDrafts(token: string): Promise<NewsDraftSummary[]> {
+  return adminRequest("/api/news/drafts", { token });
 }
 
-export async function listNewsDrafts(token: string): Promise<NewsDraftSummary[]> {
-  const res = await request("/api/news/drafts", token);
-  return res.json();
+export function getNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
+  return adminRequest(`/api/news/drafts/${id}`, { token });
 }
 
-export async function getNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}`, token);
-  return res.json();
-}
-
-export async function updateNewsDraft(
+export function updateNewsDraft(
   token: string,
   id: string,
   body: { title?: string; content_md?: string }
 ): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}`, token, { method: "PATCH", body: JSON.stringify(body) });
-  return res.json();
+  return adminRequest(`/api/news/drafts/${id}`, { method: "PATCH", token, json: body });
 }
 
-export async function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
-  const res = await request(`/api/news/drafts/${id}/approve`, token, { method: "PATCH" });
-  return res.json();
+export function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
+  return adminRequest(`/api/news/drafts/${id}/approve`, { method: "PATCH", token });
 }
 
-export async function rejectNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}/reject`, token, { method: "PATCH" });
-  return res.json();
+export function rejectNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
+  return adminRequest(`/api/news/drafts/${id}/reject`, { method: "PATCH", token });
 }
