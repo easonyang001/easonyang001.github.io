@@ -335,3 +335,32 @@ jobs:
         run: |
           jq -r '.[] | "\(.code)  \(.where)"' <<< "$GATE_REASONS"
           echo "::warning::Weekly news ${WEEK} was not published (gate: ${GATE}). Review draft ${DRAFT_ID} at https://mrama.org/admin"
+
+  # Opens one `news-automation-failure` issue per week, or comments on it. A
+  # job that ran out of time counts as cancelled, so failure() would miss it;
+  # a run that a person cancelled is not reported.
+  notify-failure:
+    needs: [generate, publish, deploy, hold]
+    if: >-
+      !cancelled()
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # failing job and step
+      checks: read # their ::error:: lines
+      issues: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WEEK: ${{ needs.generate.outputs.week_label }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/news_issue.py failure
