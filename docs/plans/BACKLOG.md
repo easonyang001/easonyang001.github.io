@@ -122,7 +122,7 @@
 - [x] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過（在 N05 之後，同檔 `brief.py`、`prompt.py`）
 - [x] [news] N07 發布時改用 `deepDiveSummary` — 同上 — `server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再用 `extractSummary` 取正文；`server` 測試與 `tsc` 通過
 - [x] [news] N08 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — `renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入保留完整 TeX 並統一輸出成 `\(…\)` / `\[…\]`；有單元測試（在 N07 之後，同檔 `weeklyBrief.ts`）
-- [ ] [news] N09 prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — `scripts/generation/` 的 `prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有（在 N06 之後，同檔 `prompt.py`；三個檔，不標 `[簡單]`）
+- [x] [news] N09 prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — `scripts/generation/` 的 `prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有（在 N06 之後，同檔 `prompt.py`；三個檔，不標 `[簡單]`）
 
 ### 第 2 階段：網站端顯示
 
@@ -158,6 +158,7 @@
 - [ ] [news] N26 精讀也要有預印本警語 — `teacher.py` 的 prompt 沒要求「未經同行審查」說明，沒有 arXiv 連結時 gate 不擋（N13 回報） — teacher prompt 要求警語；`publish_gate` 對精讀一律檢查警語；有測試
 - [ ] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
 - [ ] [news] N28 文中 arXiv 編號必須在來源內 — 只寫編號、沒連結的論文目前不檢查（N13 回報） — `publish_gate` 擷取 `arXiv:XXXX.XXXXX` / `XXXX.XXXXX` 樣式，不在本週來源就 hold；有測試
+- [ ] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
 
 ## F. 後台介面
 
