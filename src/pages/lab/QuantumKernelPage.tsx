@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import LabNarrative, { KERNEL_NARRATIVE } from "../../components/LabNarrative.tsx";
 import ToolPageLayout from "../../components/ToolPageLayout.tsx";
 import { Segmented, SegmentedButton } from "../../components/Segmented.tsx";
@@ -31,6 +31,9 @@ export default function QuantumKernelPage() {
   const [depth, setDepth] = useState(2);
   const [gamma, setGamma] = useState(0.8);
   const [selectedPair, setSelectedPair] = useState<[number, number]>([0, 0]);
+  const [cursor, setCursor] = useState<[number, number]>([0, 0]);
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const controlId = useId();
 
   const datasetInfo =
     KERNEL_DATASETS.find((item) => item.slug === datasetSlug) ?? KERNEL_DATASETS[0];
@@ -50,6 +53,37 @@ export default function QuantumKernelPage() {
   const cell = SIZE / matrix.length;
   const [selectedI, selectedJ] = selectedPair;
   const selectedSimilarity = matrix[selectedI]?.[selectedJ] ?? 0;
+  const n = matrix.length;
+  const cursorI = Math.min(cursor[0], n - 1);
+  const cursorJ = Math.min(cursor[1], n - 1);
+
+  const selectPair = (i: number, j: number) => {
+    setSelectedPair([i, j]);
+    setCursor([i, j]);
+  };
+
+  const handleMatrixKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const clamp = (v: number) => Math.max(0, Math.min(n - 1, v));
+    let next: [number, number] | null = null;
+    switch (event.key) {
+      case "ArrowRight": next = [cursorI, clamp(cursorJ + 1)]; break;
+      case "ArrowLeft": next = [cursorI, clamp(cursorJ - 1)]; break;
+      case "ArrowDown": next = [clamp(cursorI + 1), cursorJ]; break;
+      case "ArrowUp": next = [clamp(cursorI - 1), cursorJ]; break;
+      case "Home": next = [cursorI, 0]; break;
+      case "End": next = [cursorI, n - 1]; break;
+      case "Enter":
+      case " ":
+        event.preventDefault();
+        setSelectedPair([cursorI, cursorJ]);
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setKeyboardFocus(true);
+    setCursor(next);
+  };
   const narrativeCtx = {
     kernelKind,
     alignment,
@@ -104,7 +138,7 @@ export default function QuantumKernelPage() {
 
           <div className="mt-6" data-lab-control="depth">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Feature Depth</label>
+              <label htmlFor={`${controlId}-depth`} className="font-mono text-mono-label uppercase text-text-muted">Feature Depth</label>
               <span className="readout font-mono text-small text-text-primary">{depth}</span>
             </div>
             <input
@@ -112,6 +146,7 @@ export default function QuantumKernelPage() {
               min={1}
               max={5}
               step={1}
+              id={`${controlId}-depth`}
               value={depth}
               onChange={(event) => setDepth(Number(event.target.value))}
               className="slider"
@@ -120,7 +155,7 @@ export default function QuantumKernelPage() {
 
           <div className="mt-6" data-lab-control="gamma">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">RBF Gamma</label>
+              <label htmlFor={`${controlId}-gamma`} className="font-mono text-mono-label uppercase text-text-muted">RBF Gamma</label>
               <span className="readout font-mono text-small text-text-primary">{gamma.toFixed(2)}</span>
             </div>
             <input
@@ -128,6 +163,7 @@ export default function QuantumKernelPage() {
               min={0.05}
               max={3}
               step={0.05}
+              id={`${controlId}-gamma`}
               value={gamma}
               onChange={(event) => setGamma(Number(event.target.value))}
               className="slider"
@@ -157,38 +193,106 @@ export default function QuantumKernelPage() {
         <div className="grid gap-10 xl:grid-cols-2">
           <section data-lab-visual="kernel-matrix">
             <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Kernel Matrix</p>
-            <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${kernelKind} kernel similarity matrix with alignment ${alignment.toFixed(3)}`} className="w-full max-w-md rounded-md border border-border bg-readout-bg">
-              {matrix.map((row, i) =>
-                row.map((value, j) => (
+            <div
+              tabIndex={0}
+              role="application"
+              aria-roledescription="kernel matrix"
+              aria-label={`${kernelKind} kernel similarity matrix, ${n} by ${n}, alignment ${alignment.toFixed(3)}. Arrow keys move, Enter or Space selects the pair.`}
+              aria-describedby={`${controlId}-cursor`}
+              onKeyDown={handleMatrixKey}
+              onFocus={(event) => setKeyboardFocus(event.currentTarget.matches(":focus-visible"))}
+              onBlur={() => setKeyboardFocus(false)}
+              className="w-full max-w-md rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" className="block w-full rounded-md border border-border bg-readout-bg">
+                {matrix.map((row, i) =>
+                  row.map((value, j) => (
+                    <rect
+                      key={`${i}-${j}`}
+                      x={j * cell}
+                      y={i * cell}
+                      width={cell + 0.4}
+                      height={cell + 0.4}
+                      fill={heatColor(value)}
+                      stroke={i === selectedI && j === selectedJ ? "#FCFDBF" : "none"}
+                      strokeWidth="2"
+                      className="cursor-pointer"
+                      onClick={() => selectPair(i, j)}
+                    />
+                  ))
+                )}
+                {keyboardFocus && (
                   <rect
-                    key={`${i}-${j}`}
-                    x={j * cell}
-                    y={i * cell}
-                    width={cell + 0.4}
-                    height={cell + 0.4}
-                    fill={heatColor(value)}
-                    stroke={i === selectedI && j === selectedJ ? "#FCFDBF" : "none"}
-                    strokeWidth="2"
-                    className="cursor-pointer focus:outline-none"
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`Select pair ${i + 1} and ${j + 1}, similarity ${value.toFixed(3)}`}
-                    onClick={() => setSelectedPair([i, j])}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") setSelectedPair([i, j]);
-                    }}
+                    x={cursorJ * cell}
+                    y={cursorI * cell}
+                    width={cell}
+                    height={cell}
+                    fill="none"
+                    stroke="#020617"
+                    strokeWidth="5"
+                    pointerEvents="none"
                   />
-                ))
-              )}
-            </svg>
+                )}
+                {keyboardFocus && (
+                  <rect
+                    x={cursorJ * cell}
+                    y={cursorI * cell}
+                    width={cell}
+                    height={cell}
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeWidth="2.5"
+                    pointerEvents="none"
+                  />
+                )}
+              </svg>
+            </div>
+            <p id={`${controlId}-cursor`} className="sr-only" aria-live="polite">
+              {keyboardFocus
+                ? `Cell ${cursorI + 1}, ${cursorJ + 1}: similarity ${(matrix[cursorI]?.[cursorJ] ?? 0).toFixed(3)}`
+                : ""}
+            </p>
             <div className="mt-4 border-y border-border py-3 text-small text-text-secondary" aria-live="polite">
               Pair {selectedI + 1} and {selectedJ + 1}: similarity <span className="font-mono text-text-primary">{selectedSimilarity.toFixed(3)}</span>; labels {dataset[selectedI]?.label} and {dataset[selectedJ]?.label}.
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              {([0, 1] as const).map((axis) => (
+                <div key={axis}>
+                  <label
+                    htmlFor={`${controlId}-pair-${axis}`}
+                    className="mb-2 block font-mono text-mono-label uppercase text-text-muted"
+                  >
+                    {axis === 0 ? "Point A" : "Point B"}
+                  </label>
+                  <select
+                    id={`${controlId}-pair-${axis}`}
+                    value={selectedPair[axis]}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      if (axis === 0) selectPair(value, selectedJ);
+                      else selectPair(selectedI, value);
+                    }}
+                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
+                  >
+                    {dataset.map((point, index) => (
+                      <option key={index} value={index}>
+                        {index + 1} (label {point.label})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
             </div>
           </section>
 
           <section data-lab-visual="dataset">
             <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Dataset</p>
-            <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full max-w-md rounded-md border border-border bg-readout-bg">
+            <svg
+              viewBox={`0 0 ${SIZE} ${SIZE}`}
+              role="img"
+              aria-label={`Scatter plot of ${dataset.length} ${datasetInfo.name} points in two classes; points ${selectedI + 1} and ${selectedJ + 1} highlighted`}
+              className="w-full max-w-md rounded-md border border-border bg-readout-bg"
+            >
               <line x1={PAD} y1={SIZE / 2} x2={SIZE - PAD} y2={SIZE / 2} stroke="#1E293B" />
               <line x1={SIZE / 2} y1={PAD} x2={SIZE / 2} y2={SIZE - PAD} stroke="#1E293B" />
               {dataset.map((point, index) => (
