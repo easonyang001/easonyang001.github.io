@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 
+from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES  # $...$ is math, money is USD
 from scripts.generation.writer import generate_draft
 
 MAX_WRITE_ATTEMPTS = 3
@@ -28,6 +29,8 @@ STRICT RULES
 3. Use uncertainty language (suggests, indicates, is consistent with) rather than certainty language (proves, demonstrates) unless the evidence strength is "strong".
 4. Explicitly separate what the results support from what they do not yet support -- do not blur author claims with verified findings.
 5. Do not use hype words (breakthrough, revolutionary, groundbreaking) unless the source material itself uses them, and even then attribute it as the authors' framing.
+
+{math_and_currency_rules}
 
 PAPER: {title}
 
@@ -86,6 +89,7 @@ def build_teacher_prompt(deep_dive: dict, title: str, language: str) -> str:
     return TEACHER_SYSTEM_TEMPLATE.format(
         language_label=LANGUAGE_LABELS[language],
         title=title,
+        math_and_currency_rules=MATH_AND_CURRENCY_RULES,
         research_question=deep_dive["research_question"],
         motivation=deep_dive["motivation"],
         research_gap=deep_dive["research_gap"],
