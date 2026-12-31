@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, Github, Menu, X } from "lucide-react";
 import { site } from "../data/site.ts";
 import { researchAreas } from "../data/research.ts";
+import { useEnterAnimation } from "../hooks/useEnterAnimation.ts";
 
 interface NavChild {
   label: string;
@@ -177,13 +177,38 @@ function MenuSection({
   );
 }
 
+/** Mobile menu panel: unrolls from zero height when it opens. */
+function MobileMenu({ children }: { children: ReactNode }) {
+  const ref = useEnterAnimation<HTMLDivElement>(
+    (element) => [
+      { height: "0px", opacity: 0 },
+      { height: `${element.offsetHeight}px`, opacity: 1 },
+    ],
+    { duration: 300, easing: "cubic-bezier(0.25, 0.1, 0.35, 1)" }
+  );
+  return (
+    <div
+      ref={ref}
+      className="flex flex-col gap-1 border-t border-border bg-background/95 px-6 py-6 md:hidden"
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
   const closeTimer = useRef<number>();
-  const reduceMotion = useReducedMotion();
+  const headerRef = useEnterAnimation<HTMLElement>(
+    () => [
+      { opacity: 0, transform: "translateY(-12px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 400, easing: "ease-out" }
+  );
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -212,10 +237,8 @@ export default function Navbar() {
   };
 
   return (
-    <motion.header
-      initial={reduceMotion ? false : { opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
+    <header
+      ref={headerRef}
       className={`fixed top-0 z-50 w-full transition-[background-color,border-color] duration-200 ${
         scrolled
           ? "border-b border-border bg-background/80 backdrop-blur-md"
@@ -337,12 +360,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          className="flex flex-col gap-1 border-t border-border bg-background/95 px-6 py-6 md:hidden"
-        >
+        <MobileMenu>
           {links.map((link) =>
             link.groups ? (
               <div key={link.href}>
@@ -396,8 +414,8 @@ export default function Navbar() {
               <Github size={18} /> GitHub
             </a>
           )}
-        </motion.div>
+        </MobileMenu>
       )}
-    </motion.header>
+    </header>
   );
 }
