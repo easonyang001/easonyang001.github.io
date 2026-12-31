@@ -137,7 +137,7 @@
 - [x] [news] N14 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）；不 import `server/src/github.ts`（在 N07、N08 之後）
 - [x] [news] N15 `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟（在 N04、N13、N14 之後；`NEWS_AUTOPUBLISH` 在 N01 與 A02 完成前不設為 `true`）
 - [x] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
-- [ ] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 新檔 `.github/workflows/news_pr_automerge.yml` 符合 §4.2；只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併
+- [x] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 新檔 `.github/workflows/news_pr_automerge.yml` 符合 §4.2；只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 - [ ] [news][簡單] N18 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — `src/components/admin/NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態（排在 A10、A20 之前；A20 已開工就併入 A20）
 - [x] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程；負責人已同意 News 例外 — `docs/architecture/` 兩份文件反映 §3 的管線、「通過檢查的 News 由 workflow 合併，其他內容類型維持人工合併」的例外條款、暫停與回滾方式（最後做；與 A06 同檔，依序）
 
