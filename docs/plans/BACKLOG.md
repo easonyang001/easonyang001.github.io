@@ -15,7 +15,7 @@
 - [x] [publications][簡單] 沒有 BibTeX 時不顯示按鈕 — 5 筆的 `bibtex` 全是 `null`，但 5 張卡都有 `BibTeX` 按鈕，點了沒有任何反應 — `bibtex` 為空時不渲染按鈕；目前頁面上 BibTeX 按鈕數為 0
 - [x] [publications] 卡片顯示作者 — `authors` 在資料裡有，但卡片完全沒渲染，學術論文列表少了作者是硬傷 — 標題下方一行 `text-small text-text-secondary` 列出作者（照資料順序，不增刪）；順手把第一筆的 `Chia-Chen yang` 改為 `Chia-Chen Yang`
 - [x] [publications][簡單] metadata 列不出現孤立的間隔點與重複字 — 3 筆 preprint 的 `venue` 是 `null`，實際顯示為 `· JOURNAL ARTICLE · PREPRINT`、`· PREPRINT · PREPRINT` — 空值不輸出、`type` 與 `status` 相同時只顯示一次；沒有任何一列以 `·` 開頭
-- [ ] [publications] 摘要文字清理 — 第一筆摘要開頭是 `oordinated truck-drone…`（漏字），多筆帶有 PDF 複製來的硬換行與斷字（`Exper\niments`、`Bi\nnary`），第三筆以 `Abstract—` 開頭 — 對照原論文只修漏字、斷字、換行與 `Abstract—` 前綴，不改寫內容；摘要為連續段落
+- [x] [publications] 摘要文字清理 — 第一筆摘要開頭是 `oordinated truck-drone…`（漏字），多筆帶有 PDF 複製來的硬換行與斷字（`Exper\niments`、`Bi\nnary`），第三筆以 `Abstract—` 開頭 — 對照原論文只修漏字、斷字、換行與 `Abstract—` 前綴，不改寫內容；摘要為連續段落
 - [ ] [news] 列表摘要改為純文字並限制行數 — 7 筆中 2 筆把 Markdown 清單的 `- ` 原樣擠在同一段，1 筆露出 `[閱讀更多](https://arxiv.org/abs/2608.12213)`；「論文精讀」摘要 250–290 字、高 214px，其他只有 78px — 列表摘要去除 Markdown/HTML 標記後以純文字顯示，`line-clamp` 最多 3 行；DOM 中摘要不含 `](` 且不以 `- ` 開頭
 - [ ] [news] W32 重複條目在列表只留一筆 — 7 筆中 5 筆是 W32；同一天有兩筆標題完全相同的 `2026年第32週量子研究簡報` 與兩筆 `論文精讀｜2026年第32週量子研究簡報` — 列表中同標題只顯示最新一筆，舊 slug 的 `/news/<slug>` 仍可直接開啟；結果數跟著更新
 - [ ] [news][簡單] 只有一行標籤的摘要不顯示 — 最舊一筆的摘要就是 `量子週報（2026-W32）`，沒有資訊量 — 摘要長度過短（或等於週次標籤）時不渲染摘要區塊，只留標題與 `Read article`
