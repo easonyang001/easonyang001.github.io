@@ -132,7 +132,7 @@ export default function LabPage() {
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-3">
+                <div className="mt-5 md:space-y-3">
                   {sectionTools.map((tool, index) => {
                     if (!tool) return null;
                     return (
@@ -140,7 +140,7 @@ export default function LabPage() {
                         <span className="text-text-muted" aria-hidden="true">{index < sectionTools.length - 1 ? "├─" : "└─"}</span>
                         <Link
                           to={`/lab/${tool.slug}`}
-                          className="inline-flex items-center gap-1.5 text-small font-medium text-text-primary hover:text-accent"
+                          className="inline-flex min-h-11 items-center gap-1.5 text-small font-medium text-text-primary hover:text-accent md:min-h-0"
                         >
                           {completedSlugs.has(tool.slug) && <Check size={14} className="text-accent" aria-label="Completed" />}
                           {tool.name}

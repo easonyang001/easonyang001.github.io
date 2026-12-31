@@ -27,7 +27,7 @@
 - [x] [global] metadata 文字對比達 AA — `text-muted`（#64748B）在 `bg` 上 4.24:1、在 `surface` 卡片上 3.75:1，用在篩選標籤、結果數、論文 metadata 列、Lab 目錄分類等 12–15px 小字 — 這些位置改用 `text-secondary`（不新增近似色）；四個頁面量不到對比 < 4.5 的可見文字（`accent` 連結另計）
 - [x] [news] 行動版日期列不要留孤立的 `·` — 390px 時日期一行、`·` 掛在行尾、分類掉到下一行 — 換行時 `·` 不顯示（或日期與分類固定分兩行且無間隔點）
 - [x] [publications, news] 行動版文字連結的觸控高度 — `PDF` / `BibTeX` / `Read article` / `arXiv Digest` 連結高度只有 19px（ROADMAP 目標 ≥ 44px） — 768px 以下以 padding 撐到 ≥ 44px，外觀與桌機版不變
-- [ ] [lab] 行動版目錄樹連結的觸控高度 — `/lab` 目錄樹 9 個工具連結高度 19px — 768px 以下每列可點高度 ≥ 44px
+- [x] [lab] 行動版目錄樹連結的觸控高度 — `/lab` 目錄樹 9 個工具連結高度 19px — 768px 以下每列可點高度 ≥ 44px
 - [ ] [lab][簡單] `LabNarrative` 進度列移除 `backdrop-blur` 與陰影 — `src/components/LabNarrative.tsx:227` 用 `bg-background/95 backdrop-blur shadow-[…]`，95% 不透明下 blur 沒有效果（8 個工具頁共用；此項只讀過程式碼，尚未在工具頁上量測） — 改為 `bg-background border border-border`；工具頁 header 以外沒有 `backdrop-filter`
 - [ ] [global] `glass-card` 改名為 `surface-card` — 這個 class 實際只是 `border + surface`，沒有任何 blur，名稱會誤導（上一版 backlog 就因此誤判）；全站 28 處 — 純改名，畫面無差異，`grep glass-card src` 為 0
 - [ ] [layout] 桌機版列表頁標題被 header 蓋住約 8px — 1440 寬時 `/lab`、`/publications`、`/news` 的 header 底緣 137px、`h1` 頂緣 129px（commit 4f695ea 量到） — 1440 下三頁 `h1` 頂緣 ≥ header 底緣 + 24px；手機版與首頁不變
