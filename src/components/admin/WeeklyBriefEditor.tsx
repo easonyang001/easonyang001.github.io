@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Segmented, SegmentedButton } from "../Segmented.tsx";
+import Field from "./ui/Field.tsx";
+import Textarea from "./ui/Textarea.tsx";
 import {
+  countChars,
+  DEEP_DIVE_SUMMARY_MAX_CHARS,
+  findMarkup,
   serializeWeeklyBrief,
   type WeeklyBriefDocument,
   type WeeklyBriefLanguage,
@@ -19,6 +24,12 @@ const SECTIONS: Array<{ key: WeeklyBriefSectionKey; label: string }> = [
   { key: "literatureDeepDive", label: "Literature Deep Dive" },
 ];
 
+function deepDiveSummaryError(value: string): string | undefined {
+  const markup = findMarkup(value);
+  if (markup) return `只能填純文字，請移除：${markup}。`;
+  if (countChars(value) > DEEP_DIVE_SUMMARY_MAX_CHARS) return `請縮短到 ${DEEP_DIVE_SUMMARY_MAX_CHARS} 字以內。`;
+}
+
 interface Props {
   brief: WeeklyBriefDocument;
   disabled: boolean;
@@ -28,10 +39,19 @@ interface Props {
 export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) {
   const [language, setLanguage] = useState<WeeklyBriefLanguage>("zh-TW");
   const translation = brief.translations[language];
+  const deepDiveSummary = translation.deepDiveSummary ?? "";
 
   const updateField = (field: "title" | "summary", value: string) => {
     const next = structuredClone(brief);
     next.translations[language][field] = value;
+    onChange(serializeWeeklyBrief(next), next.translations["zh-TW"].title);
+  };
+
+  const updateDeepDiveSummary = (value: string) => {
+    const next = structuredClone(brief);
+    // A present-but-empty value is invalid, so clearing the field removes it.
+    if (value.trim()) next.translations[language].deepDiveSummary = value;
+    else delete next.translations[language].deepDiveSummary;
     onChange(serializeWeeklyBrief(next), next.translations["zh-TW"].title);
   };
 
@@ -81,6 +101,19 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
           className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
         />
       </label>
+
+      <Field
+        label="論文精讀摘要"
+        hint={`${countChars(deepDiveSummary)}／${DEEP_DIVE_SUMMARY_MAX_CHARS} 字，純文字。留空時改用本週摘要。`}
+        error={deepDiveSummaryError(deepDiveSummary)}
+      >
+        <Textarea
+          rows={3}
+          value={deepDiveSummary}
+          disabled={disabled}
+          onChange={(event) => updateDeepDiveSummary(event.target.value)}
+        />
+      </Field>
 
       {SECTIONS.map((section) => (
         <label key={section.key} className="block text-small text-text-secondary">
