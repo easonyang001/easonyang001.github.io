@@ -4,6 +4,7 @@ import ListPageLayout from "../components/ListPageLayout.tsx";
 import EmptyState from "../components/EmptyState.tsx";
 import { publications } from "../data/publications.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
+import { safeLinkHref } from "../lib/safeLink.ts";
 
 type PublicationDirectorySection = {
   title: "Publication" | "Preprint";
@@ -222,25 +223,25 @@ export default function PublicationsPage() {
                               />
 
                               <div className="mt-5 flex flex-wrap gap-5">
-                                {pub.pdfUrl && (
+                                {safeLinkHref(pub.pdfUrl) && (
                                   <a
-                                    href={pub.pdfUrl}
+                                    href={safeLinkHref(pub.pdfUrl) ?? undefined}
                                     className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <FileText size={14} /> PDF
                                   </a>
                                 )}
-                                {pub.doiUrl && (
+                                {safeLinkHref(pub.doiUrl) && (
                                   <a
-                                    href={pub.doiUrl}
+                                    href={safeLinkHref(pub.doiUrl) ?? undefined}
                                     className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Link2 size={14} /> DOI
                                   </a>
                                 )}
-                                {pub.codeUrl && (
+                                {safeLinkHref(pub.codeUrl) && (
                                   <a
-                                    href={pub.codeUrl}
+                                    href={safeLinkHref(pub.codeUrl) ?? undefined}
                                     className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Code2 size={14} /> Code
