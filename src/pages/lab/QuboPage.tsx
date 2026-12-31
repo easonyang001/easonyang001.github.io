@@ -120,10 +120,11 @@ export default function QuboPage() {
           </div>
 
           <div className="mt-6" data-lab-control="constraint">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="qubo-feasible-count" className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
               Feasible count
             </label>
             <select
+              id="qubo-feasible-count"
               value={requiredCount ?? "any"}
               onChange={(event) =>
                 setRequiredCount(event.target.value === "any" ? null : Number(event.target.value))
@@ -212,6 +213,7 @@ export default function QuboPage() {
                   <input
                     key={`${i}-${j}`}
                     type="number"
+                    aria-label={`Q[${template.variables[i]}, ${template.variables[j]}]`}
                     step={0.5}
                     disabled={j < i}
                     value={value}
