@@ -1,6 +1,7 @@
 import { ArrowRight, Cpu, PlayCircle, RotateCcw, ScanSearch, Shield, Sparkles, ToggleLeft, Waves } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getBellMissionStep, getMissionStep } from "../mission.ts";
+import { bellTotalShots } from "../simulation.ts";
 import { GLOSSARY, STATION_GUIDES } from "../stations.ts";
 import type { NearestStation, WorldState } from "../types.ts";
 import { MiniStat, ToolButton } from "./controls.tsx";
@@ -410,7 +411,7 @@ export function StatusPanel({
             <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-3">
               <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.24em] text-white/48">
                 <span>Shots</span>
-                <span>{state.bellShots}/64</span>
+                <span>{state.bellShots}/{bellTotalShots(state.bellTask.experiment.selectedShots)}</span>
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
                 <MiniStat label="00" value={`${state.bellHistogram.zeroZero}`} active />

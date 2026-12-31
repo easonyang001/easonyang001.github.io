@@ -3,7 +3,7 @@ import PageShell from "../../components/PageShell.tsx";
 import { MiniStat, ToolButton } from "../../components/lab/lobby/hud/controls.tsx";
 import { StatusPanel } from "../../components/lab/lobby/hud/StatusPanel.tsx";
 import { LobbyStage } from "../../components/lab/lobby/LobbyStage.tsx";
-import { STATIONS } from "../../components/lab/lobby/stations.ts";
+import { ROOM, STATIONS } from "../../components/lab/lobby/stations.ts";
 import { useLobbyGame } from "../../components/lab/lobby/useLobbyGame.ts";
 
 export default function Lab01FirstPersonPage() {
@@ -41,7 +41,7 @@ export default function Lab01FirstPersonPage() {
           </div>
 
           <div className="mt-5 grid gap-3 md:grid-cols-3">
-            <MiniStat label="Room" value="16.8m x 12.4m lab" active />
+            <MiniStat label="Room" value={`${ROOM.width}m x ${ROOM.depth}m lab`} active />
             <MiniStat label="Goal" value={state.focus ? "Inspect in place" : "Find the machine"} active={!!state.focus} />
             <MiniStat label="Hint" value={hint} active={nearest.ready} />
           </div>

@@ -164,6 +164,11 @@ export function advanceWorld(current: WorldState, dt: number, flags: EventFlags)
   };
 }
 
+/** Shot count of the Bell experiment: at least 1024, or more if selected. */
+export function bellTotalShots(selectedShots: number): number {
+  return Math.max(1024, selectedShots);
+}
+
 /** Adds one batch of simulated Bell-state shots to the histogram. */
 export function advanceBellShots(current: WorldState, totalShots: number, batchSize: number): WorldState {
   if (current.bellTask.step !== "RUNNING" || current.experimentSelected !== "bell" || !current.experimentRunning) {

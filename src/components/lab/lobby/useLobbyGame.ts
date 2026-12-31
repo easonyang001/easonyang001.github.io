@@ -3,7 +3,7 @@ import { useReducedMotion } from "framer-motion";
 import { canMoveTo } from "./collision.ts";
 import { createLobbyActions } from "./lobbyActions.ts";
 import { clamp, distance2, lerp, nearlyFacing } from "./math.ts";
-import { advanceBellShots, advanceWorld, createEventFlags } from "./simulation.ts";
+import { advanceBellShots, advanceWorld, bellTotalShots, createEventFlags } from "./simulation.ts";
 import { STATIONS } from "./stations.ts";
 import { BELL_TASK_STORAGE_KEY, EMERGENCY_STATE_STORAGE_KEY, createBellTaskState, createWorldState, loadWorldState } from "./worldState.ts";
 import type { FocusId, NearestStation, Proximity, StationId, StationSpec, Vec2, WorldState } from "./types.ts";
@@ -108,7 +108,7 @@ export function useLobbyGame() {
   useEffect(() => {
     if (state.bellTask.step !== "RUNNING" || state.experimentSelected !== "bell" || !state.experimentRunning) return;
 
-    const totalShots = Math.max(1024, state.bellTask.experiment.selectedShots);
+    const totalShots = bellTotalShots(state.bellTask.experiment.selectedShots);
     const batchSize = 32;
     const timer = window.setInterval(() => {
       setState((current) => advanceBellShots(current, totalShots, batchSize));
