@@ -114,6 +114,37 @@ Two fields have no column. `projects.readMoreUrl` is always published as `null`
 and `people.avatarInitials` is derived from the name; the script warns when the
 repo holds anything else.
 
+## Publish a weekly draft (GitHub Actions)
+
+Publishes one `news_drafts` row without the backend: renders the brief, saves
+it to `content_news` and regenerates `src/data/news.ts` in the working tree. It
+does not commit, push or open a PR; the workflow does. It does not run
+`publish_gate.py` or look at `NEWS_AUTOPUBLISH` either: check both first.
+
+```bash
+cd server
+npm run publish-news             # reads the database, writes only news.ts
+npm run publish-news -- --apply  # also saves content_news and marks the draft
+```
+
+Environment variables, all required (`server/.env` is not read):
+
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+- `NEWS_DRAFT_ID` — the draft's id (`draft_id` output of `generate_news.py`)
+
+Run it on a clean checkout of `main`, because entries are compared with the
+`news.ts` found there. Exit code 0 means the file was written. Exit code 1
+means a refusal or an error: the file is untouched, and unless a database call
+itself failed so is the database. It refuses when:
+
+- an entry in `news.ts` would disappear (run `import-content` first);
+- the week already has another published weekly brief;
+- the draft is rejected, is not a Markdown weekly brief, or its entry was
+  archived in `/admin`.
+
+Running it again is safe. After a failure half way it finishes the job; for a
+draft that is already published it only regenerates the file.
+
 ## Endpoints
 
 - `POST /api/login` — `{ username, password }` → `{ token }` (401 on bad

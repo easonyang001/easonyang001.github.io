@@ -6,10 +6,10 @@ import { getFile, publishFileChange } from "../github.js";
 import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
-import { parseWeeklyBrief, renderWeeklyBrief } from "../weeklyBrief.js";
+import { briefToEntries, mergeEntries, newsEntry, weeklySlug, type NewsEntry } from "../newsEntries.js";
+import { parseWeeklyBrief } from "../weeklyBrief.js";
 
 const NEWS_FILE_PATH = "src/data/news.ts";
-const NEWS_CATEGORY = "Research Update";
 const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
 
@@ -26,22 +26,6 @@ function extractSummary(markdown: string, fallback: string): string {
 
   const summary = paragraphs[0] || fallback;
   return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
-}
-
-// news_drafts no longer enforces one row per week_label (see migration 008)
-// -- a manual --force run can add another draft for a week that already has
-// one. The published slug is keyed off the draft id too, not just the week,
-// so two drafts from the same week don't overwrite each other's News entry.
-function shortDraftId(draftId: string): string {
-  return draftId.replace(/-/g, "").slice(0, 8);
-}
-
-function slugFromWeekLabel(weekLabel: string, draftId: string): string {
-  return `weekly-quantum-news-${weekLabel.toLowerCase()}-${shortDraftId(draftId)}`;
-}
-
-function deepDiveSlugFromWeekLabel(weekLabel: string, draftId: string): string {
-  return `weekly-quantum-paper-deep-dive-${weekLabel.toLowerCase()}-${shortDraftId(draftId)}`;
 }
 
 export const newsAutomationRouter = Router();
@@ -196,55 +180,23 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     return;
   }
 
-  let publishedTitle = draft.title;
-  let summary: string;
-  let content: string;
-  // literatureDeepDive is written to read as a complete, self-contained
-  // piece (see the prompt), so a weekly brief also gets republished a
-  // second time as its own standalone "Paper Deep Dive" News entry.
-  let deepDive: { title: string; summary: string; content: string } | null = null;
+  const today = new Date().toISOString().slice(0, 10);
+  let entries: NewsEntry[];
   try {
     const brief = parseWeeklyBrief(draft.content_md);
-    if (brief) {
-      const publishedBrief = await renderWeeklyBrief(brief);
-      const primary = publishedBrief.translations["zh-TW"];
-      publishedTitle = primary.title.slice(0, TITLE_MAX_CHARS);
-      summary = primary.summary.slice(0, SUMMARY_MAX_CHARS);
-      content = JSON.stringify(publishedBrief);
-
-      deepDive = {
-        title: `論文精讀｜${primary.title}`.slice(0, TITLE_MAX_CHARS),
-        // From the draft: renderWeeklyBrief doesn't carry this field over.
-        summary: brief.translations["zh-TW"].deepDiveSummary?.trim() ?? summary,
-        content: primary.sections.literatureDeepDive,
-      };
-    } else {
-      content = sanitizeRichText(await marked.parse(draft.content_md));
-      summary = extractSummary(draft.content_md, draft.title);
-    }
+    entries = brief
+      ? await briefToEntries(draft, brief, today)
+      : [
+          newsEntry(weeklySlug(draft), today, {
+            title: draft.title,
+            summary: extractSummary(draft.content_md, draft.title),
+            content: sanitizeRichText(await marked.parse(draft.content_md)),
+          }),
+        ];
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid weekly brief" });
     return;
   }
-
-  const today = new Date().toISOString().slice(0, 10);
-  const toRow = (newsId: string, entry: { title: string; summary: string; content: string }) => ({
-    status: "published",
-    news_id: newsId,
-    date: today,
-    category: NEWS_CATEGORY,
-    title: entry.title,
-    summary: entry.summary,
-    content: entry.content,
-    cover_image_url: null,
-    related_project_id: null,
-    related_publication_id: null,
-    external_url: null,
-  });
-  const entries = [
-    toRow(slugFromWeekLabel(draft.week_label, draft.id), { title: publishedTitle, summary, content }),
-    ...(deepDive ? [toRow(deepDiveSlugFromWeekLabel(draft.week_label, draft.id), deepDive)] : []),
-  ];
 
   const { data: published, error: listError } = await supabase
     .from("content_news")
@@ -258,15 +210,7 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     return;
   }
 
-  // The file as it will be once these entries are saved, newest first. An
-  // entry left behind by an earlier failed attempt is replaced where it is.
-  const rows = published as NewsRow[];
-  for (const entry of entries) {
-    const index = rows.findIndex((row) => row.news_id === entry.news_id);
-    if (index === -1) rows.unshift(entry);
-    else rows[index] = entry;
-  }
-  const fileContent = newsToTypeScript(rows);
+  const fileContent = newsToTypeScript(mergeEntries(published as NewsRow[], entries));
 
   // Nothing has been written yet, so a refusal here leaves the draft as it was.
   let removedSlugs: string[];
