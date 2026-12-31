@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Segmented, SegmentedButton } from "../components/Segmented.tsx";
 import { news } from "../data/news.ts";
+import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
 import {
@@ -43,13 +44,24 @@ const CONCEPT_OF_THE_WEEK_LABEL: Record<WeeklyBriefLanguage, string> = {
   fr: "Concept de la semaine",
 };
 const RICH_TEXT_CLASS =
-  "mt-5 max-w-3xl text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-semibold [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
+  "mt-5 max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
+
+// Non-brief articles start their own headings at h3; an sr-only h2 keeps the
+// outline from skipping a level (h1 -> h3) when the body has no h2 of its own.
+function PlainArticle({ html }: { html: string }) {
+  return (
+    <article className="py-10">
+      {!/<h2[\s>]/i.test(html) && <h2 className="sr-only">Article</h2>}
+      <div className={RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: html }} />
+    </article>
+  );
+}
 
 function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument | null }) {
   const [language, setLanguage] = useState<WeeklyBriefLanguage>("zh-TW");
   const translation = brief?.translations[language];
   const title = translation?.title ?? item.title;
-  const summary = translation?.summary ?? item.summary;
+  const summary = toPlainText(translation?.summary ?? item.summary);
 
   useSeo({ title, description: summary, path: `/news/${item.slug}` });
 
@@ -65,7 +77,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
       </Link>
 
       <header className="mt-10 max-w-4xl border-b border-border pb-10">
-        <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
           <time dateTime={item.date}>
             {new Date(item.date).toLocaleDateString(language === "zh-TW" ? "zh-TW" : language, {
               year: "numeric",
@@ -77,7 +89,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
           <span className="text-accent">{item.category}</span>
         </div>
         <h1 className="mt-4 max-w-4xl text-h2 md:text-h2-lg text-text-primary">{title}</h1>
-        <p className="mt-5 max-w-3xl text-body-lg text-text-secondary">{summary}</p>
+        <p className="mt-5 max-w-prose text-body-lg text-text-secondary">{summary}</p>
         {brief && (
           <div className="mt-8 w-full max-w-sm" aria-label="Article language">
             <Segmented>
@@ -117,12 +129,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
           )}
         </article>
       ) : (
-        item.content && (
-          <article
-            className={`${RICH_TEXT_CLASS} py-10`}
-            dangerouslySetInnerHTML={{ __html: sanitizeRichText(item.content) }}
-          />
-        )
+        item.content && <PlainArticle html={sanitizeRichText(item.content)} />
       )}
     </div>
   );
