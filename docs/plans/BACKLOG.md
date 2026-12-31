@@ -161,7 +161,7 @@
 ### 階段 0：安全與資料正確
 
 - [x] [admin] A01 盤點資料庫與 repo 資料檔的差異 — 發布會整檔覆寫 `src/data/<type>.ts`，repo 近期有直接改檔的修正（publications 4 個 commit），資料庫若未同步會被還原 — 新增只讀腳本 `server/scripts/diff-content.ts`（由負責人在本機執行），輸出四個類型各自「只在 repo」「只在資料庫」「兩邊不同」的 slug 清單；不寫入任何資料；`server/README.md` 補上用法
-- [ ] [admin] A02 把 repo 現有內容匯入資料庫 — 負責人決定四個資料檔以後只由後台產生；資料庫若少了 repo 已有的條目，第一次發布就會把它們蓋掉 — 新增 `server/scripts/import-content.ts`：把資料庫沒有的 slug 寫入對應的 `content_*` 表，兩邊不同的以 repo 為準；預設 `--dry-run`，加 `--apply` 才寫入；不刪除任何資料庫列；以假資料跑的測試通過。實際執行由負責人在本機做；執行後 A01 的腳本對四個類型都回報無差異（在 A01 之後）
+- [x] [admin] A02 把 repo 現有內容匯入資料庫 — 負責人決定四個資料檔以後只由後台產生；資料庫若少了 repo 已有的條目，第一次發布就會把它們蓋掉 — 新增 `server/scripts/import-content.ts`：把資料庫沒有的 slug 寫入對應的 `content_*` 表，兩邊不同的以 repo 為準；預設 `--dry-run`，加 `--apply` 才寫入；不刪除任何資料庫列；以假資料跑的測試通過。實際執行由負責人在本機做；執行後 A01 的腳本對四個類型都回報無差異（在 A01 之後）
 - [ ] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
 - [ ] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
 - [x] [admin][簡單] A05 後台頁面加上 noindex — `/admin` 量到 `meta robots = index, follow` — 進入 `/admin` 時 `document.querySelector('meta[name=robots]').content` 為 `noindex, nofollow`，離開後還原；`document.title` 以「後台」開頭（`src/pages/AdminPage.tsx`）
@@ -211,6 +211,7 @@
 - 批次 3：兩條鏈互相平行——`A22 → A23 → A24` 與 `A25 → A26`（`server/src/index.ts` 各加一行，合併時留意）；之後 `A27`、`A28`。
 - 批次 4：`A29 → A30`。
 - 負責人：在本機執行 A01、A02 的腳本（執行者只寫腳本）；A02 執行前不要從後台發布任何類型。待決定：PAT 是否增加 `Actions: read`（顯示部署結果用）；Cases 是否納入後台。
+- [ ] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
 
 ## 需負責人決定（design-refiner 不要自行處理）
 
