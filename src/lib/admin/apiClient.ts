@@ -11,6 +11,7 @@ export interface AdminApiErrorInit {
   summary: string;
   details?: string[];
   fieldErrors?: Record<string, string>;
+  retryAfterSeconds?: number;
 }
 
 export class AdminApiError extends Error {
@@ -22,14 +23,17 @@ export class AdminApiError extends Error {
   readonly details: string[];
   /** Validation messages keyed by the backend's field name, e.g. `news_id`. */
   readonly fieldErrors: Record<string, string>;
+  /** From Retry-After on a rate limit. Cross-origin, only readable if the backend exposes the header. */
+  readonly retryAfterSeconds?: number;
 
-  constructor({ status, summary, details = [], fieldErrors = {} }: AdminApiErrorInit) {
+  constructor({ status, summary, details = [], fieldErrors = {}, retryAfterSeconds }: AdminApiErrorInit) {
     super(details.length > 0 ? `${summary}：${details.join("；")}` : summary);
     this.name = "AdminApiError";
     this.status = status;
     this.summary = summary;
     this.details = details;
     this.fieldErrors = fieldErrors;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   get isNetworkError(): boolean {
@@ -153,7 +157,12 @@ function summarize(status: number, error: string | null): string {
   return `${statusMessage(status)}（${error}）`;
 }
 
-function toApiError(status: number, body: unknown): AdminApiError {
+/** Only the delay form, which is what the backend sends; an HTTP date is ignored. */
+function parseRetryAfter(value: string | null): number | undefined {
+  return value && /^\d+$/.test(value) ? Number(value) : undefined;
+}
+
+function toApiError({ status, headers }: Response, body: unknown): AdminApiError {
   const { error, details } = (body ?? {}) as { error?: unknown; details?: unknown };
   const errorText = typeof error === "string" && error ? error : null;
   const fieldErrors: Record<string, string> = {};
@@ -171,7 +180,13 @@ function toApiError(status: number, body: unknown): AdminApiError {
     ? details.map((detail) => describeField(String(detail)) ?? String(detail))
     : [];
 
-  return new AdminApiError({ status, summary, details: detailTexts, fieldErrors });
+  return new AdminApiError({
+    status,
+    summary,
+    details: detailTexts,
+    fieldErrors,
+    retryAfterSeconds: parseRetryAfter(headers.get("Retry-After")),
+  });
 }
 
 /** Resolves with the parsed JSON body (undefined when empty); rejects with an AdminApiError. */
@@ -200,7 +215,7 @@ export async function adminRequest<T = void>(path: string, options: AdminRequest
   }
 
   if (!response.ok) {
-    const error = toApiError(response.status, body);
+    const error = toApiError(response, body);
     if (error.isUnauthorized && !skipUnauthorizedHandler) unauthorizedHandler?.(error);
     throw error;
   }

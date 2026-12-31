@@ -7,7 +7,7 @@ export type AuthStatus = "checking" | "authenticated" | "anonymous";
 
 export function useAuth() {
   const [status, setStatus] = useState<AuthStatus>("checking");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function useAuth() {
       setToken(newToken);
       setStatus("authenticated");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(err instanceof Error ? err : new Error(String(err)));
     }
   }, []);
 
