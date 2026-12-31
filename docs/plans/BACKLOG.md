@@ -49,7 +49,7 @@
 
 ### 階段 0：基礎
 
-- [ ] [lab] L01 建立路徑資料與進度模組 — 工具頁 `main` 內量到 0 個連往其他 `/lab` 頁的連結，順序資訊不存在 — 新增 `src/data/labPath.ts`（五站、順序、上下一步、只含實際存在的研究連結）與 `src/lib/lab/progress.ts` + 測試；沿用 `mrama.lab.<slug>.progress` 鍵；測試涵蓋每個已發佈工具都有站別、上下一步不成環
+- [x] [lab] L01 建立路徑資料與進度模組 — 工具頁 `main` 內量到 0 個連往其他 `/lab` 頁的連結，順序資訊不存在 — 新增 `src/data/labPath.ts`（五站、順序、上下一步、只含實際存在的研究連結）與 `src/lib/lab/progress.ts` + 測試；沿用 `mrama.lab.<slug>.progress` 鍵；測試涵蓋每個已發佈工具都有站別、上下一步不成環
 - [ ] [lab][簡單] L02 建立 Lab 資料色別名 — `accent2` 在 7 個 Lab 檔案被當資料色，規範只允許全站一處 — 新增 `src/lib/viz/labPalette.ts`，匯出計畫 4.2 表列的五個語意色，值全部取自現有 token；檔內不出現 `#D946EF`
 - [ ] [lab] L03 把八份任務設定搬到 `src/data/labNarratives/` — `LabNarrative.tsx` 1136 行裡有 450 行是文案，違反「內容放 `src/data/`」，也讓八個工具項目會改到同一個檔案 — 每個工具一個檔；`LabNarrative.tsx` 保留同名 re-export，八個頁面檔不用動；`LabNarrative.test.ts` 通過；渲染文字不變
 - [ ] [lab] L04 建立 Stage 容器與時鐘 — 各工具各自處理尺寸、動畫與減少動態，行為不一致 — 新增 `src/components/lab/stage/` 的 `LabStage`、`useStageClock`、`WebGLGate`；單元測試涵蓋時鐘的播放 / 暫停 / 逐步，以及減少動態下不啟動 rAF
@@ -98,6 +98,7 @@
 - 階段 2 組間可同時、組內序列：`L10`（等 L07）｜`L11 → L12`｜`L13 → L14`｜`L15`｜`L16`｜`L17`｜`L18`｜`L19 → L20`。全部等階段 0 完成；先單獨做完 L10，確認外殼與招牌畫面的方向對了，再放開其他七組。
 - `L21` 可與大廳鏈、階段 2 同時（等 L07）。`L24`、`L25` 最後，依序。
 - 待負責人決定（見計畫第 11 節）：手機要不要 3D 大廳；桌機自動載入還是按一下才載入；第 05 站；舊版 `quantum-lab*.html` 的去留。
+- [ ] [lab][簡單] L30 重新開始已完成的任務不要清掉完成紀錄 — `LabNarrative` 重新開始會把 `completed` 寫回 false（L01 讀程式碼發現，未實測） — 重新開始只重設 `stepIndex`；`completed` 保持 true；加單元測試
 
 ## E. News 自動發布
 
