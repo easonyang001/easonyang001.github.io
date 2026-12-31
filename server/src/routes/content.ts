@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
-import { publishFileChange } from "../github.js";
+import { getFile, publishFileChange } from "../github.js";
+import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import {
   newsToTypeScript,
@@ -340,6 +341,47 @@ contentRouter.delete("/:type/drafts/:id", async (req, res) => {
 contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
   const type = req.params.type;
   const spec = SPECS[type];
+  const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;
+
+  const { data: rows, error: listError } = await supabase
+    .from(spec.table)
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (listError || !rows) {
+    console.error("Content publish (load) failed:", listError);
+    res.status(502).json({ error: "Failed to publish content" });
+    return;
+  }
+  if (!rows.some((row) => row.id === req.params.id)) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  // The file as it will be once this row is published. Nothing has been
+  // written yet, so a refusal below leaves the row's status untouched.
+  const fileContent = spec.toTypeScript(
+    rows.filter((row) => row.status === "published" || row.id === req.params.id)
+  );
+
+  if (!confirmRemovals) {
+    let removedSlugs: string[];
+    try {
+      const current = await getFile(spec.filePath);
+      removedSlugs = findRemovedSlugs(current.content, fileContent);
+    } catch (err) {
+      console.error("Content publish (removal check) failed:", err);
+      res.status(502).json({ error: "無法檢查網站上的現有內容，尚未發布。請稍後再試。" });
+      return;
+    }
+    if (removedSlugs.length > 0) {
+      res.status(409).json({
+        error: `發布後會從網站移除 ${removedSlugs.length} 筆現有內容，尚未發布`,
+        details: removedSlugs,
+      });
+      return;
+    }
+  }
 
   const { data: published, error: publishError } = await supabase
     .from(spec.table)
@@ -358,20 +400,7 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     return;
   }
 
-  const { data: allPublished, error: listError } = await supabase
-    .from(spec.table)
-    .select("*")
-    .eq("status", "published")
-    .order("created_at", { ascending: false });
-
-  if (listError || !allPublished) {
-    console.error("Content publish (reload) failed:", listError);
-    res.status(502).json({ error: "Failed to publish content" });
-    return;
-  }
-
   try {
-    const fileContent = spec.toTypeScript(allPublished);
     const result = await publishFileChange(
       `content/${type}`,
       spec.filePath,
