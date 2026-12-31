@@ -1,6 +1,10 @@
 # Quantum Lab 全面改版計畫
 
-建立日期：2026-12-31　規劃：site-architect　狀態：待負責人確認第 11 節的決定後開工
+建立日期：2026-12-31　規劃：site-architect　狀態：負責人已決定 Three.js 與大廳形式（見 `2026-12-31-owner-decisions.md`），可開工
+
+> **2026-12-31 修訂：3D 大廳。** 負責人選擇「3D 遊戲當 `/lab` 大廳」，不採用原計畫建議的 2D 路徑圖。
+> 受影響的章節標有「（2026-12-31 修訂：3D 大廳）」：3.1、3.2、5.10、6、7、8、9、10（階段 1、階段 3）、11、12。
+> 其餘章節（視覺語言、八個工具的改版）不變。
 
 本計畫取代 BACKLOG 中「[lab] 撰寫 Lab 學習路徑計畫」一項（學習路徑併入第 3 節）。
 只涵蓋 `/lab` 之下的頁面；首頁、Navbar、其他內頁不在範圍內。
@@ -31,7 +35,7 @@
 ### 1.2 必須在畫面上標示的模型限制（讀程式碼確認）
 
 - `src/lib/optimization/annealing.ts`：是**古典模擬退火**（Metropolis 接受準則、一維地形），不是量子退火。頁面標題與說明不可暗示量子穿隧。
-- `src/lib/qml/barrenPlateau.ts`：梯度變異數是**封閉公式**（global：`0.5^n`；local：`1/n`；深度：`exp(-0.12·depth)`）再用高斯取樣，**不是從電路算出來的**。目前頁面沒有清楚標示，這是信譽風險，見 L18 / L19。
+- `src/lib/qml/barrenPlateau.ts`：梯度變異數是**封閉公式**（global：`0.5^n`；local：`1/n`；深度：`exp(-0.12·depth)`）再用高斯取樣，**不是從電路算出來的**。目前頁面沒有清楚標示，這是信譽風險，見 L19 / L20。
 - `src/lib/chemistry/h2data.ts`：H₂ 哈密頓量是**校準過的解析模型**（常數調到 R = 0.735 Å 時基態 −1.137 Ha），不是逐點的 STO-3G 積分表。頁面要寫「calibrated model」。
 - `src/lib/quantum/circuit.ts`：模擬器上限 4 個量子位元、8 欄。
 
@@ -67,10 +71,12 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 
 ## 3. 資訊架構
 
-### 3.1 一條主線、五站
+### 3.1 一條主線、五站（2026-12-31 修訂：3D 大廳）
 
-`/lab` 首頁從「目錄」改成「路徑圖」：一條由上到下（手機）或由左到右（桌機）的線，
-線上是站點，每站顯示招牌畫面的靜態縮圖、一句目標、完成狀態。
+`/lab` 首頁從「目錄」改成 **3D 大廳**：訪客走進 LAB01 的離子阱實驗室，五站學習路徑標在場景裡的站點上（對應見 3.2）。
+同一頁永遠同時有一份**五站路徑清單**（純 HTML，手機由上到下、桌機由左到右）：它是首次繪製的內容、
+是不載入 WebGL 時的完整入口，也是鍵盤與報讀器使用者的導覽。清單每站顯示招牌畫面的靜態縮圖、一句目標、完成狀態。
+3D 大廳與路徑清單讀同一份 `labPath` 與同一份進度，是同一條路徑的兩種呈現。
 
 | 站 | 工具（依序） | 這一站的問題 | 研究連結 |
 |---|---|---|---|
@@ -86,18 +92,49 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 - 每個工具頁尾固定一塊「下一步」：下一個工具 + 「這個概念在我們的研究中怎麼用」。
   研究連結只連到 `src/App.tsx` 實際存在的路由與 `src/data/` 實際存在的條目；找不到就不放。
 - 路徑的唯一資料來源是新檔 `src/data/labPath.ts`（站、順序、上一步 / 下一步、研究連結）。
-  `labTools.ts` 不動。
+  `labTools.ts` 不動（例外：L22 移除 LAB01 的獨立條目，因為它變成大廳本身）。
 - 從 `/lab` 首頁移除：四格統計、三張模式卡、重複的工具卡清單。模式切換留在工具內。
+- **只在 3D 裡做得到的事不算完成**：每一站、每個工具、每個研究連結都必須能從路徑清單到達；3D 大廳不得有清單沒有的內容。
 
-### 3.2 遊戲的位置
+### 3.2 3D 大廳與遊戲的位置（2026-12-31 修訂：3D 大廳）
 
-- **System Recovery**：第 02 站的結業挑戰（它本來就用 `simulate()` 跑電路）。接上進度與下一步。
-- **LAB01 第一人稱**：不是關卡，是「走進實驗室」的沉浸式側門，在路徑圖頂端一個明確入口。
-  ROADMAP 寫的是「3D 遊戲是入口大廳」；本計畫建議改成**輕量 2D 路徑圖當大廳、3D 當選配入口**，
-  因為把 878 KB 的 WebGL 放在每位訪客的必經之路上，手機與無 WebGL 的訪客會先看到載入畫面。列為負責人決定。
-- LAB01 的五個站點連回工具（L22）：optical → Bloch（雷射脈衝就是單量子位元旋轉）、
-  control → Circuit、readout → Circuit 的量測結果、qpu → System Recovery、console → `/lab`。
-  最佳化工具**不對應硬體站點**：離子阱是閘式量子電腦，不要暗示它是退火機。
+**`/lab` 的組成（由上到下）**
+
+1. 標頭：`h1`、一句說明、檢視切換（3D 大廳／路徑清單）。
+2. 大廳 Stage：首次繪製是一張靜態海報（由場景實際擷取，不是另繪的示意圖）。通過下列條件時，才在首次繪製之後載入 3D 場景取代海報。
+3. 五站路徑清單：永遠在 DOM 裡，位於 Stage 下方。
+
+**何時載入 3D（`LobbyGate`；全部成立才載入）**
+
+- 能建立 WebGL context；
+- 沒有 `prefers-reduced-motion: reduce`；
+- 沒有 `navigator.connection.saveData`；
+- 細指標（`pointer: fine`）且視窗寬 ≥ 768px——現有場景用 pointer lock + 鍵盤操作，`Lab01FirstPersonPage.tsx` 內找不到觸控移動的程式。手機要不要 3D 見第 11 節第 6 點；
+- 訪客沒有選「路徑清單」（`localStorage` 鍵 `mrama.lab.lobby.view`；網址 `?view=path` 可強制）。
+
+任何一項不成立：海報 + 路徑清單就是完整的大廳。不顯示錯誤畫面，也不顯示「裝置不支援」之類的警告。
+
+**載入之後**
+
+- 場景以靜止的總覽視角出現，鏡頭不自動移動。按下「進入實驗室」或點擊場景才進入第一人稱（pointer lock 本來就需要使用者手勢）；Esc 離開。
+- 鍵盤 Tab 不會被 canvas 卡住；Stage 前有 skip link「跳到路徑清單」。
+- 站點面板是 HTML，不是畫在 canvas 裡的文字：站號、這一站的問題、工具清單與完成狀態、真正的 `<a>` 連結。
+- 站點標記分三種狀態：已完成／下一站／其他。用形狀 + 顏色區分，下一站用 `accent`；標記是靜態的，不脈動、不發光。
+
+**五站在場景中的位置**（不新增幾何、不新增站點；沿用 `Lab01FirstPersonPage.tsx` 既有的五個站點 id）
+
+| 學習站 | 場景站點 | 面板連到 | 為什麼放這裡 |
+|---|---|---|---|
+| 01 State | `optical` | Bloch Sphere | 雷射脈衝就是單量子位元旋轉 |
+| 02 Circuit | `control`、`readout`、`qpu` | control → Circuit Playground；readout → Circuit 的量測結果；qpu → System Recovery（挑戰） | 閘序列、量測、整機除錯 |
+| 03 Optimization | `console` | QUBO Solver、Annealing Simulator | 面板標示「古典計算——在這台工作站上執行，不在離子阱上」 |
+| 04 Hybrid | `console` | VQE-H₂、VQC、Quantum Kernel、Barren Plateau | 混合演算法是古典最佳化器驅動量子處理器的迴圈，控制台就是那個位置 |
+| 05 Research case | `console` | Solutions（另案，見第 11 節） | 同上 |
+
+- `console` 同時是路徑總覽終端：顯示五站與目前進度。
+- 最佳化工具**不對應量子硬體站點**：離子阱是閘式量子電腦，不要暗示它是退火機。
+- **System Recovery**：仍是第 02 站的結業挑戰（它本來就用 `simulate()` 跑電路），接上進度與下一步。
+- 舊網址 `/lab/lab01-first-person` 保留，導向 `/lab`（L22）。
 - `public/quantum-lab.html`、`quantum-lab-3d.html`（舊版獨立頁）：本計畫不動，去留見第 11 節。
 
 ---
@@ -231,8 +268,8 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 - 教：量子位元變多、cost 是全域量測時，梯度變異數指數縮小，訓練停滯。
 - 招牌：**坍縮的梯度直方圖**。拖動量子位元數，梯度分佈從寬鐘形收成 0 附近的一根針；
   旁邊對數座標的變異數曲線，local 與 global 兩條線分岔。
-- 第一步（L18）：畫面明寫「Illustrative scaling model — not computed from circuits」。
-- 第二步（L19）：n ≤ 4 改用模擬器實際計算（隨機初始化 + parameter-shift 取樣），
+- 第一步（L19）：畫面明寫「Illustrative scaling model — not computed from circuits」。
+- 第二步（L20）：n ≤ 4 改用模擬器實際計算（隨機初始化 + parameter-shift 取樣），
   圖上分成「computed」與「model」兩種標記。新函式要有測試；做不到就維持第一步，不硬做。
 - 物理：`barrenPlateau.ts` 的 `sampleGradients` / `varianceTrend`；L19 會用到 `ansatz.ts`、`simulator.ts`。
 
@@ -242,16 +279,18 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
   頁面外框回到 8px / 6px、手機頁高 7125px 壓到合理長度（收合說明區塊）。
 - 物理：`simulator.ts` 的 `simulate`（已使用）。
 
-### 5.10 LAB01 第一人稱
+### 5.10 LAB01 第一人稱 → 3D 大廳（2026-12-31 修訂：3D 大廳）
 
-- 不在本計畫重寫場景（3220 行單檔）。改：進頁只顯示靜態海報與說明，**按下 Enter 才載入 3D**；
-  WebGL 不可用時顯示海報 + 五個站點的文字導覽；站點連回工具；外框圓角與全站一致。
+- 場景不重畫，**搬家**：把 `Lab01FirstPersonPage.tsx`（3220 行單檔）的場景、站點資料、HUD 拆到
+  `src/components/lab/lobby/`，行為不變（L26），再由 `/lab` 掛載（L27）。
+- 改的只有四件事：載入方式（3.2 的 `LobbyGate`）、站點面板接上 `labPath` 與進度（L23）、
+  外框與 HUD 回到 8px / 6px（L28）、執行期效能保護（L29）。
 - HUD 的 `backdrop-blur` 底下是會動的 3D 畫面，維持 BACKLOG 既有建議：視為例外。
-- 拆檔與場景升級需要另一份計畫，等第 11 節的 Three.js 決定。
+- 場景本身的視覺升級（材質、燈光、模型）不在本計畫：先把大廳接起來、量過效能，再決定要不要另寫計畫（第 11 節第 5 點）。
 
 ---
 
-## 6. 先做的共用元件
+## 6. 先做的共用元件（2026-12-31 修訂：3D 大廳，新增最後四列）
 
 全部是**新檔案**，不改現有元件，因此不會和正在平行修 Lab 的 worker 衝突，也不依賴他們的修正。
 
@@ -270,31 +309,42 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 | `src/components/lab/controls/Readout.tsx` | mono 數字讀數，`aria-live="polite"`，更新節流 |
 | `src/data/labNarratives/*.ts` | 從 `LabNarrative.tsx` 搬出的八份設定（CLAUDE.md：內容放 `src/data/`） |
 | `scripts/check-lab-budget.mjs` | 建置後檢查第 7 節的 bundle 預算 |
+| `src/components/lab/LabPathList.tsx` | 五站路徑清單：首次繪製的內容，也是不載入 WebGL 時的完整入口 |
+| `src/components/lab/lobby/*` | 由 LAB01 拆出的場景、站點資料、HUD（L26）；只能經 lazy import 進入 |
+| `src/lib/lab/lobbyCapability.ts`（+ test） | 3.2 的載入條件，純函式 |
+| `src/components/lab/lobby/LobbyGate.tsx`、`public/lab/lobby-poster.webp` | 海報、檢視偏好、lazy 載入與失敗後備；本身不 import three |
 
 工具全部搬完後，`ToolPageLayout.tsx` 與 Lab 內對舊 `Segmented.tsx` 的引用才移除（L24）。
 
 ---
 
-## 7. 效能預算
+## 7. 效能預算（2026-12-31 修訂：3D 大廳）
 
 基準是第 2 節的 `dist/` 數字（未壓縮）。用 `scripts/check-lab-budget.mjs` 檢查。
+標「新」的數字是依現有 chunk 大小訂的目標；L06 / L27 實測後若做不到，回報實際數字再調整，不要為了過關而拆出無意義的 chunk。
 
 | 項目 | 預算 |
 |---|---|
 | 主 `index` chunk | 不因 Lab 改版而增加（目前 324 KB）；Lab 程式碼不可進入主 chunk |
 | Lab 共用 chunk（外殼 + 控制項 + 任務） | ≤ 70 KB（目前 `ToolPageLayout` chunk 51 KB） |
 | 每個 2D 工具自己的 chunk | ≤ 60 KB |
-| `/lab` 首頁 | 不載入 three；不放 Canvas 動畫（縮圖是靜態 SVG） |
-| three 共用 chunk（878 KB） | 只在 `/lab/bloch-sphere` 與 LAB01 按下 Enter 之後請求；不可再變大 |
+| `/lab` 首次繪製（新） | 不請求 three、不建立 canvas；內容是 HTML 標頭 + 海報 + 路徑清單。把 three chunk 的請求擋掉，頁面仍然完整可用 |
+| `/lab` 大廳外殼 chunk（`LabPage` + 路徑清單 + `LobbyGate`）（新） | ≤ 40 KB；不含 three |
+| 大廳海報（新） | WebP ≤ 120 KB，有固定寬高，不造成版面位移 |
+| 大廳場景 chunk（新） | ≤ 120 KB（目前 `Lab01FirstPersonPage` 94 KB） |
+| three 共用 chunk（878 KB） | 只在 `/lab/bloch-sphere` 與「通過 `LobbyGate` 的 `/lab`」請求；`/lab` 上要等 `load` 事件之後的閒置時間才開始請求；不可再變大 |
+| 不請求 three 的情況（新） | reduced motion、`saveData`、無 WebGL、粗指標或寬度 < 768px、`?view=path` 或已選路徑清單 |
+| 3D 載入失敗或 10 秒內未完成（新） | 留在海報 + 路徑清單，不出現空白或錯誤畫面 |
+| 大廳執行期（新） | DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；載入後連續 3 秒平均每格超過 50ms 時先把 DPR 降到 1，仍超過就顯示一行「改用路徑清單」的提示（不自動切換） |
 | 每個工具一條 lazy route | 維持現有 `lazy()`；工具之間不互相 import 頁面 |
 | 互動延遲 | 拖動控制項後一格內更新；單次計算超過 16ms 的（核矩陣、熱圖、群體退火）分批或 `useDeferredValue` |
 | Canvas | DPR 上限 2；離開視窗或分頁隱藏時停止繪製 |
-| WebGL 不可用 | Bloch 顯示 2D 投影；LAB01 顯示海報與文字導覽；兩者都不出現空白或錯誤畫面 |
-| 減少動態 | 見 4.3；所有任務在不播放任何動畫的情況下仍可完成 |
+| WebGL 不可用 | Bloch 顯示 2D 投影；`/lab` 顯示海報與路徑清單；兩者都不出現空白或錯誤畫面 |
+| 減少動態 | 見 4.3；所有任務在不播放任何動畫的情況下仍可完成；`/lab` 不載入 3D |
 
 ---
 
-## 8. 無障礙要求
+## 8. 無障礙要求（2026-12-31 修訂：3D 大廳，新增第 11 項）
 
 每個工具項目的完成條件都包含下列檢查（用 playwright `evaluate` 量，不靠目視）：
 
@@ -308,19 +358,21 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 8. 類別不只靠顏色區分。
 9. 所有拖曳操作都有鍵盤等效（方向鍵或數值輸入）。
 10. 可見的鍵盤焦點（`accent`）；`aria-live` 更新節流，不洗版。
+11. `/lab` 大廳：不載入 3D 時（停用 WebGL、reduced motion、`?view=path`）只用鍵盤就能從路徑清單到達每一個已發佈工具；
+    載入 3D 時 Tab 順序不被 canvas 卡住、skip link 可用、站點面板的連結是可聚焦的 `<a>`；海報有替代文字。
 
 ---
 
-## 9. 分階段上線
+## 9. 分階段上線（2026-12-31 修訂：3D 大廳，階段 1 與 3）
 
 每一階段結束時網站都是可上線的狀態；每一項是一個 commit，可單獨 revert。
 
 | 階段 | 內容 | 上線後訪客看到的差別 |
 |---|---|---|
 | 0 基礎 | 共用元件、路徑資料、預算腳本；Annealing 當試點套外殼 | Annealing 頁版面改變，其餘不變 |
-| 1 大廳 | `/lab` 改成路徑圖 | Lab 首頁變短、有明確起點 |
+| 1 大廳 | 先把 `/lab` 換成五站路徑清單（L08–L09，本身可上線）；同時把 LAB01 場景拆出（L26）；再掛成 3D 大廳（L27 → L23 → L28 → L29） | Lab 首頁先變短、有明確起點；之後桌機訪客看到 3D 實驗室，其他訪客看到海報與同一份清單 |
 | 2 工具 | 八個工具逐一換外殼與招牌畫面（可平行） | 每完成一個就多一個新工具，新舊並存不衝突 |
-| 3 遊戲 | System Recovery 接上路徑；LAB01 改點擊載入並連回工具 | 遊戲成為路徑的一部分 |
+| 3 遊戲 | System Recovery 接上路徑；舊 LAB01 網址導向大廳 | 遊戲成為路徑的一部分，3D 場景只剩一個入口 |
 | 4 收尾 | 移除舊版面、accent-2 與無障礙總驗、預算總驗 | 無新功能，品質把關 |
 
 新舊並存期間，舊工具仍用 `ToolPageLayout`，外觀會和新工具不同——可接受，因為每一頁各自完整。
@@ -330,7 +382,7 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 ## 10. BACKLOG 項目（由協調者併入 `BACKLOG.md`）
 
 格式同 BACKLOG。未標 `[簡單]` 的交給 design-refiner。
-每項的完成條件除了列出的內容外，都要通過 `npm test`、`npm run build`，且不新增 `three` / `@react-three/*` 的 import（Bloch 與 LAB01 既有的除外）。
+每項的完成條件除了列出的內容外，都要通過 `npm test`、`npm run build`，且 `three` / `@react-three/*` 的 import 只能出現在 `src/components/bloch/` 與 `src/components/lab/lobby/`（L26 拆分前的 `Lab01FirstPersonPage.tsx` 除外），並且只經 lazy import 進入（CLAUDE.md，commit 62966ab）。
 
 ### 階段 0：基礎
 
@@ -344,7 +396,7 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
   - 檔案：`src/components/lab/stage/*`（新檔）
 - [ ] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
   - 檔案：`src/components/lab/controls/*`（新檔）
-- [ ] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、各 Lab chunk 大小，超出預算時以非零碼結束；目前的建置能通過
+- [ ] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、大廳外殼與場景 chunk、各 Lab chunk 大小，超出第 7 節預算時以非零碼結束；尚不存在的 chunk 略過不算失敗；目前的建置能通過
   - 檔案：`scripts/check-lab-budget.mjs`（新檔）
 - [ ] [lab] L07 建立 LabShell 並以 Annealing 試點 — 首屏被標題與任務卡佔滿，圖在第二屏；`h1` 在部分工具頁被 header 蓋住 8px — 新增 `LabShell`、`LabNextStep`；Annealing 改用外殼（視覺化內容暫不改）；1440 首屏看得到能量地形；`h1` 頂緣 ≥ header 底緣 + 24（1440）/ + 16（390）；頁尾有下一步連結；第 8 節 1–4 項通過
   - 檔案：`src/components/lab/LabShell.tsx`、`src/components/lab/LabNextStep.tsx`（新檔）、`src/pages/lab/AnnealingPage.tsx`
@@ -352,14 +404,32 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 
 平行：L01、L02、L03、L04、L05、L06 互不共用檔案，可同時進行。L07 最後。
 
-### 階段 1：大廳
+### 階段 1：大廳（2026-12-31 修訂：3D 大廳）
 
-- [ ] [lab] L08 `/lab` 改成五站路徑圖 — 390 寬時頁高 6652px，同一份清單出現兩次，「Learning modes 3」是湊數統計 — 頁面依 `labPath` 渲染五站；移除四格統計、三張模式卡、重複的工具卡；第一個未完成的工具有明顯的「從這裡開始 / 繼續」；390 寬頁高 ≤ 3200px；所有連結觸控高度 ≥ 44px；LAB01 是路徑外的獨立入口
-  - 檔案：`src/pages/lab/LabPage.tsx`
+- [ ] [lab] L08 `/lab` 改成五站路徑清單（不靠 WebGL 的完整入口） — 390 寬時頁高 6652px，同一份清單出現兩次，「Learning modes 3」是湊數統計；3D 大廳也需要一個不含 WebGL 的首次繪製與後備 — 新增 `LabPathList`，依 `labPath` 渲染五站；移除四格統計、三張模式卡、重複的工具卡；第一個未完成的工具有明顯的「從這裡開始 / 繼續」；390 寬頁高 ≤ 3200px；所有連結觸控高度 ≥ 44px；只用鍵盤可到達每個已發佈工具；`/lab` 不請求 three chunk（此時 3D 尚未掛上，LAB01 暫時是清單頂端的獨立連結）
+  - 檔案：`src/components/lab/LabPathList.tsx`（新檔）、`src/pages/lab/LabPage.tsx`
   - 依賴：L01
-- [ ] [lab] L09 路徑圖每站加上招牌畫面縮圖 — 純文字的路徑圖看不出每個工具是什麼 — 每個工具一張靜態 SVG 縮圖（單色線稿 + `accent`），不動、不用 Canvas、`aria-hidden`；`/lab` 不請求 three chunk
-  - 檔案：`src/components/lab/StationGlyph.tsx`（新檔）、`src/pages/lab/LabPage.tsx`
+- [ ] [lab] L09 路徑清單每站加上招牌畫面縮圖 — 純文字的清單看不出每個工具是什麼 — 每個工具一張靜態 SVG 縮圖（單色線稿 + `accent`），不動、不用 Canvas、`aria-hidden`；`/lab` 不請求 three chunk
+  - 檔案：`src/components/lab/StationGlyph.tsx`（新檔）、`src/components/lab/LabPathList.tsx`
   - 依賴：L08
+- [ ] [lab] L26 把 LAB01 場景拆到 `src/components/lab/lobby/`（行為不變） — 3220 行單檔，場景、站點資料、HUD 與頁面外框綁在一起，`/lab` 無法重用 — 場景、站點資料、HUD 各自成檔；頁面檔只剩外框與掛載（≤ 300 行）；`/lab/lab01-first-person` 的行為與拆分前相同（五個站點都能互動、pointer lock 進出正常）；建置後 three chunk 沒有變大；純搬移，不改視覺
+  - 檔案：`src/pages/lab/Lab01FirstPersonPage.tsx`、`src/components/lab/lobby/*`（新檔）
+  - 無依賴，可與階段 0 平行
+- [ ] [lab] L27 `/lab` 掛上 3D 大廳（LobbyGate + 海報） — 負責人決定 3D 遊戲當大廳；但 878 KB 的 three 不能擋住首次繪製，也不能丟給沒有 WebGL、開啟減少動態或用手機的訪客 — 新增純函式 `lobbyCapability`（測試涵蓋 3.2 的五個條件）與 `LobbyGate`；首次繪製是海報 + 路徑清單；通過條件時在 `load` 後的閒置時間 lazy 載入 L26 的場景；檢視切換寫入 `mrama.lab.lobby.view`，`?view=path` 強制清單；playwright 驗證三件事：(1) 預設桌機 context 會請求 three chunk，且在 `load` 之後；(2) reducedMotion、停用 WebGL、390 寬觸控、`?view=path` 四種 context 都不請求 three，路徑清單可用；(3) 擋掉 three chunk 的請求時頁面沒有錯誤畫面。海報是場景實際擷取的 WebP ≤ 120 KB
+  - 檔案：`src/lib/lab/lobbyCapability.ts`、`lobbyCapability.test.ts`、`src/components/lab/lobby/LobbyGate.tsx`、`public/lab/lobby-poster.webp`（皆新檔）、`src/pages/lab/LabPage.tsx`
+  - 依賴：L04（`WebGLGate`）、L09（同一個頁面檔）、L26
+- [ ] [lab] L23 大廳站點面板接上五站路徑與進度 — 3D 實驗室和 2D 工具是兩個世界；負責人要求五站學習路徑整合進 3D 大廳 — 站點面板依 3.2 的對應表從 `labPath` 取資料（場景內不寫死工具清單）；面板是 HTML，含站號、問題、工具連結與完成狀態；`console` 顯示五站總覽；03 站面板有「古典計算」標示；站點標記分已完成／下一站／其他（形狀 + 顏色，靜態）；面板連結可用鍵盤到達；測試涵蓋「每個已發佈工具都能從某個站點面板到達」
+  - 檔案：`src/components/lab/lobby/*`
+  - 依賴：L01、L27
+- [ ] [lab] L28 大廳外框與 HUD 對齊全站規範 — LAB01 外框是 `rounded-[28px]`、膠囊按鈕、`h-[78vh] min-h-[760px]`（矮螢幕會超出視窗） — 外框 8px、按鈕 6px；1440×900 下整個 Stage 在首屏內且不被 header 遮住；HUD 以外沒有 `backdrop-filter`；HUD 文字對比 ≥ 4.5:1
+  - 檔案：`src/components/lab/lobby/*`
+  - 依賴：L23（同檔案）
+- [ ] [lab] L29 大廳執行期效能保護 — 場景持續繪製，沒有 DPR 上限與暫停條件，低階裝置會卡 — DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；連續 3 秒平均每格 > 50ms 時 DPR 降為 1，仍超過就顯示「改用路徑清單」提示；判斷邏輯是純函式並有測試
+  - 檔案：`src/components/lab/lobby/*`
+  - 依賴：L28（同檔案）
+
+序列：L08 → L09 → L27 → L23 → L28 → L29（共用 `LabPage.tsx` 或 `lobby/*`）。L26 可與階段 0 及 L08、L09 平行。
+L09 做完時 `/lab` 已經是完整可上線的首頁；之後每一步都只是往上加。
 
 ### 階段 2：工具（L10–L19 之間除註明者外可平行）
 
@@ -394,41 +464,46 @@ localStorage 進度鍵 `mrama.lab.<slug>.progress` 與事件 `mrama:lab-learning
 `L10` ｜ `L11 → L12` ｜ `L13 → L14` ｜ `L15` ｜ `L16` ｜ `L17` ｜ `L18` ｜ `L19 → L20`。
 全部依賴階段 0 完成。建議先單獨做完 L10，確認外殼與招牌畫面的方向對了，再放開其他七組。
 
-### 階段 3：遊戲
+### 階段 3：遊戲（2026-12-31 修訂：3D 大廳）
 
 - [ ] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px
   - 檔案：`src/pages/lab/SystemRecoveryPage.tsx`
-- [ ] [lab] L22 LAB01 改為按下才載入 3D — 一進頁就請求 878 KB 的 three chunk，WebGL 失敗時沒有內容 — 進頁只有海報與說明；按 Enter 後才請求 three chunk（playwright 網路記錄驗證）；無 WebGL 時顯示五個站點的文字導覽；外框圓角與全站一致
-  - 檔案：`src/pages/lab/Lab01FirstPersonPage.tsx`（必要時把場景拆到 `src/components/lab/lab01/` 新檔）
-- [ ] [lab] L23 LAB01 站點連回工具 — 3D 實驗室和 2D 工具是兩個世界 — 五個站點的說明面板各有一個連結：optical → Bloch、control → Circuit、readout → Circuit、qpu → System Recovery、console → `/lab`；連結可用鍵盤到達
-  - 檔案：`src/pages/lab/Lab01FirstPersonPage.tsx`
-  - 依賴：L22（同檔案）
+  - 依賴：L01、L07
+- [ ] [lab] L22 舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除（場景在 `lobby/`）；prerender 與 sitemap 的路由清單同步
+  - 檔案：`src/App.tsx`、`src/data/labTools.ts`、`src/pages/lab/LabPage.tsx`、`src/pages/lab/Lab01FirstPersonPage.tsx`
+  - 依賴：L29（大廳完成後才收掉舊入口）
 
-L21 可與 L22 → L23 平行，也可與階段 2 平行（檔案不重疊）。
+L21 可與大廳鏈及階段 2 平行（檔案不重疊）。原 L23（LAB01 站點連回工具）已改寫並移到階段 1。
 
 ### 階段 4：收尾
 
 - [ ] [lab][簡單] L24 移除舊的工具版面 — 八個工具都搬到 LabShell 後 `ToolPageLayout` 沒有使用者 — `grep -r ToolPageLayout src` 無結果並刪除該檔；`src/pages/lab/` 內不再 import `Segmented.tsx`；建置通過
   - 檔案：`src/components/ToolPageLayout.tsx`
-- [ ] [lab] L25 Lab 總驗：accent-2、無障礙、預算 — 逐項完成不代表整體一致 — 在 1440 / 390 / 360 對十個 Lab 頁面跑第 8 節全部檢查並把結果貼在 commit 訊息；`grep -ri accent2 src/pages/lab src/components/lab src/components/bloch src/components/circuit src/components/qml src/components/chemistry` 無結果；`check-lab-budget.mjs` 通過；發現的殘留問題另開 BACKLOG 項目，不在本項硬修
+- [ ] [lab] L25 Lab 總驗：accent-2、無障礙、預算 — 逐項完成不代表整體一致 — 在 1440 / 390 / 360 對所有 Lab 頁面跑第 8 節全部檢查（含第 11 項：`/lab` 在載入 3D 與不載入 3D 兩種情況）並把結果貼在 commit 訊息；`grep -ri accent2 src/pages/lab src/components/lab src/components/bloch src/components/circuit src/components/qml src/components/chemistry` 無結果；`check-lab-budget.mjs` 通過；發現的殘留問題另開 BACKLOG 項目，不在本項硬修
 
-合計 25 項、5 個階段。
+合計 29 項、5 個階段（2026-12-31 修訂：新增 L26–L29；L08、L09、L22、L23 改寫）。
 
 ---
 
-## 11. 需要負責人決定
+## 11. 需要負責人決定（2026-12-31 修訂：3D 大廳）
 
-1. **Three.js 規範衝突**。CLAUDE.md 寫「No GSAP, OGL, or Three.js」，但 `package.json` 已有 `three`、`@react-three/fiber`、`@react-three/drei`，而且 Bloch Sphere 與 LAB01 都在用（878 KB chunk）。
-   建議：**修改 CLAUDE.md，允許 three / R3F 只用在 `/lab` 的 3D 頁面，必須 lazy load、不可進主 bundle**。
-   另一條路是移除 three：Bloch 改 2D 投影、LAB01 下架。在決定之前，本計畫所有項目都不新增 three 的使用。
-2. **大廳是 2D 路徑圖還是 3D 遊戲**。ROADMAP 寫 3D 當大廳；本計畫建議 2D 路徑圖當大廳、LAB01 當選配入口（理由見 3.2）。
-3. **第 05 站（CGA CO₂RR 簡化案例）要不要做**。需要您確認哪些資料可以公開簡化；確認後另寫計畫。目前路徑圖上第 05 站只放連到 Solutions 的連結。
+已決定（`docs/plans/2026-12-31-owner-decisions.md`）：
+
+1. **Three.js**：只允許在 `/lab` 的 3D 頁面使用，必須 lazy load、不可進主 bundle（已寫入 CLAUDE.md，commit 62966ab）。
+2. **大廳**：3D 遊戲當大廳，五站路徑整合進去，並保留不載入 WebGL 的入口。本計畫已依此修訂。
+
+仍待決定：
+
+3. **第 05 站（CGA CO₂RR 簡化案例）要不要做**。需要您確認哪些資料可以公開簡化；確認後另寫計畫。目前第 05 站只放連到 Solutions 的連結。
 4. **舊版 `quantum-lab.html` / `quantum-lab-3d.html`**：首頁與 Navbar 還連著。保留、移到 Lab 的 archive 區，或下架？
-5. **LAB01 場景本身要不要重做**（3220 行單檔的拆分與視覺升級）。本計畫只處理載入方式與連結；重做需要另一份計畫，且取決於第 1 點。
+5. **LAB01 場景的視覺升級**（材質、燈光、模型）。拆檔已納入 L26；視覺升級等大廳上線、量過效能後再決定要不要另寫計畫。
+6. **（新）手機與觸控裝置要不要 3D 大廳**。現有場景沒有觸控移動的操作，所以本計畫讓手機看到海報 + 路徑清單。
+   要讓手機也進 3D，需要另案設計觸控操作並重新量效能。在您決定之前維持本計畫的做法。
+7. **（新）桌機是自動載入 3D，還是按一下才載入**。本計畫採自動載入（符合「3D 當大廳」）；代價是通過條件的桌機訪客第一次進 `/lab` 會多下載約 1 MB（之後有快取）。若要改成按一下才載入，只需改 L27 的一個條件。
 
 ---
 
-## 12. 風險與回滾
+## 12. 風險與回滾（2026-12-31 修訂：3D 大廳，新增三列風險與一條回滾）
 
 | 風險 | 對策 |
 |---|---|
@@ -440,10 +515,14 @@ L21 可與 L22 → L23 平行，也可與階段 2 平行（檔案不重疊）。
 | localStorage 進度遺失 | `progress.ts` 沿用現有鍵與資料格式，L01 的測試涵蓋讀取舊格式。 |
 | bundle 變大 | L06 的腳本列為每項的完成條件。 |
 | 低階手機效能 | 行走者數量、熱圖解析度依容器寬度縮減；DPR 上限 2。 |
+| 3D 大廳拖慢 `/lab` | 首次繪製不含 WebGL；three 在 `load` 之後才請求；`LobbyGate` 擋掉不適合的裝置；L06 的腳本與 L27 的網路檢查把關。 |
+| 拆分 3220 行單檔時行為退化 | L26 純搬移、不改視覺；舊路由在 L22 之前一直保留，可以直接對照。 |
+| 3D 大廳與路徑清單內容分岔 | 兩者都只讀 `labPath` 與 `progress.ts`；L23 的測試檢查每個已發佈工具都能從站點面板到達。 |
 
 回滾：
 
 - 每個項目一個 commit，`git revert <sha>` 即可單獨退回；工具之間沒有相依（階段 0 除外）。
 - 路由網址、localStorage 鍵、`src/lib/` 既有函式簽名全程不變，所以退回任何一項都不會壞掉其他頁面。
 - 階段 0 的新檔在沒有使用者時是 dead code（會被 tree-shake），退回試點（L07）後留著也無害。
+- 3D 大廳：revert L27 就回到純路徑清單的 `/lab`（L09 完成時的狀態），那本身是完整可上線的 Lab 首頁；L26 的拆檔可以留著。
 - 整體還原點：git tag `snapshot/2026-12-31-original`。

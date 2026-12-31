@@ -38,7 +38,178 @@
 
 ## C. 規劃
 
-- [ ] [lab] 撰寫 Lab 學習路徑計畫（交給 site-architect） — `/lab` 現在是目錄（4 條 path、3 個 mode、10 個工具），工具之間沒有先後與「下一步」 — 產出 `docs/plans/<日期>-lab-learning-path.md`
+- [x] [lab] 撰寫 Lab 學習路徑計畫（交給 site-architect） — `/lab` 現在是目錄（4 條 path、3 個 mode、10 個工具），工具之間沒有先後與「下一步」 — 產出 `docs/plans/<日期>-lab-learning-path.md`（已由 `docs/plans/2026-12-31-lab-redesign.md` 取代，項目見 D 區）
+
+## D. Lab 重新設計
+
+> 計畫：`docs/plans/2026-12-31-lab-redesign.md`（2026-12-31 修訂：3D 大廳）。共 29 項，依相依順序排列。
+> 每項的完成條件另含 `npm test`、`npm run build` 通過；`three` 只能經 lazy import 出現在
+> `src/components/bloch/` 與 `src/components/lab/lobby/`。「第 8 節」指該計畫的無障礙檢查清單，
+> 「3.2」指該計畫的大廳規格。每項的檔案清單與細節以計畫第 10 節為準。
+
+### 階段 0：基礎
+
+- [ ] [lab] L01 建立路徑資料與進度模組 — 工具頁 `main` 內量到 0 個連往其他 `/lab` 頁的連結，順序資訊不存在 — 新增 `src/data/labPath.ts`（五站、順序、上下一步、只含實際存在的研究連結）與 `src/lib/lab/progress.ts` + 測試；沿用 `mrama.lab.<slug>.progress` 鍵；測試涵蓋每個已發佈工具都有站別、上下一步不成環
+- [ ] [lab][簡單] L02 建立 Lab 資料色別名 — `accent2` 在 7 個 Lab 檔案被當資料色，規範只允許全站一處 — 新增 `src/lib/viz/labPalette.ts`，匯出計畫 4.2 表列的五個語意色，值全部取自現有 token；檔內不出現 `#D946EF`
+- [ ] [lab] L03 把八份任務設定搬到 `src/data/labNarratives/` — `LabNarrative.tsx` 1136 行裡有 450 行是文案，違反「內容放 `src/data/`」，也讓八個工具項目會改到同一個檔案 — 每個工具一個檔；`LabNarrative.tsx` 保留同名 re-export，八個頁面檔不用動；`LabNarrative.test.ts` 通過；渲染文字不變
+- [ ] [lab] L04 建立 Stage 容器與時鐘 — 各工具各自處理尺寸、動畫與減少動態，行為不一致 — 新增 `src/components/lab/stage/` 的 `LabStage`、`useStageClock`、`WebGLGate`；單元測試涵蓋時鐘的播放 / 暫停 / 逐步，以及減少動態下不啟動 rAF
+- [ ] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `src/components/lab/controls/` 的 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
+- [ ] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 計畫第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、大廳外殼與場景 chunk、各 Lab chunk 大小，超出預算時以非零碼結束；尚不存在的 chunk 略過；目前的建置能通過
+- [ ] [lab] L26 把 LAB01 場景拆到 `src/components/lab/lobby/`（行為不變） — `Lab01FirstPersonPage.tsx` 是 3220 行單檔，場景、站點資料、HUD 與頁面外框綁在一起，`/lab` 無法重用 — 場景、站點資料、HUD 各自成檔；頁面檔只剩外框與掛載（≤ 300 行）；`/lab/lab01-first-person` 行為與拆分前相同（五個站點都能互動、pointer lock 進出正常）；three chunk 沒有變大；純搬移，不改視覺
+- [ ] [lab] L07 建立 LabShell 並以 Annealing 試點 — 首屏被標題與任務卡佔滿，圖在第二屏；`h1` 在部分工具頁被 header 蓋住 8px — 新增 `LabShell`、`LabNextStep`；Annealing 改用外殼（視覺化內容暫不改）；1440 首屏看得到能量地形；`h1` 頂緣 ≥ header 底緣 + 24（1440）/ + 16（390）；頁尾有下一步連結；第 8 節 1–4 項通過（依賴 L01、L04、L05；改 `AnnealingPage.tsx`）
+
+### 階段 1：大廳（3D 大廳 + 不靠 WebGL 的入口）
+
+- [ ] [lab] L08 `/lab` 改成五站路徑清單（不靠 WebGL 的完整入口） — 390 寬時頁高 6652px，同一份清單出現兩次，「Learning modes 3」是湊數統計；3D 大廳也需要一個不含 WebGL 的首次繪製與後備 — 新增 `LabPathList`，依 `labPath` 渲染五站；移除四格統計、三張模式卡、重複的工具卡；第一個未完成的工具有明顯的「從這裡開始 / 繼續」；390 寬頁高 ≤ 3200px；連結觸控高度 ≥ 44px；只用鍵盤可到達每個已發佈工具；`/lab` 不請求 three chunk（依賴 L01；改 `LabPage.tsx`）
+- [ ] [lab] L09 路徑清單每站加上招牌畫面縮圖 — 純文字的清單看不出每個工具是什麼 — 每個工具一張靜態 SVG 縮圖（單色線稿 + `accent`），不動、不用 Canvas、`aria-hidden`；`/lab` 不請求 three chunk（依賴 L08）
+- [ ] [lab] L27 `/lab` 掛上 3D 大廳（LobbyGate + 海報） — 負責人決定 3D 遊戲當大廳；但 878 KB 的 three 不能擋住首次繪製，也不能丟給沒有 WebGL、開啟減少動態或用手機的訪客 — 新增純函式 `lobbyCapability`（測試涵蓋 3.2 的五個條件）與 `LobbyGate`；首次繪製是海報 + 路徑清單；通過條件時在 `load` 後的閒置時間 lazy 載入 L26 的場景；檢視切換寫入 `mrama.lab.lobby.view`，`?view=path` 強制清單；playwright 驗證：預設桌機會在 `load` 之後請求 three；reducedMotion、停用 WebGL、390 寬觸控、`?view=path` 都不請求 three 且清單可用；擋掉 three 時沒有錯誤畫面；海報是場景實際擷取的 WebP ≤ 120 KB（依賴 L04、L09、L26；改 `LabPage.tsx`）
+- [ ] [lab] L23 大廳站點面板接上五站路徑與進度 — 3D 實驗室和 2D 工具是兩個世界；負責人要求五站學習路徑整合進 3D 大廳 — 站點面板依 3.2 的對應表從 `labPath` 取資料（場景內不寫死工具清單）；面板是 HTML，含站號、問題、工具連結與完成狀態；`console` 顯示五站總覽；03 站面板有「古典計算」標示；站點標記分已完成／下一站／其他（形狀 + 顏色，靜態）；面板連結可用鍵盤到達；測試涵蓋「每個已發佈工具都能從某個站點面板到達」（依賴 L01、L27；改 `lobby/*`）
+- [ ] [lab] L28 大廳外框與 HUD 對齊全站規範 — LAB01 外框是 `rounded-[28px]`、膠囊按鈕、`h-[78vh] min-h-[760px]`（矮螢幕會超出視窗） — 外框 8px、按鈕 6px；1440×900 下整個 Stage 在首屏內且不被 header 遮住；HUD 以外沒有 `backdrop-filter`；HUD 文字對比 ≥ 4.5:1（依賴 L23；改 `lobby/*`）
+- [ ] [lab] L29 大廳執行期效能保護 — 場景持續繪製，沒有 DPR 上限與暫停條件，低階裝置會卡 — DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；連續 3 秒平均每格 > 50ms 時 DPR 降為 1，仍超過就顯示「改用路徑清單」提示；判斷邏輯是純函式並有測試（依賴 L28；改 `lobby/*`）
+
+### 階段 2：工具
+
+- [ ] [lab] L10 Annealing：群體退火畫面 — 目前只有單一路徑，看不出「成功率」這個核心概念 — `annealing.ts` 新增純函式 `runEnsemble` 與 `annealing.test.ts`；Stage 用 Canvas 畫 64 個行走者與落點直方圖；讀數列顯示找到全域最小值的比例；標題下有「Classical simulated annealing」標示；減少動態下直接顯示終態；檔內無 `accent2`；第 8 節全部通過（依賴 L07，同一個頁面檔）
+- [ ] [lab] L11 Bloch：套外殼 + 旋轉軌跡與目標向量 — 閘是瞬間跳過去的，看不出「閘 = 旋轉」；3 個控制項沒有名稱 — 套用閘時沿 `gateAxisAngle` 的軸轉動並留下軌跡；任務模式有目標向量；Reset 清除軌跡；`bloch.test.ts` 通過；無 `accent2`；第 8 節 1–5、8–10 項通過
+- [ ] [lab] L12 Bloch：無 WebGL 與減少動態的 2D 後備 + 文字替代 — 3D 畫面對報讀器是空的，WebGL 失敗時整頁沒有內容 — 經 `WebGLGate` 降級到 SVG 正交投影，資料相同；Stage 有隨狀態更新的文字摘要；停用 WebGL 的 playwright context 下可完成第一個任務（依賴 L11，同檔案）
+- [ ] [lab] L13 Circuit：套外殼 + 手機版排版 — 390 寬時長條圖與狀態表被右緣切掉，25 個觸控目標過小 — 電路圖在自己的容器內橫捲；狀態表在 768 以下改直排卡片；390 與 360 無頁面橫捲、無裁切；`circuit.test.ts` 通過；第 8 節 1–5 項通過
+- [ ] [lab] L14 Circuit：相位圓盤列 — 表格裡的複數看不出相位與干涉 — 新增 `PhaseDiscs`：每個基底態一個圓（半徑 = |振幅|、指針 = 相位），隨「檢視欄」滑桿更新；Bell 範例在最後一欄顯示兩個等大的圓；每個圓有文字替代；16 個狀態在 390 寬排得下（依賴 L13，同檔案）
+- [ ] [lab] L15 QUBO：圖與矩陣對照 + 能譜階梯 — 矩陣數字和「決策」之間沒有視覺連結 — Stage 左側節點圖（點節點翻位元，鍵盤可操作）、右側 2ⁿ 狀態能譜階梯並標出目前狀態與最低能量；能量讀數與 `quboEnergy` 一致；CSV 匯出仍可用；`qubo.test.ts` 通過；第 8 節全部通過
+- [ ] [lab] L16 VQE-H₂：拖曳鍵長 + 最佳化滾球 — 2 個控制項沒有名稱，圖內文字在 390 寬只有 8px，且頁面未標示哈密頓量是校準模型 — 可拖曳（與方向鍵）的雙原子圖控制鍵長；E(θ) 上的球依 `optimizeVQE` 的步驟移動；顯示與 `exactDiagonalize` 的差距及 1.6 mHa 帶；標示「calibrated model」；圖內文字 ≥ 11px；無 `accent2`；`vqe.test.ts` 通過
+- [ ] [lab] L17 VQC：邊界顯影 + 訓練時間軸 — 訓練過程只看得到最後結果 — 訓練時熱圖逐步更新；結束後時間軸可回放任一步（保存權重、重算畫面）；兩個類別以顏色 + 形狀區分；`DecisionBoundary.tsx` 無 `accent2`；`vqc.test.ts` 通過；第 8 節全部通過
+- [ ] [lab] L18 Kernel：Canvas 矩陣 + 與散佈圖連動 — `main` 內 1612 個 tab 停駐點，鍵盤使用者無法通過這一頁 — 矩陣改為單一 Canvas、單一停駐點 + 方向鍵 + `aria-live`；指到格子時散佈圖標出對應兩點；RBF 與量子核並排；`main` 內停駐點 ≤ 40；無 `accent2`
+- [ ] [lab] L19 Barren Plateau：標示模型 + 坍縮直方圖 — 梯度是公式加高斯取樣，頁面沒有說明，容易被當成模擬結果 — Stage 顯示梯度直方圖與對數座標變異數曲線（local / global）；畫面上固定顯示「Illustrative scaling model — not computed from circuits」；無 `accent2`；第 8 節全部通過
+- [ ] [lab] L20 Barren Plateau：n ≤ 4 改用實際電路計算 — 讓至少一部分資料點是真的算出來的 — `barrenPlateau.ts` 新增以模擬器 + parameter-shift 取樣的純函式與測試（固定種子可重現、變異數隨 n 下降）；圖上「computed」與「model」用不同標記；若無法在 16ms 分批預算內完成則回報並維持 L19，不強行上線（依賴 L19，同檔案）
+
+### 階段 3：遊戲
+
+- [ ] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px（依賴 L01、L07）
+- [ ] [lab] L22 舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
+
+### 階段 4：收尾
+
+- [ ] [lab][簡單] L24 移除舊的工具版面 — 八個工具都搬到 LabShell 後 `ToolPageLayout` 沒有使用者 — `grep -r ToolPageLayout src` 無結果並刪除該檔；`src/pages/lab/` 內不再 import `Segmented.tsx`；建置通過（依賴 L10–L20 全部完成）
+- [ ] [lab] L25 Lab 總驗：accent-2、無障礙、預算 — 逐項完成不代表整體一致 — 在 1440 / 390 / 360 對所有 Lab 頁面跑第 8 節全部檢查（`/lab` 要量載入 3D 與不載入 3D 兩種情況），結果貼在 commit 訊息；`grep -ri accent2 src/pages/lab src/components/lab src/components/bloch src/components/circuit src/components/qml src/components/chemistry` 無結果；`check-lab-budget.mjs` 通過；殘留問題另開 BACKLOG 項目，不在本項硬修
+
+**並行分組（D）**
+
+- 可同時（互不共用檔案）：`L01`、`L02`、`L03`、`L04`、`L05`、`L06`、`L26`。
+- 必須序列：`L07`（等 L01、L04、L05）；大廳鏈 `L08 → L09 → L27 → L23 → L28 → L29 → L22`（共用 `LabPage.tsx` 或 `lobby/*`；L27 另外要等 L04、L26）。
+- 階段 2 組間可同時、組內序列：`L10`（等 L07）｜`L11 → L12`｜`L13 → L14`｜`L15`｜`L16`｜`L17`｜`L18`｜`L19 → L20`。全部等階段 0 完成；先單獨做完 L10，確認外殼與招牌畫面的方向對了，再放開其他七組。
+- `L21` 可與大廳鏈、階段 2 同時（等 L07）。`L24`、`L25` 最後，依序。
+- 待負責人決定（見計畫第 11 節）：手機要不要 3D 大廳；桌機自動載入還是按一下才載入；第 05 站；舊版 `quantum-lab*.html` 的去留。
+
+## E. News 自動發布
+
+> 計畫：`docs/plans/2026-12-31-news-automation.md`（已套用負責人決定：通過檢查自動合併、沒過留草稿開 issue；
+> Digest 20 個 PR 全部合併；KaTeX）。共 23 項。標「負責人操作」的項目需要登入 GitHub 或 Supabase，執行者不要嘗試。
+> 「§」指該計畫的章節。
+
+### 第 0 階段：先讓排程活過來
+
+- [ ] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
+- [ ] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
+- [ ] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過
+- [ ] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
+
+### 第 1 階段：內容品質（生成端與轉檔端）
+
+- [ ] [news] N05 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — `scripts/generation/brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；`prompt.py` 寫明規則；新增測試通過
+- [ ] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過（在 N05 之後，同檔 `brief.py`、`prompt.py`）
+- [ ] [news] N07 發布時改用 `deepDiveSummary` — 同上 — `server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再用 `extractSummary` 取正文；`server` 測試與 `tsc` 通過
+- [ ] [news] N08 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — `renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入保留完整 TeX 並統一輸出成 `\(…\)` / `\[…\]`；有單元測試（在 N07 之後，同檔 `weeklyBrief.ts`）
+- [ ] [news] N09 prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — `scripts/generation/` 的 `prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有（在 N06 之後，同檔 `prompt.py`；三個檔，不標 `[簡單]`）
+
+### 第 2 階段：網站端顯示
+
+- [ ] [news] N10 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`）；負責人已同意用 KaTeX — 該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動；渲染在 `sanitizeRichText` 之後，不放寬消毒白名單（`package.json`、新檔 `src/lib/renderMath.ts`、`src/pages/NewsDetailPage.tsx`）
+- [ ] [news] N11 詳細頁摘要與正文開頭相同時不顯示摘要 — 3 筆精讀同一段出現兩次（`NewsDetailPage.tsx:80`） — 三個 `weekly-quantum-paper-deep-dive-*` 頁面的導言段不存在或不等於正文第一段；其他文章的摘要照常顯示（在 N10 之後，同檔）
+- [ ] [news][簡單] N12 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — `npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`（`scripts/prerender.mjs`；在 N10 之後）
+
+### 第 3 階段：自動發布
+
+- [ ] [news] N13 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 新模組 `scripts/processing/publish_gate.py` 對草稿回報 pass / hold 與原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆存在且 pass、出現 `[SAMPLE]` 即擋下；有 pytest
+- [ ] [news] N14 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）；不 import `server/src/github.ts`（在 N07、N08 之後）
+- [ ] [news] N15 `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟（在 N04、N13、N14 之後；`NEWS_AUTOPUBLISH` 在 N01 與 A02 完成前不設為 `true`）
+- [ ] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結（在 N15 之後，同檔）
+- [ ] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 新檔 `.github/workflows/news_pr_automerge.yml` 符合 §4.2；只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併
+- [ ] [news][簡單] N18 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — `src/components/admin/NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態（排在 A10、A20 之前；A20 已開工就併入 A20）
+- [ ] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程；負責人已同意 News 例外 — `docs/architecture/` 兩份文件反映 §3 的管線、「通過檢查的 News 由 workflow 合併，其他內容類型維持人工合併」的例外條款、暫停與回滾方式（最後做；與 A06 同檔，依序）
+
+### 第 4 階段：清理與 Digest
+
+- [ ] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
+- [ ] [news] N21 決定 W35 草稿要不要補發（負責人操作） — 08-24 產生、未核准，內容已是 4 個月前 — 在 `/admin` 核准或拒絕
+- [ ] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
+- [ ] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週積了 20 個 — 新檔 `.github/workflows/digest_pr_automerge.yml` 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併
+
+**並行分組（E）**
+
+- 可同時（互不共用檔案）：`N02`、`N03`、`N04`、`N05`、`N07`、`N10`、`N13`、`N17`、`N23`；`N18` 也可同時，但要搶在 F 區的 A10、A20 之前。
+- 必須序列：`N05 → N06 → N09`（`brief.py`、`prompt.py`）；`N07 → N08 → N14`（`weeklyBrief.ts`）；`N10 → N11`、`N10 → N12`（`NewsDetailPage.tsx`、需要 KaTeX）；`N04 → N15 → N16`（`weekly_news.yml`；N15 另外要等 N13、N14）；`N19` 最後。
+- 跨區序列：`N07` 與 A19、A28、A29 都改 `server/src/routes/newsAutomation.ts`；`N18` 與 A10、A20 都改 `NewsDraftsAdmin.tsx`；`N19` 與 A06 都改 `docs/architecture/admin.md`。
+- 負責人或協調者：`N01`、`N20`、`N21`、`N22`。另需確認 `main` 的分支規則沒有「需要他人核准」，以及 workflow 的修改何時進 `main`（進了才生效）。
+
+## F. 後台介面
+
+> 計畫：`docs/plans/2026-12-31-admin-ui.md`（已套用負責人決定：內容只由後台產生、介面用繁體中文；
+> JWT 2 小時已在 commit a7a5fa5 完成，不列項目）。共 30 項。硬性約束見 `docs/architecture/admin.md`。
+> 所有後台可見文字用繁體中文（台灣用語）。改 `server/` 的項目完成條件含 `server` 的 `tsc` 通過；
+> 改 `src/` 的含 `npm run build` 與 `npm test` 通過。執行者不得連正式資料庫或正式 API。
+
+### 階段 0：安全與資料正確
+
+- [ ] [admin] A01 盤點資料庫與 repo 資料檔的差異 — 發布會整檔覆寫 `src/data/<type>.ts`，repo 近期有直接改檔的修正（publications 4 個 commit），資料庫若未同步會被還原 — 新增只讀腳本 `server/scripts/diff-content.ts`（由負責人在本機執行），輸出四個類型各自「只在 repo」「只在資料庫」「兩邊不同」的 slug 清單；不寫入任何資料；`server/README.md` 補上用法
+- [ ] [admin] A02 把 repo 現有內容匯入資料庫 — 負責人決定四個資料檔以後只由後台產生；資料庫若少了 repo 已有的條目，第一次發布就會把它們蓋掉 — 新增 `server/scripts/import-content.ts`：把資料庫沒有的 slug 寫入對應的 `content_*` 表，兩邊不同的以 repo 為準；預設 `--dry-run`，加 `--apply` 才寫入；不刪除任何資料庫列；以假資料跑的測試通過。實際執行由負責人在本機做；執行後 A01 的腳本對四個類型都回報無差異（在 A01 之後）
+- [ ] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
+- [ ] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
+- [ ] [admin][簡單] A05 後台頁面加上 noindex — `/admin` 量到 `meta robots = index, follow` — 進入 `/admin` 時 `document.querySelector('meta[name=robots]').content` 為 `noindex, nofollow`，離開後還原；`document.title` 以「後台」開頭（`src/pages/AdminPage.tsx`）
+- [ ] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
+
+### 階段 1：外殼與基礎元件
+
+- [ ] [admin] A07 新增後台共用表單元件 — 同一串 input class 重複約 10 次、label 未關聯 — `src/components/admin/ui/` 內有 `Button`、`Field`、`TextInput`、`Textarea`、`Select`、`InlineAlert`、`StatusBadge`；`Field` 產生的 input 都有對應 `label[for]`；有元件測試；尚未被頁面引用也可
+- [ ] [admin] A08 新增 `danger` 與 `warning` 色 — 錯誤訊息與說明文字同色，調色盤沒有錯誤色 — `tailwind.config.js` 各新增一個值；在 `#020617` 與 `#0F172A` 上對比皆 ≥ 4.5:1（附量測數字）；`InlineAlert` 使用它們（在 A07 之後；另一位執行者正在為按鈕對比改 `tailwind.config.js`，等那項合併後再做）
+- [ ] [admin] A09 統一後台 API 請求與錯誤型別 — 三個檔各自有一份 `request()`，401 只丟字串，欄位錯誤被串成一行 — 新增 `src/lib/admin/apiClient.ts`：回傳含 `status`、`message`、`details[]` 的錯誤物件，401 觸發註冊的回呼；`content.ts`、`newsDrafts.ts`、`uploadImage.ts` 改用它；有單元測試
+- [ ] [admin] A10 `ConfirmDialog` 取代 `window.confirm` — 兩處破壞性操作用瀏覽器原生對話框 — 新元件有焦點鎖定、Esc 關閉、焦點還原；`grep -rn "window.confirm" src` 無結果（`src/components/admin/ui/ConfirmDialog.tsx`、`AdminPage.tsx`、`NewsDraftsAdmin.tsx`）
+- [ ] [admin] A11 後台改用獨立外殼與巢狀路由 — 後台包在公開導覽列與頁尾內，按 8 次 Tab 才到表單；畫面無法書籤與返回 — `/admin/*` 掛在公開 `Layout` 之外，使用 `AdminShell`（桌機側欄、手機上方列）；`/admin/login`、`/admin`、`/admin/news-drafts`、`/admin/content/:type` 可直接開啟與重新整理；後台頁面中 `header nav a` 不含公開站連結；未登入開任一後台路由會導到登入並於登入後返回（`src/App.tsx`、新檔 `src/pages/admin/*`、`AdminShell.tsx`；拆分 `AdminPage.tsx`，只搬移不改行為）
+- [ ] [admin] A12 登入頁重做 — label 未關聯、無 autofocus、對比 4.24:1、限流與斷線訊息不清楚 — 兩個輸入皆有 `label[for]`；載入後焦點在帳號欄；429 與連線失敗有各自的訊息；錯誤為 `role="alert"`；390 與 1440 無橫向捲動（`src/pages/admin/LoginPage.tsx`）
+- [ ] [admin] A13 Session 到期提示與原地重新登入 — token 失效時只出現一行錯誤，表單內容可能遺失；JWT 已是 2 小時，這件事更常發生 — 側欄顯示剩餘時間；剩 10 分鐘出現提示；任一請求 401 時開啟重新登入對話框，成功後重送原請求且表單內容不變（以測試模擬 401 驗證）（`src/lib/admin/session.ts`、`src/lib/auth/useAuth.ts`、`ReauthDialog.tsx`）
+
+### 階段 2：核心畫面
+
+- [ ] [admin] A14 內容列表頁 — 列表沒有搜尋、篩選、日期，操作全部攤在列上 — `/admin/content/:type` 有搜尋框、狀態篩選、最後更新日期、列尾操作選單；載入／空／錯誤三種狀態各有畫面；390px 下每列可點高度 ≥ 44px（`src/pages/admin/ContentListPage.tsx`）
+- [ ] [admin] A15 內容編輯頁與欄位分組 — 所有欄位一長串，無欄位層級錯誤 — `/admin/content/:type/:id` 與 `/new` 依計畫 4.6 分三組；錯誤顯示在對應欄位下方並有 `aria-invalid`；儲存失敗時表單內容保留；介面不提供 DOI、venue 的任何自動填入或建議值（`ContentEditPage.tsx`、`ContentForm.tsx`）
+- [ ] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
+- [ ] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
+- [ ] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
+- [ ] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
+- [ ] [admin] A20 新聞草稿審核頁重排 — QA 報告排在 Sources 與 Evidence 之後，最重要的資訊最難看到；沒有預覽 — `/admin/news-drafts/:id` 桌機兩欄、手機單欄；QA 在檢查資料最上方且 `needs_review` 預設展開；有經消毒的預覽切換；底部固定操作列（`NewsDraftReviewPage.tsx`；拆分 `NewsDraftsAdmin.tsx`）
+- [ ] [admin] A21 核准前先儲存並確認 — 有未儲存修改時按核准，發布的是資料庫裡的舊內容 — 核准時若有未儲存修改會先儲存；確認對話框列出將產生的條目；核准鈕沒有鍵盤快捷鍵（在 A20 之後）
+
+### 階段 3：發布狀態與稽核
+
+- [ ] [admin] A22 內容同步狀態端點 — 修改或封存已發布項目後不會產生 PR，也看不出落差 — `GET /api/content/sync` 回傳四個類型的 `in_sync / pending_changes / pr_open`、新增與移除的 slug、對應 PR；需 JWT；有單元測試（新檔 `server/src/routes/publishing.ts`、`server/src/index.ts`）
+- [ ] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
+- [ ] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
+- [ ] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `012_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
+- [ ] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
+- [ ] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
+- [ ] [admin][簡單] A28 發布與核准端點加限流 — 失控的重試會洗出大量分支與 PR — 兩個端點套用 `express-rate-limit`（15 分鐘 20 次）；超過回 429 與固定訊息（`server/src/routes/content.ts`、`newsAutomation.ts`；在 A23、A25 之後）
+
+### 階段 4：流程整合與收尾
+
+- [ ] [admin] A29 草稿 `approved` 狀態與發布進度 — `approved` 從未使用，核准後只顯示一次 PR 連結 — 核准寫入 `approved` 並保存 PR 編號；`GET /api/news/drafts/:id/publish-state` 回傳 PR 狀態並在合併後改為 `published`；審核頁以 `PublishProgress` 顯示進度；另加「重新開啟已退回草稿」；自動合併（N17）上線後進度會自己走完，畫面不用另外改（在 N07、N17、A20、A28 之後）
+- [ ] [admin] A30 後台行動版與無障礙總檢 — 新畫面完成後需要一次實測 — 390 與 1440 下所有後台路由：無橫向捲動、未關聯 label 的輸入為 0、對比 < 4.5 的可見文字為 0、手機可點元素高度 < 44px 為 0、每頁恰好一個 `h1`、沒有殘留的英文介面文字（專有名詞與 slug 除外）；量測結果寫在 commit 訊息（只修量到的問題）
+
+**並行分組（F）**
+
+- 批次 0，可同時：`A01`、`A03`、`A05`、`A06`。序列：`A01 → A02`；`A03 → A04`（`content.ts`）。
+- 批次 1：`A07`、`A09`、`A10` 可同時；`A08` 等 A07。`A11` 單獨做，其他前端項目等它完成；`AdminPage.tsx` 的順序是 `A05 → A10 → A11`。之後 `A12`、`A13` 可同時。
+- 批次 2，可同時：`A14`、`A16`、`A19`、`A20`。序列：`A15 → A17 → A18`（`ContentForm.tsx`）；`A20 → A21`。
+- 批次 3：兩條鏈互相平行——`A22 → A23 → A24` 與 `A25 → A26`（`server/src/index.ts` 各加一行，合併時留意）；之後 `A27`、`A28`。
+- 批次 4：`A29 → A30`。
+- 負責人：在本機執行 A01、A02 的腳本（執行者只寫腳本）；A02 執行前不要從後台發布任何類型。待決定：PAT 是否增加 `Actions: read`（顯示部署結果用）；Cases 是否納入後台。
 
 ## 需負責人決定（design-refiner 不要自行處理）
 

@@ -6,6 +6,12 @@
 > （本機沒有安裝 `gh`，改用等效的唯讀 GET）。失敗 run 的 log 需要登入才能讀，
 > 所以「第 6 步為什麼失敗」是推論，見 §2 根因 A。
 
+> **2026-12-31 修訂：負責人決定**（`docs/plans/2026-12-31-owner-decisions.md`）：
+> (1) 檢查通過的週報自動合併上線，沒過則留草稿並開 issue、走後台核准；`admin.md` 的人工核准規定改寫，範圍只限 News。
+> (2) arXiv Digest 的 20 個未合併 PR 全部合併，之後的 digest 比照自動合併。
+> (3) 新聞內的 LaTeX 用 KaTeX 顯示。(4) 內容唯一來源是後台資料庫。
+> 受影響的段落：§3.2、§3.3、§4.4、§8、§9（項目加上編號 N01–N23）。
+
 ---
 
 ## 1. 目標
@@ -148,7 +154,7 @@
 
 - 約束 1（PAT 只在後端）：不變。自動路徑完全不使用 PAT，只用 Actions 內建的 `GITHUB_TOKEN`。
 - 約束 2（所有 GitHub 寫入必須產生 PR，不得直接推 main）：**保留**。自動路徑仍然開 PR，只是合併的人從「負責人」變成「通過檢查的 workflow」。每一期都有獨立 PR 可看 diff、可一鍵 Revert。
-- `admin.md:130-131`「由人在 GitHub 上檢視 diff 後合併」：這一句**需要負責人同意後改寫**，範圍只限 News 週報（決定 1）。Projects / People / Publications 的內容 PR 維持人工合併。
+- `admin.md:130-131`「由人在 GitHub 上檢視 diff 後合併」：這一句**負責人已同意改寫**（2026-12-31），範圍只限 News 週報（N19 執行）。Projects / People / Publications 的內容 PR 維持人工合併。
 - 人工審核沒有消失，變成例外處理：檢查沒過的那一週才需要人。
 
 ### 3.3 為什麼發布放在 Actions、不呼叫 Render
@@ -156,6 +162,8 @@
 - 要呼叫 Render 的核准端點就得新增一種機器身分的登入，增加後台攻擊面，也違反「無新註冊／新入口」的精神。
 - Render 免費方案會休眠，排程打過去容易逾時。
 - Actions 已經有 Supabase service role key，資料來源相同（`content_news` → `news.ts`），所以後台「Content → News」之後重新發布不會把自動發布的內容蓋掉。
+- 這與負責人「內容只由後台資料庫產生」的決定一致：自動發布寫的是同一張 `content_news` 表，`news.ts` 永遠由資料庫產生。
+  前提是 repo 現有的 News 已先匯入資料庫（後台計畫 A02）；否則「不得少掉既有 slug」的檢查會擋下第一次自動發布。
 
 ---
 
@@ -190,9 +198,17 @@
 - 不需要改（已有 `workflow_dispatch`，`deploy.yml:5`）。
 - 備案：若日後想在同一個 run 裡看到部署結果，可加 `workflow_call` 讓 news workflow 以 job 方式呼叫，呼叫端要帶 `pages: write`、`id-token: write`。目前不建議，改動較大。
 
-### 4.4 `.github/workflows/digest.yml`
+### 4.4 `.github/workflows/digest.yml`（2026-12-31 修訂：負責人決定全部合併）
 
-- 不在這次範圍內。但 20 個 digest PR 全部沒合併，是同一種卡關，列為決定 4。
+- 現有 20 個 open 的 digest PR（#84–#134）：**全部合併**。這需要 GitHub 的寫入權限，執行者（agent）沒有，
+  所以是負責人或協調者的步驟（N22）。每個 PR 都改 `data/digest/seen-ids.json`，由舊到新依序合併時後面的會衝突；
+  衝突的解法是保留兩邊的 id（聯集），不要丟掉任何一邊。
+- 之後的 digest：新增 `.github/workflows/digest_pr_automerge.yml`（N23），規則比照 §4.2——
+  只認同 repo 的 `digest/*` 分支；變更的檔案只能是 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json`；
+  `npm ci` + `npm run build` 通過才合併，接著 `gh workflow run deploy.yml --ref main`；不通過就留言並保持 open。
+- `digest.yml` 本身不改（它只開 PR，從不直接推 main，這一點保留）。
+- digest 內容是 arXiv 的原始條目（標題、作者、連結），不是模型寫的摘要，所以不需要 §3 的 critic 關卡；
+  若日後 digest 加入模型生成的文字，要先補上對應的檢查再讓它自動合併。
 
 ---
 
@@ -281,65 +297,73 @@ Repo 設定：
 
 ---
 
-## 8. 需要負責人決定（短）
+## 8. 需要負責人決定（2026-12-31 修訂：已標示決定結果）
 
-1. **同意 News 週報通過檢查後由 workflow 自動合併上線**（改寫 `admin.md:130-131` 那一句，範圍只限 News）。建議：同意。不同意的話只能做到「自動產生草稿＋通知」，最後一步仍要人按。
-2. **檢查沒過時怎麼辦**：(a) 留草稿等你在 `/admin` 核准（建議）；(b) 無論如何都發布。(b) 等於拿掉內容誠信的最後一道檢查，不建議。
-3. **先確認失敗原因**：請在 GitHub 打開 run `52332844974` 的 log 看第 6 步的錯誤訊息，並到 Supabase 後台看專案是否被暫停。這一步只有你能做（需要登入）。
-4. **arXiv Digest 的 20 個未合併 PR（#84–#134）**：要比照自動合併，還是關掉 digest 排程？建議另開一項處理，先關閉舊 PR。
-5. **`main` 的分支規則**：確認沒有「需要他人核准」的要求。
-6. **KaTeX 新依賴**：確認可以加入（技術清單以外）。
-7. **未推送的 42 個 commit**：workflow 的修改要進 `main` 才會生效，需要你決定何時推送／合併。
+已決定：
+
+1. **News 週報通過檢查後由 workflow 自動合併上線**：同意。`admin.md:130-131` 那一句改寫，範圍只限 News（N19）。
+2. **檢查沒過時**：留草稿並開 issue，由您在 `/admin` 核准。
+4. **arXiv Digest 的 20 個未合併 PR（#84–#134）**：全部合併（N22，需要 GitHub 權限）；之後的 digest 自動合併（N23）。
+6. **KaTeX 新依賴**：可以加入，只在含公式的新聞頁延遲載入（N10）。
+
+仍需要您親自處理：
+
+3. **確認失敗原因**：請在 GitHub 打開 run `52332844974` 的 log 看第 6 步的錯誤訊息，並到 Supabase 後台看專案是否被暫停（N01）。
+5. **`main` 的分支規則**：確認沒有「需要他人核准」的要求；有的話自動合併會失敗。
+7. **未推送的 commit**：workflow 的修改要進 `main` 才會生效，需要您決定 `refine/2026-12-31` 何時合併。
+8. **（新）開啟自動發布的時間點**：`NEWS_AUTOPUBLISH` 要等三件事都完成才設成 `true`——N01 查明原因、後台計畫 A02 把現有 News 匯入資料庫、N15 的 workflow 已在 `main` 上並以 `dry_run` 試過一次。
 
 ---
 
 ## 9. BACKLOG 項目（依順序；每項一次迭代）
 
-> 協調者決定是否併入 `docs/plans/BACKLOG.md`，本計畫沒有改該檔。
+> 2026-12-31 修訂：項目加上編號 N01–N23，已併入 `docs/plans/BACKLOG.md` 的 E 區。
 > 「可並行」欄：同一組字母的項目互不碰同一個檔案，可同時做。
 
 ### 第 0 階段：先讓它活過來（必須先做）
 
-- [ ] [news] 查明排程第 6 步失敗的真正原因 — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 完成條件：BACKLOG 或本計畫記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）。**需負責人登入**。檔案：無。
-- [ ] [news][簡單] 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — 完成條件：`scripts/generate_news.py` 例外處理印出 traceback 並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過。檔案：`scripts/generate_news.py`、`scripts/tests/test_generate_news.py`。可並行：A。
-- [ ] [news][簡單] 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 完成條件：每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過。檔案：`scripts/requirements.txt`。可並行：A。
-- [ ] [news] 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — 完成條件：`weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果。檔案：`.github/workflows/weekly_news.yml`。可並行：B（與下面所有改同一檔的項目互斥）。
+- [ ] [news] N01 查明排程第 6 步失敗的真正原因 — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 完成條件：BACKLOG 或本計畫記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）。**需負責人登入**。檔案：無。
+- [ ] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — 完成條件：`scripts/generate_news.py` 例外處理印出 traceback 並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過。檔案：`scripts/generate_news.py`、`scripts/tests/test_generate_news.py`。可並行：A。
+- [ ] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 完成條件：每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過。檔案：`scripts/requirements.txt`。可並行：A。
+- [ ] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — 完成條件：`weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果。檔案：`.github/workflows/weekly_news.yml`。可並行：B（與下面所有改同一檔的項目互斥）。
 
 ### 第 1 階段：內容品質（生成端與轉檔端，可與第 0 階段並行）
 
-- [ ] [news] 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — 完成條件：`brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；prompt 寫明規則；新增測試通過。檔案：`scripts/generation/brief.py`、`scripts/generation/prompt.py`、`scripts/tests/test_brief.py`、`scripts/tests/test_prompt.py`。可並行：C。
-- [ ] [news] 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 完成條件：生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過。檔案：`scripts/generation/brief.py`、`prompt.py`、`translator.py`、對應測試。**在上一項之後**（同檔）。
-- [ ] [news] 發布時改用 `deepDiveSummary` — 同上 — 完成條件：`server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再呼叫 `extractSummary` 取正文；`server` 測試／`tsc` 通過。檔案：`server/src/weeklyBrief.ts`、`server/src/routes/newsAutomation.ts`。可並行：D。
-- [ ] [news] 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — 完成條件：`renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入，輸出保留完整 TeX 並統一成 `\(…\)` / `\[…\]`；有單元測試。檔案：`server/src/weeklyBrief.ts` ＋測試檔。**在上一項之後**（同檔）。
-- [ ] [news][簡單] prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — 完成條件：`prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有。檔案：`scripts/generation/prompt.py`、`teacher.py`、`concept.py`。**在「摘要必須是純文字」之後**（同檔 `prompt.py`）。
+- [ ] [news] N05 摘要必須是純文字 — 3 筆精讀摘要含 `\n- ` 清單語法，prompt 沒有規定 — 完成條件：`brief.py` 拒絕含 markdown／連結／`$` 的 `summary`；prompt 寫明規則；新增測試通過。檔案：`scripts/generation/brief.py`、`scripts/generation/prompt.py`、`scripts/tests/test_brief.py`、`scripts/tests/test_prompt.py`。可並行：C。
+- [ ] [news] N06 新增 `deepDiveSummary` 欄位 — 「論文精讀」摘要等於正文開頭（`newsAutomation.ts:215`） — 完成條件：生成結果每個語言都有 `deepDiveSummary`（純文字、≤ 300 字），翻譯流程涵蓋它；測試通過。檔案：`scripts/generation/brief.py`、`prompt.py`、`translator.py`、對應測試。**在上一項之後**（同檔）。
+- [ ] [news] N07 發布時改用 `deepDiveSummary` — 同上 — 完成條件：`server/src/weeklyBrief.ts` 接受選用欄位；`newsAutomation.ts` 的精讀摘要取 `deepDiveSummary`，缺少時退回週報 `summary`，不再呼叫 `extractSummary` 取正文；`server` 測試／`tsc` 通過。檔案：`server/src/weeklyBrief.ts`、`server/src/routes/newsAutomation.ts`。可並行：D。
+- [ ] [news] N08 轉檔時保護公式 — `marked` 會吃掉 `\(`、`\_`、`\\` 並把 `_…_` 變斜體 — 完成條件：`renderWeeklyBrief` 對含 `$x_i \geq 2$`、`$$\sum_{i} x_i$$`、`\(a\_b\)` 的輸入，輸出保留完整 TeX 並統一成 `\(…\)` / `\[…\]`；有單元測試。檔案：`server/src/weeklyBrief.ts` ＋測試檔。**在上一項之後**（同檔）。
+- [ ] [news] N09 prompt 加入公式與金額寫法規則 — 目前沒有規定，`$` 同時被當公式與貨幣 — 完成條件：`prompt.py`、`teacher.py`、`concept.py` 都有「行內 `$…$`、獨立 `$$…$$`、金額寫 USD」的規則；`grep -n "USD" scripts/generation/*.py` 三個檔都有。檔案：`scripts/generation/prompt.py`、`teacher.py`、`concept.py`。**在「摘要必須是純文字」之後**（同檔 `prompt.py`）。
 
 ### 第 2 階段：網站端顯示（與第 0、1 階段並行）
 
-- [ ] [news] 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`） — 完成條件：該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動。檔案：`package.json`、新檔 `src/lib/renderMath.ts`（或元件）、`src/pages/NewsDetailPage.tsx`。可並行：E。需決定 6。
-- [ ] [news] 詳細頁摘要與正文開頭相同時不顯示摘要 — 3 筆精讀同一段出現兩次（`NewsDetailPage.tsx:80`） — 完成條件：三個 `weekly-quantum-paper-deep-dive-*` 頁面的導言段不存在或不等於正文第一段；其他文章的摘要照常顯示。檔案：`src/pages/NewsDetailPage.tsx`。**在上一項之後**（同檔）。
-- [ ] [news][簡單] 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — 完成條件：`npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`。檔案：`scripts/prerender.mjs`。在 KaTeX 項目之後。注意：該檔目前有未提交的修改，先與協調者確認。
+- [ ] [news] N10 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`） — 完成條件：該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動。檔案：`package.json`、新檔 `src/lib/renderMath.ts`（或元件）、`src/pages/NewsDetailPage.tsx`。可並行：E。KaTeX 已由負責人同意。
+- [ ] [news] N11 詳細頁摘要與正文開頭相同時不顯示摘要 — 3 筆精讀同一段出現兩次（`NewsDetailPage.tsx:80`） — 完成條件：三個 `weekly-quantum-paper-deep-dive-*` 頁面的導言段不存在或不等於正文第一段；其他文章的摘要照常顯示。檔案：`src/pages/NewsDetailPage.tsx`。**在上一項之後**（同檔）。
+- [ ] [news][簡單] N12 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — 完成條件：`npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`。檔案：`scripts/prerender.mjs`。在 KaTeX 項目（N10）之後。
 
-### 第 3 階段：自動發布（需決定 1、2、5；依序做）
+### 第 3 階段：自動發布（決定 1、2 已定；決定 5 待負責人確認；依序做）
 
-- [ ] [news] 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 完成條件：新模組對草稿回報 pass / hold＋原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆 pass 且存在；有 pytest。檔案：新檔 `scripts/processing/publish_gate.py`、`scripts/tests/test_publish_gate.py`。可並行：F。
-- [ ] [news] 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 完成條件：新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）。檔案：新檔 `server/scripts/publishWeeklyDraft.ts`（或 `scripts/publish-news.ts`）＋測試。在「轉檔時保護公式」與「發布時改用 deepDiveSummary」之後。注意不可 import `server/src/github.ts`（缺 `GITHUB_TOKEN` 會在 import 時丟錯）。
-- [ ] [news] `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — 完成條件：workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟。以 `dry_run` 手動觸發驗證語法（由負責人觸發）。檔案：`.github/workflows/weekly_news.yml`。在前兩項與「失敗時開 issue」之後。
-- [ ] [news] 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — 完成條件：gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結。檔案：`.github/workflows/weekly_news.yml`。在上一項之後（同檔）。
-- [ ] [news] 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 完成條件：新 workflow 符合 §4.2；對只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併。檔案：新檔 `.github/workflows/news_pr_automerge.yml`。可並行：G（不碰 `weekly_news.yml`）。
-- [ ] [news][簡單] 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — 完成條件：`NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態。檔案：`src/components/admin/NewsDraftsAdmin.tsx`。可並行：H。注意：後台介面另有重做計畫，先確認不衝突。
-- [ ] [docs] 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程（逐語言生成、通知 PR） — 完成條件：兩份文件反映 §3 的管線、News 例外條款、暫停與回滾方式。檔案：`docs/architecture/admin.md`、`docs/architecture/news-automation.md`。需決定 1。最後做。
+- [ ] [news] N13 決定性驗證腳本 — 自動發布需要不靠模型的檢查 — 完成條件：新模組對草稿回報 pass / hold＋原因，涵蓋：連結白名單、無來源外 DOI、預印本警語、摘要純文字、公式分隔符成對、critic zh-TW 與 en 皆 pass 且存在；有 pytest。檔案：新檔 `scripts/processing/publish_gate.py`、`scripts/tests/test_publish_gate.py`。可並行：F。
+- [ ] [news] N14 發布腳本（在 Actions 內執行） — 目前發布邏輯只存在 Render 後端的核准端點 — 完成條件：新腳本讀指定草稿 → 用 `renderWeeklyBrief` 轉 HTML → upsert `content_news` → 以 `newsToTypeScript` 重寫 `src/data/news.ts` → 更新草稿狀態；同週已有已發布週報時以非零碼結束；產生的檔案少掉既有 slug 時以非零碼結束；有以假資料跑的測試（不連真的 Supabase）。檔案：新檔 `server/scripts/publishWeeklyDraft.ts`（或 `scripts/publish-news.ts`）＋測試。在「轉檔時保護公式」與「發布時改用 deepDiveSummary」之後。注意不可 import `server/src/github.ts`（缺 `GITHUB_TOKEN` 會在 import 時丟錯）。
+- [ ] [news] N15 `weekly_news.yml` 接上驗證 → 發布 → PR → 自動合併 → 觸發 deploy — 現在只開通知 PR，且 `GITHUB_TOKEN` 的合併不會觸發 `deploy.yml` — 完成條件：workflow 含 §4.1 的權限、concurrency、`NEWS_AUTOPUBLISH` 條件、`gh pr merge`、`gh workflow run deploy.yml`；舊的通知 PR 步驟已刪除；`force` 與 `draft-only` 不會進入發布步驟。以 `dry_run` 手動觸發驗證語法（由負責人觸發）。`NEWS_AUTOPUBLISH` 在 N01 與後台 A02（匯入現有 News）完成前不設為 `true`。檔案：`.github/workflows/weekly_news.yml`。在前兩項與「失敗時開 issue」之後。
+- [ ] [news] N16 被擋下時開 `news-review` issue — 草稿需要人看時要有訊號 — 完成條件：gate = hold 或自動發布關閉時開 issue，內容含週次、草稿 id、原因、`/admin` 連結。檔案：`.github/workflows/weekly_news.yml`。在上一項之後（同檔）。
+- [ ] [news] N17 後台核准的 News PR 自動合併並部署 — 核准後還要到 GitHub 再按一次（#69、#93 至今 open） — 完成條件：新 workflow 符合 §4.2；對只改 `src/data/news.ts` 的 `content/news-*` PR 會合併並觸發 deploy；改到其他檔案的 PR 不會被合併。檔案：新檔 `.github/workflows/news_pr_automerge.yml`。可並行：G（不碰 `weekly_news.yml`）。
+- [ ] [news][簡單] N18 核准按鈕送出後停用，避免連按 — #69/#70、#92/#93 都是相隔 1 分鐘的重複 PR — 完成條件：`NewsDraftsAdmin.tsx` 核准請求進行中按鈕為 `disabled`；`grep -n "disabled" src/components/admin/NewsDraftsAdmin.tsx` 可見對應狀態。檔案：`src/components/admin/NewsDraftsAdmin.tsx`。可並行：H。注意：與後台計畫 A10、A20 改同一個檔，排在它們之前做；若 A20 已開工就併入 A20。
+- [ ] [docs] N19 更新 `admin.md` 與 `news-automation.md` — 文件仍寫「由人合併」與舊流程（逐語言生成、通知 PR） — 完成條件：兩份文件反映 §3 的管線、News 例外條款、暫停與回滾方式。檔案：`docs/architecture/admin.md`、`docs/architecture/news-automation.md`。負責人已同意。最後做；與後台計畫 A06 改同一個檔，兩者依序。
 
-### 第 4 階段：清理（負責人操作，不需要執行者）
+### 第 4 階段：清理與 Digest（N20–N22 需要 GitHub 權限，由負責人或協調者操作）
 
-- [ ] [news] 關閉過期的通知 PR 與重複 PR — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 完成條件：這 6 個 PR 已關閉、對應分支已刪除。
-- [ ] [news] 決定 W35 草稿（08-24 產生、未核准）要不要補發 — 內容已是 4 個月前 — 完成條件：在 `/admin` 核准或拒絕。
-- [ ] [digest] 處理 20 個未合併的 digest PR — #84–#134 全部 open — 完成條件：依決定 4 處理。
+- [ ] [news] N20 關閉過期的通知 PR 與重複 PR — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 完成條件：這 6 個 PR 已關閉、對應分支已刪除。
+- [ ] [news] N21 決定 W35 草稿（08-24 產生、未核准）要不要補發 — 內容已是 4 個月前 — 完成條件：在 `/admin` 核准或拒絕。
+- [ ] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 完成條件：20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署。
+- [ ] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週就積了 20 個 — 完成條件：新 workflow 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併。檔案：新檔 `.github/workflows/digest_pr_automerge.yml`。可並行（不碰其他 workflow）。
 
 ### 並行建議
 
 - 可同時開工：A 組兩項、C（生成端）、D（後端轉檔）、E（網站端 KaTeX）、F（驗證腳本）、G（automerge workflow）、H（後台按鈕）。
 - 必須排隊：所有改 `.github/workflows/weekly_news.yml` 的項目（B）；所有改 `server/src/weeklyBrief.ts` 的項目；所有改 `scripts/generation/prompt.py` 的項目；所有改 `src/pages/NewsDetailPage.tsx` 的項目。
 - 第 3 階段的 workflow 接線要等發布腳本與驗證腳本都完成。
+- 跨計畫（2026-12-31 修訂）：N07 與後台 A19、A28、A29 都改 `server/src/routes/newsAutomation.ts`，依序；N18 與 A10、A20 都改 `NewsDraftsAdmin.tsx`，依序；N19 與 A06 都改 `admin.md`，依序。N23 是新檔，可隨時做。
 
 ---
 
