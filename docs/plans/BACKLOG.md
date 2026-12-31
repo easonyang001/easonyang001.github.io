@@ -108,7 +108,7 @@
 ### 第 0 階段：先讓排程活過來
 
 - [ ] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
-- [ ] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
+- [x] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
 - [ ] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過
 - [ ] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
 
