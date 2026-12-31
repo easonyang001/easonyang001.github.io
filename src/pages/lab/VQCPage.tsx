@@ -138,7 +138,7 @@ export default function VQCPage() {
 
           <div className="mt-6" data-lab-control="learning-rate">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">
+              <label htmlFor="vqc-learning-rate" className="font-mono text-mono-label uppercase text-text-muted">
                 Learning Rate
               </label>
               <span className="readout font-mono text-small text-text-primary">
@@ -146,6 +146,7 @@ export default function VQCPage() {
               </span>
             </div>
             <input
+              id="vqc-learning-rate"
               type="range"
               min={0.05}
               max={1}
@@ -158,10 +159,11 @@ export default function VQCPage() {
 
           <div className="mt-6">
             <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Epochs</label>
+              <label htmlFor="vqc-epochs" className="font-mono text-mono-label uppercase text-text-muted">Epochs</label>
               <span className="readout font-mono text-small text-text-primary">{maxEpochs}</span>
             </div>
             <input
+              id="vqc-epochs"
               type="range"
               min={10}
               max={200}
@@ -173,10 +175,11 @@ export default function VQCPage() {
           </div>
 
           <div className="mt-6">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="vqc-seed" className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
               Seed
             </label>
             <input
+              id="vqc-seed"
               type="number"
               value={seed}
               onChange={(e) => setSeed(Number(e.target.value) || 0)}

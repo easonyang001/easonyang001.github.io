@@ -58,6 +58,8 @@ export default function DecisionBoundary({ weights, layers, dataset }: DecisionB
       ref={canvasRef}
       width={CANVAS_SIZE}
       height={CANVAS_SIZE}
+      role="img"
+      aria-label="Decision boundary of the variational classifier: shading shows the predicted class-1 probability over the input plane, with the training points overlaid."
       className="w-full max-w-[420px] rounded-lg border border-border"
     />
   );
