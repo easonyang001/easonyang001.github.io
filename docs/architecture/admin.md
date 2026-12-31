@@ -147,20 +147,22 @@ PATCH  /api/news/drafts/:id/reject            退回
 開 PR 前會比對 slug（`server/src/publishGuard.ts`）：產生的檔案若會移除
 網站上現有的條目，回 409 並列出清單，不寫入任何資料。
 
-## 例外：通過檢查的每週 News 由 workflow 合併
+## 例外：News 由 workflow 合併
 
 負責人於 2026-12-31 同意（`docs/plans/2026-12-31-owner-decisions.md`）。
-範圍**僅限每週量子週報**：
+範圍**僅限 News**：
 
 - 通過 `scripts/processing/publish_gate.py` 全部檢查，且 repository variable
   `NEWS_AUTOPUBLISH` 為 `true` 時，workflow 開 PR 後自行合併並觸發部署。
-- 檢查沒過：草稿留著、開 issue，由人在 `/admin` 核准，PR 由人合併。
-- Projects、People、Publications 與手動編輯的 News，維持人工合併。
+- 檢查沒過：草稿留著、開 issue，由人在 `/admin` 核准。
+- 後台開的 News PR（核准週報，或在 News 內容按發布）：只改 `src/data/news.ts`、
+  沒有少掉既有條目且 build 通過時，workflow 合併並觸發部署；否則由人合併。
+- Projects、People、Publications 維持人工合併。
 - 仍然經由 PR，不直接推 `main`；只使用 Actions 內建的 `GITHUB_TOKEN`，
   不使用本文件的 PAT。
 
-接線在 `.github/workflows/weekly_news.yml`。後台核准的 News PR 自動合併（N17）
-尚未完成，仍由人合併。流程、repo 必要設定、暫停與回滾見
+接線在 `.github/workflows/weekly_news.yml` 與
+`.github/workflows/news_pr_automerge.yml`。流程、repo 必要設定、暫停與回滾見
 [news-automation.md](news-automation.md)。
 
 ## 支援的內容類型
@@ -233,7 +235,7 @@ Claude Code 在改動 admin 相關程式碼時必須遵守：
    任何將其傳送至前端、寫入回應、或記錄於 log 的程式碼皆不可接受。
 
 2. 所有 GitHub 寫入操作必須產生 PR，不得直接推送至 main。
-   PR 由人合併；唯一例外是通過檢查的每週 News（見「例外」一節）。
+   PR 由人合併；唯一例外是 News（見「例外」一節）。
 
 3. 所有 /api/content/* 端點必須驗證 JWT。
 

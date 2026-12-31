@@ -1,0 +1,250 @@
+name: news-pr-automerge
+
+# Last step of a manual approval in /admin: the backend opens a PR from
+# content/news-<timestamp>, and this merges it and deploys. Anything unexpected
+# leaves the PR open for a person. The weekly workflow uses news/publish-*
+# branches and merges those itself. See docs/architecture/news-automation.md.
+#
+# Why `pull_request` and not `pull_request_target`: the build executes the PR's
+# news.ts. Under pull_request_target that code could reach a write token; here
+# only `check` runs it, with a read-only token. `merge` has the write token, so
+# it never checks out the PR and decides from GitHub's API alone.
+# (Someone who can push branches here could edit this file in their PR, but
+# they already have write access to the repository.)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+
+# Per PR. Not the weekly-news group: GitHub keeps one waiting run per group and
+# cancels the others, so sharing it could drop a weekly run or an approved PR.
+concurrency:
+  group: news-pr-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  check:
+    # Not a fork, and opened with the backend's token, which belongs to the
+    # owner of the repository (server/src/github.ts).
+    if: >-
+      startsWith(github.head_ref, 'content/news-')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login == github.repository_owner
+      && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      reason: ${{ steps.guard.outputs.reason }}
+      base_blob: ${{ steps.guard.outputs.base_blob }}
+
+    steps:
+      # The default ref: the PR merged into main (first parent main, second
+      # parent the PR), so the build tests what main would become.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # Before anything from the PR is executed.
+      - name: Check branch, files and removed entries
+        id: guard
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fail() {
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+          [[ "$HEAD_REF" =~ ^content/news-[0-9]+$ ]] || fail "分支名稱不是後台產生的格式"
+          [ "$(git rev-parse HEAD^2)" = "$HEAD_SHA" ] || fail "取得的內容不是這個 PR 的最新版本"
+          changes=$(git diff --no-renames --name-status HEAD^1 HEAD)
+          [ "$changes" = $'M\tsrc/data/news.ts' ] || fail "變更的檔案不是只有 src/data/news.ts"
+
+          git show HEAD^1:src/data/news.ts > "$RUNNER_TEMP/main-news.ts"
+          # Same check as the backend; it reads the files without running them.
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { findRemovedSlugs } from "./server/src/publishGuard.ts";
+            const [before, after] = process.argv.slice(1).map((f) => readFileSync(f, "utf8"));
+            const removed = findRemovedSlugs(before, after);
+            if (removed.length > 0) {
+              console.log(removed.join("\n"));
+              process.exit(1);
+            }
+          ' "$RUNNER_TEMP/main-news.ts" src/data/news.ts || fail "會移除網站上現有的條目，或無法讀出條目清單"
+
+          echo "base_blob=$(git rev-parse HEAD^1:src/data/news.ts)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Both values are public: they end up in the site's bundle.
+      - name: Build
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+  # Never add a checkout, or anything else that runs the PR's code, to this job.
+  merge:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      reason: ${{ steps.merge.outputs.reason }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      PR: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Merge pull request
+        id: merge
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_BLOB: ${{ needs.check.outputs.base_blob }}
+        run: |
+          fail() {
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 1
+          }
+
+          # Asked again here because `check` shared its machine with PR code.
+          files=$(gh api "repos/$GH_REPO/pulls/$PR/files?per_page=100" --jq '.[] | .status + " " + .filename')
+          [ "$files" = "modified src/data/news.ts" ] || fail "變更的檔案不是只有 src/data/news.ts"
+
+          # Every admin PR holds the whole list, so the newest one includes the
+          # older ones. Merging an older one first would make it conflict.
+          newer=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
+            [.[] | select(.number > (env.PR | tonumber)
+                          and .head.repo.full_name == env.GH_REPO
+                          and .user.login == env.OWNER
+                          and (.draft | not)
+                          and (.head.ref | test("^content/news-[0-9]+$")))
+                 | .number] | max // empty')
+          if [ -n "$newer" ]; then
+            gh pr comment "$PR" --body "較新的 #${newer} 已包含後台的完整內容，所以這個 PR 不自動合併。#${newer} 合併後，若這裡的變更都已上線，本 PR 會自動關閉。"
+            echo "由較新的 #${newer} 取代，未合併" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Otherwise the merged file would not be the one that was built.
+          blob=$(gh api "repos/$GH_REPO/contents/src/data/news.ts?ref=main" --jq .sha)
+          [ "$blob" = "$BASE_BLOB" ] || fail "檢查期間 main 的 news.ts 已更新，這個版本沒有測試過"
+
+          for attempt in 1 2 3 4 5; do
+            # Refuses if anything was pushed after the checks.
+            gh pr merge "$PR" --squash --delete-branch --match-head-commit "$HEAD_SHA" || true
+            if [ "$(gh pr view "$PR" --json state --jq .state)" = "MERGED" ]; then
+              echo "merged=true" >> "$GITHUB_OUTPUT"
+              echo "已合併 PR #${PR}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          fail "GitHub 拒絕合併：可能與 main 衝突、PR 有新的 commit，或 main 的分支規則不允許"
+
+      # Pressing approve twice opens two PRs. An older one is closed only if
+      # every line it adds is now on main and every line it removes is gone.
+      - name: Close older pull requests that are already live
+        if: steps.merge.outputs.merged == 'true'
+        continue-on-error: true
+        run: |
+          news_at() {
+            gh api "repos/$GH_REPO/contents/src/data/news.ts?ref=$1" -H "Accept: application/vnd.github.raw+json"
+          }
+          cd "$RUNNER_TEMP"
+          merged=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
+          news_at "$merged" > live.ts
+          older=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '
+            .[] | select(.number < (env.PR | tonumber)
+                         and .head.repo.full_name == env.GH_REPO
+                         and .user.login == env.OWNER
+                         and (.head.ref | test("^content/news-[0-9]+$")))
+                | "\(.number) \(.base.sha) \(.head.sha)"')
+          while read -r number base head; do
+            [ -n "$number" ] || continue
+            files=$(gh api "repos/$GH_REPO/pulls/$number/files?per_page=100" --jq '.[] | .status + " " + .filename')
+            [ "$files" = "modified src/data/news.ts" ] || continue
+            news_at "$base" > base.ts
+            news_at "$head" > head.ts
+            if awk '
+              FILENAME == "live.ts" { live[$0]; next }
+              FILENAME == "head.ts" { head[$0]; if (!($0 in live)) missing = 1; next }
+              !($0 in head) && ($0 in live) { missing = 1 }
+              END { exit missing }
+            ' live.ts head.ts base.ts; then
+              gh pr close "$number" --delete-branch --comment "這裡的變更都已隨 #${PR} 上線，所以關閉這個重複的 PR。"
+            else
+              echo "::notice::PR #${number} still has changes that are not live; left open"
+            fi
+          done <<< "$older"
+
+  # A merge made with GITHUB_TOKEN does not start deploy.yml, so start it here.
+  # Its own job, so that "Re-run failed jobs" repeats only this.
+  deploy:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+
+    steps:
+      - name: Trigger deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --ref main
+
+  # A job that ran out of time counts as cancelled, so failure() would miss it.
+  report:
+    needs: [check, merge, deploy]
+    if: >-
+      !cancelled()
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          MERGED: ${{ needs.merge.outputs.merged }}
+          CHECK: ${{ needs.check.result }}
+          REASON: ${{ needs.check.outputs.reason || needs.merge.outputs.reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$MERGED" = "true" ]; then
+            body="已合併，但沒有完成部署。請到執行紀錄按「Re-run failed jobs」。"
+          else
+            if [ -z "$REASON" ]; then
+              if [ "$CHECK" = "success" ]; then REASON="合併步驟失敗"; else REASON="安裝或網站 build 失敗"; fi
+            fi
+            body="沒有自動合併：${REASON}。PR 保持開啟，請人工檢視後合併，或關閉它並到 /admin 重新發布。"
+          fi
+          gh pr comment "$PR" --body "${body}"$'\n\n'"執行紀錄：${RUN_URL}"

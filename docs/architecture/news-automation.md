@@ -17,7 +17,7 @@ weekly_news.yml（排程 + 手動觸發）
             → 草稿維持 draft，開 issue → 人到 /admin 核准
 ```
 
-「News 週報通過檢查可由 workflow 合併」是唯一的人工合併例外，條款寫在
+人工合併的例外只限 News（通過檢查的週報，以及後台核准的 News PR），條款寫在
 `docs/architecture/admin.md`。
 
 ## 2. 產生草稿（`scripts/generate_news.py`）
@@ -154,11 +154,35 @@ TeX 先以佔位符保護再交給 `marked`，消毒前放回。
 1. 到 `/admin` 開草稿，看 critic 報告，修改標題或內容。
 2. 按核准（`PATCH /api/news/drafts/:id/approve`）：後端寫入 `content_news`
    並開 `content/news-*` PR。核准會移除既有條目時回 409，不寫入任何資料。
-3. 在 GitHub 檢視並合併 PR，觸發部署。
+3. `news_pr_automerge.yml` 檢查並合併該 PR，觸發部署（見下）。沒有自動合併時，
+   PR 上會有留言說明原因，由人到 GitHub 處理。
 4. 關閉該週的 `news-review` issue。
 
 人工核准不會跑 `publish_gate.py`，審核者自行負責上述規則。
-後台核准開的 PR 自動合併是另一個項目（N17），尚未完成，目前仍由人合併。
+
+### 後台 PR 自動合併（`.github/workflows/news_pr_automerge.yml`）
+
+後台的核准就是人工把關，所以 PR 不必再到 GitHub 按一次。在 `/admin` 的 News
+內容按發布所開的 PR 也適用。與 `NEWS_AUTOPUBLISH` 無關；要暫停就在 GitHub →
+Actions 停用 `news-pr-automerge`。
+
+以下全部成立才合併（squash），否則 PR 保持開啟：
+
+- 分支是同一個 repo 的 `content/news-<數字>`，不是 fork 或 draft
+- PR 作者是 repo 擁有者（後端 PAT 的帳號；PAT 改用其他帳號時要一併修改）
+- 只修改 `src/data/news.ts`，且沒有少掉 `main` 既有的條目
+- 合併後的內容通過 `npm ci`、`npm run build`
+- 檢查期間 `main` 的 `news.ts` 與該 PR 都沒有再變更
+
+另有較新的後台 News PR 開啟時，只合併最新的那個；較舊的 PR 若變更都已上線，
+會自動關閉。
+
+觸發用 `pull_request`，不用 `pull_request_target`：build 會執行 PR 裡的程式碼，
+只在唯讀權限的 `check` job 進行；有寫入權限的 `merge` job 不 checkout PR，只看
+GitHub API。
+
+限制：一開啟就與 `main` 衝突的 PR，GitHub 不會執行這個 workflow，也不會有留言；
+workflow 上線前已開啟的 PR 也不會被處理。兩者都由人處理。
 
 ## 5. 網站端顯示
 
