@@ -8,6 +8,14 @@ import { dedupeNewsByTitle } from "../lib/news/dedupe.ts";
 
 const listedNews = dedupeNewsByTitle(news);
 
+const MIN_SUMMARY_LENGTH = 20;
+const BARE_WEEK_LABEL = /^[^\s]{0,12}\s?[（(]\d{4}-W\d{2}[）)]$/;
+
+function listSummary(summary: string): string | null {
+  const text = toPlainText(summary);
+  return text.length < MIN_SUMMARY_LENGTH || BARE_WEEK_LABEL.test(text) ? null : text;
+}
+
 export default function NewsPage() {
   const [query, setQuery] = useState("");
 
@@ -50,41 +58,44 @@ export default function NewsPage() {
         <EmptyState title="No matches" description="Try a different search term." />
       ) : (
         <div className="border-l border-border pl-8">
-          {filtered.map((item) => (
-            <div key={item.slug} className="mb-8 last:mb-0">
-              <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
-                <time>
-                  {new Date(item.date).toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </time>
-                <span>&middot;</span>
-                <span className="text-accent">{item.category}</span>
-              </div>
-              <h2 className="mt-1 text-h3 text-text-primary">
-                {item.content ? (
-                  <Link to={`/news/${item.slug}`} className="transition-colors hover:text-accent">
-                    {item.title}
-                  </Link>
-                ) : (
-                  item.title
+          {filtered.map((item) => {
+            const summary = listSummary(item.summary);
+            return (
+              <div key={item.slug} className="mb-8 last:mb-0">
+                <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
+                  <time>
+                    {new Date(item.date).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </time>
+                  <span>&middot;</span>
+                  <span className="text-accent">{item.category}</span>
+                </div>
+                <h2 className="mt-1 text-h3 text-text-primary">
+                  {item.content ? (
+                    <Link to={`/news/${item.slug}`} className="transition-colors hover:text-accent">
+                      {item.title}
+                    </Link>
+                  ) : (
+                    item.title
+                  )}
+                </h2>
+                {summary && (
+                  <p className="mt-2 line-clamp-3 text-small text-text-secondary">{summary}</p>
                 )}
-              </h2>
-              <p className="mt-2 line-clamp-3 text-small text-text-secondary">
-                {toPlainText(item.summary)}
-              </p>
-              {item.content && (
-                <Link
-                  to={`/news/${item.slug}`}
-                  className="mt-3 inline-block text-small font-medium text-accent transition-colors hover:text-accent-hover"
-                >
-                  Read article &rarr;
-                </Link>
-              )}
-            </div>
-          ))}
+                {item.content && (
+                  <Link
+                    to={`/news/${item.slug}`}
+                    className="mt-3 inline-block text-small font-medium text-accent transition-colors hover:text-accent-hover"
+                  >
+                    Read article &rarr;
+                  </Link>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </ListPageLayout>
