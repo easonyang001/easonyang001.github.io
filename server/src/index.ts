@@ -25,6 +25,8 @@ app.use(
         callback(new Error("Not allowed by CORS"));
       }
     },
+    // Otherwise the login page cannot tell how long a rate limit lasts.
+    exposedHeaders: ["Retry-After"],
   })
 );
 app.use((_req, res, next) => {
@@ -55,6 +57,6 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 };
 app.use(errorHandler);
 
-app.listen(port, () => {
+export const server = app.listen(port, () => {
   console.log(`mrama-admin-server listening on port ${port}`);
 });
