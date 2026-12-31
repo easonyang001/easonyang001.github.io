@@ -151,6 +151,17 @@ function expectNothingWritten() {
   expect(pulls).toBe(0);
 }
 
+/** A weekly brief draft; `extra` is added to every translation. */
+function briefDraft(extra: Record<string, unknown> = {}) {
+  const sections = { weeklyNews: "News", selectedPapers: "Papers", literatureDeepDive: "First paragraph.\n\nSecond." };
+  const translation = { title: "Brief", summary: "Brief summary", sections, ...extra };
+  return JSON.stringify({
+    format: "mrama-weekly-brief-v1",
+    contentType: "markdown",
+    translations: { "zh-TW": translation, en: translation, fr: translation },
+  });
+}
+
 describe("PATCH /drafts/:id/approve", () => {
   it("publishes when nothing on main is removed", async () => {
     onMain("live");
@@ -161,16 +172,37 @@ describe("PATCH /drafts/:id/approve", () => {
 
   it("publishes the weekly brief and its deep dive, matching what is saved", async () => {
     onMain("live");
-    const sections = { weeklyNews: "News", selectedPapers: "Papers", literatureDeepDive: "Deep dive" };
-    const translation = { title: "Brief", summary: "Brief summary", sections };
-    draft.content_md = JSON.stringify({
-      format: "mrama-weekly-brief-v1",
-      contentType: "markdown",
-      translations: { "zh-TW": translation, en: translation, fr: translation },
-    });
+    draft.content_md = briefDraft();
     expect((await approve()).status).toBe(200);
     expect(extractSlugs(committed ?? "")).toEqual([DEEP_DIVE, WEEKLY, "live"]);
     expect(committed).toBe(newsToTypeScript(rows.filter((r) => r.status === "published")));
+  });
+
+  it.each([
+    ["uses deepDiveSummary for the deep dive", { deepDiveSummary: " Why it matters. " }, "Why it matters."],
+    ["falls back to the weekly summary without deepDiveSummary", {}, "Brief summary"],
+  ])("%s", async (_name, extra, expected) => {
+    onMain("live");
+    draft.content_md = briefDraft(extra);
+    expect((await approve()).status).toBe(200);
+    const saved = (slug: string) => rows.find((r) => r.news_id === slug);
+    expect(saved(DEEP_DIVE)?.summary).toBe(expected);
+    expect(saved(DEEP_DIVE)?.content).toContain("First paragraph.");
+    expect(saved(WEEKLY)?.summary).toBe("Brief summary");
+    expect(saved(WEEKLY)?.content).not.toContain("deepDiveSummary");
+  });
+
+  it.each([
+    ["empty", " "],
+    ["too long", "x".repeat(501)],
+    ["not text", 1],
+  ])("refuses a deepDiveSummary that is %s", async (_name, deepDiveSummary) => {
+    onMain("live");
+    draft.content_md = briefDraft({ deepDiveSummary });
+    const res = await approve();
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("deepDiveSummary");
+    expectNothingWritten();
   });
 
   it("replaces the entry left by an earlier failed attempt", async () => {

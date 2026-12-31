@@ -11,6 +11,10 @@ type Section = (typeof SECTIONS)[number];
 interface Translation {
   title: string;
   summary: string;
+  // Plain-text introduction for the standalone deep-dive entry. Optional:
+  // older drafts don't have it. Only read at publish time, so
+  // renderWeeklyBrief leaves it out of the published brief.
+  deepDiveSummary?: string;
   sections: Record<Section, string>;
   // Optional, not part of `Section`/`SECTIONS`: added after brief-format
   // articles were already published, so it must stay optional or those
@@ -55,6 +59,9 @@ export function parseWeeklyBrief(raw: string): WeeklyBrief | null {
     const translation = value.translations[language];
     if (!isRecord(translation) || !isTextWithin(translation.title, 200) || !isTextWithin(translation.summary, 500)) {
       throw new Error(`Weekly brief ${language} title or summary is missing`);
+    }
+    if (translation.deepDiveSummary !== undefined && !isTextWithin(translation.deepDiveSummary, 500)) {
+      throw new Error(`Weekly brief ${language}.deepDiveSummary must be 1-500 characters when present`);
     }
     if (!isRecord(translation.sections)) throw new Error(`Weekly brief ${language} sections are missing`);
     for (const section of SECTIONS) {

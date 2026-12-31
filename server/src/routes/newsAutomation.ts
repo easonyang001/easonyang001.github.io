@@ -214,10 +214,8 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
 
       deepDive = {
         title: `論文精讀｜${primary.title}`.slice(0, TITLE_MAX_CHARS),
-        summary: extractSummary(brief.translations["zh-TW"].sections.literatureDeepDive, primary.summary).slice(
-          0,
-          SUMMARY_MAX_CHARS
-        ),
+        // From the draft: renderWeeklyBrief doesn't carry this field over.
+        summary: brief.translations["zh-TW"].deepDiveSummary?.trim() ?? summary,
         content: primary.sections.literatureDeepDive,
       };
     } else {
