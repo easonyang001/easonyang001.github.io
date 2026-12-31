@@ -31,6 +31,7 @@
 - [ ] [lab][簡單] `LabNarrative` 進度列移除 `backdrop-blur` 與陰影 — `src/components/LabNarrative.tsx:227` 用 `bg-background/95 backdrop-blur shadow-[…]`，95% 不透明下 blur 沒有效果（8 個工具頁共用；此項只讀過程式碼，尚未在工具頁上量測） — 改為 `bg-background border border-border`；工具頁 header 以外沒有 `backdrop-filter`
 - [ ] [global] `glass-card` 改名為 `surface-card` — 這個 class 實際只是 `border + surface`，沒有任何 blur，名稱會誤導（上一版 backlog 就因此誤判）；全站 28 處 — 純改名，畫面無差異，`grep glass-card src` 為 0
 - [ ] [layout] 桌機版列表頁標題被 header 蓋住約 8px — 1440 寬時 `/lab`、`/publications`、`/news` 的 header 底緣 137px、`h1` 頂緣 129px（commit 4f695ea 量到） — 1440 下三頁 `h1` 頂緣 ≥ header 底緣 + 24px；手機版與首頁不變
+- [ ] [publications][簡單] 年份分組框圓角改為 8px — `/publications` 年份分組框用 `rounded-2xl`（16px），CLAUDE.md 卡片/面板只用 8px（commit 0e3df1d 回報） — `/publications` 上 header 以外沒有圓角 > 8px 的卡片或面板
 
 ## C. 規劃
 
