@@ -129,7 +129,7 @@
 
 - [x] [news] N10 詳細頁用 KaTeX 渲染公式（延遲載入） — 3 處 `$…$` 以原始碼顯示（例：`/news/weekly-quantum-news-2026-w33-31a07596` 的 `$p \geq 2$`）；負責人已同意用 KaTeX — 該頁 `document.querySelectorAll('.katex').length >= 1` 且頁面文字不含 `\geq`；`/news` 列表頁與無公式文章的 network 沒有 katex chunk；390px 無水平捲動；渲染在 `sanitizeRichText` 之後，不放寬消毒白名單（`package.json`、新檔 `src/lib/renderMath.ts`、`src/pages/NewsDetailPage.tsx`）
 - [x] [news] N11 詳細頁摘要與正文開頭相同時不顯示摘要 — 3 筆精讀同一段出現兩次（`NewsDetailPage.tsx:80`） — 三個 `weekly-quantum-paper-deep-dive-*` 頁面的導言段不存在或不等於正文第一段；其他文章的摘要照常顯示（在 N10 之後，同檔）
-- [ ] [news][簡單] N12 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — `npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`（`scripts/prerender.mjs`；在 N10 之後）
+- [x] [news][簡單] N12 預渲染等公式完成再擷取 — 否則靜態 HTML 仍是原始 TeX — `npm run build` 後 `dist/news/weekly-quantum-news-2026-w33-31a07596/index.html` 含 `class="katex"`（`scripts/prerender.mjs`；在 N10 之後）
 
 ### 第 3 階段：自動發布
 
