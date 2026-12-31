@@ -9,6 +9,7 @@ import {
   PUBLISHING,
   type AdminNavItem,
 } from "../../../lib/admin/routes.ts";
+import { EXPIRY_NOTICE_MINUTES, formatMinutesLeft, useSessionMinutesLeft } from "../../../lib/admin/session.ts";
 import ErrorBoundary from "../../ErrorBoundary.tsx";
 import Button from "./Button.tsx";
 import { FOCUS_RING } from "./fieldContext.ts";
@@ -32,8 +33,15 @@ function NavItem({ to, label }: AdminNavItem) {
   );
 }
 
+interface AdminShellProps {
+  token: string;
+  onLogout: () => void;
+  children: ReactNode;
+}
+
 /** The signed-in admin frame: sidebar from 1024px up, top bar with a menu below that. */
-export default function AdminShell({ onLogout, children }: { onLogout: () => void; children: ReactNode }) {
+export default function AdminShell({ token, onLogout, children }: AdminShellProps) {
+  const minutesLeft = useSessionMinutesLeft(token);
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -109,6 +117,9 @@ export default function AdminShell({ onLogout, children }: { onLogout: () => voi
             </ul>
           </nav>
           <div className="border-t border-border pt-4 lg:mt-auto">
+            {minutesLeft !== null && (
+              <p className="px-3 pb-3 text-small text-text-secondary">{formatMinutesLeft(minutesLeft)}</p>
+            )}
             <Button variant="secondary" onClick={onLogout} className="w-full">
               登出
             </Button>
@@ -118,6 +129,19 @@ export default function AdminShell({ onLogout, children }: { onLogout: () => voi
 
       <main ref={main} id="admin-main" tabIndex={-1} className="min-w-0 px-6 py-8 outline-none lg:px-12 lg:py-12">
         <div className="max-w-[960px]">
+          {/* Sticky, so it is seen from the middle of a long form. No countdown: it would be read out every minute. */}
+          {minutesLeft !== null && minutesLeft <= EXPIRY_NOTICE_MINUTES && (
+            <div className="sticky top-4 z-10 mb-8">
+              <InlineAlert
+                tone="warning"
+                title={
+                  minutesLeft > 0
+                    ? `工作階段將於 ${EXPIRY_NOTICE_MINUTES} 分鐘內到期，請先儲存`
+                    : "工作階段已到期，下次儲存或載入時會請你重新登入"
+                }
+              />
+            </div>
+          )}
           {/* Keyed so an error, or one page's state, never carries over to the next page. */}
           <ErrorBoundary
             key={pathname}

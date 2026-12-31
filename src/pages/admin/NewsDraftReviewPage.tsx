@@ -114,7 +114,8 @@ export default function NewsDraftReviewPage() {
     return () => {
       current = false;
     };
-  }, [token, id]);
+    // Not keyed on token: loading again after a re-login would overwrite unsaved edits.
+  }, [id]);
 
   const saveEdits = async () => {
     setSaving(true);

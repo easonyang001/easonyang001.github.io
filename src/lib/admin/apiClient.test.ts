@@ -142,12 +142,40 @@ describe("401 handling", () => {
     const error = await failure(deleteImageFile("tok", "news/a.png"));
     expect(error.isUnauthorized).toBe(true);
     expect(error.message).toBe("登入已到期，請重新登入");
-    expect(handler).toHaveBeenCalledExactlyOnceWith(error);
+    expect(handler).toHaveBeenCalledExactlyOnceWith(error, "tok");
 
     unregister();
     reply(401, { error: "Invalid or expired token" });
     await failure(deleteImageFile("tok", "news/a.png"));
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the same request once more with the token the handler gives", async () => {
+    const handler = vi.fn().mockResolvedValue("new");
+    const unregister = onUnauthorized(handler);
+    const send = () => adminRequest("/x", { method: "PUT", token: "old", json: { title: "[SAMPLE]" } });
+    const sent = () =>
+      fetchMock.mock.calls.map(([, init]) => [init!.method, (init!.headers as Record<string, string>).Authorization, init!.body]);
+
+    reply(401, { error: "Invalid or expired token" });
+    reply(200, { ok: true });
+    await expect(send()).resolves.toEqual({ ok: true });
+    const body = '{"title":"[SAMPLE]"}';
+    expect(sent()).toEqual([["PUT", "Bearer old", body], ["PUT", "Bearer new", body]]);
+
+    reply(401, { error: "Invalid or expired token" });
+    reply(401, { error: "Invalid or expired token" });
+    expect((await failure(send())).isUnauthorized).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(handler).toHaveBeenCalledTimes(2);
+    unregister();
+  });
+
+  it("does not call a session invalid when the backend gives no answer", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect((await failure(verifySession("tok"))).isNetworkError).toBe(true);
+    reply(502);
+    expect((await failure(verifySession("tok"))).status).toBe(502);
   });
 
   it("stays quiet for other errors, a wrong password and the initial session check", async () => {

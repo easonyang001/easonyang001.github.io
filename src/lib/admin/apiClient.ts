@@ -60,7 +60,8 @@ export interface AdminRequestOptions {
   skipUnauthorizedHandler?: boolean;
 }
 
-type UnauthorizedHandler = (error: AdminApiError) => void;
+/** Resolves with a new token to send the refused request again, or null to let it fail. */
+type UnauthorizedHandler = (error: AdminApiError, rejectedToken?: string) => Promise<string | null>;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
@@ -216,7 +217,11 @@ export async function adminRequest<T = void>(path: string, options: AdminRequest
 
   if (!response.ok) {
     const error = toApiError(response, body);
-    if (error.isUnauthorized && !skipUnauthorizedHandler) unauthorizedHandler?.(error);
+    if (error.isUnauthorized && !skipUnauthorizedHandler) {
+      // A 401 is refused before the backend does anything, so sending it again is safe.
+      const newToken = await unauthorizedHandler?.(error, token);
+      if (newToken) return adminRequest<T>(path, { ...options, token: newToken, skipUnauthorizedHandler: true });
+    }
     throw error;
   }
   if (!isJson) {

@@ -1,5 +1,8 @@
 import { Outlet, Route, Routes, useLocation } from "react-router-dom";
 import AdminShell from "../../components/admin/ui/AdminShell.tsx";
+import Button from "../../components/admin/ui/Button.tsx";
+import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
+import ReauthDialog from "../../components/admin/ui/ReauthDialog.tsx";
 import { adminPageTitle } from "../../lib/admin/routes.ts";
 import { useAuth } from "../../lib/auth/useAuth.ts";
 import { useSeo } from "../../lib/seo/useSeo.ts";
@@ -19,9 +22,19 @@ function RequireAuth({ auth }: { auth: AdminAuth }) {
     return <Redirect to="/admin/login" from={pathname + search} />;
   }
   return (
-    <AdminShell onLogout={auth.logout}>
-      <Outlet context={{ token: auth.token } satisfies AdminSession} />
-    </AdminShell>
+    <>
+      <AdminShell token={auth.token} onLogout={auth.logout}>
+        <Outlet context={{ token: auth.token } satisfies AdminSession} />
+      </AdminShell>
+      {auth.reauthRequired && (
+        <ReauthDialog
+          error={auth.error}
+          onLogin={auth.login}
+          onDismiss={auth.dismissReauth}
+          onLeave={auth.abandonSession}
+        />
+      )}
+    </>
   );
 }
 
@@ -38,6 +51,20 @@ export default function AdminApp() {
         <p role="status" className="text-small text-text-secondary">
           正在確認登入狀態…
         </p>
+      </main>
+    );
+  }
+
+  if (auth.status === "unverified") {
+    return (
+      <main className="mx-auto min-h-screen w-full max-w-md px-6 py-12 md:py-24">
+        <h1 className="text-h3 text-text-primary">無法確認登入狀態</h1>
+        <div className="mt-8 space-y-6">
+          <InlineAlert title={auth.error?.message}>你仍保持登入，連線恢復後按「重試」即可繼續。</InlineAlert>
+          <Button autoFocus onClick={() => void auth.checkSession()}>
+            重試
+          </Button>
+        </div>
       </main>
     );
   }

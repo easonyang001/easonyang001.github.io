@@ -45,7 +45,8 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
     return () => {
       current = false;
     };
-  }, [token, config.key, id]);
+    // Not keyed on token: loading again after a re-login would overwrite unsaved edits.
+  }, [config.key, id]);
 
   const listPath = `/admin/content/${config.key}`;
   const backToList = () => navigate(listPath);
