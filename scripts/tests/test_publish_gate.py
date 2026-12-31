@@ -264,6 +264,52 @@ def test_balanced_math_code_and_amounts_pass(translations, text):
     assert _codes_with_text(translations, text) == []
 
 
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize(
+    ("formula", "code"),
+    [
+        ("$E_{\text{min}}$", "U+0009"),
+        ("$\theta$", "U+0009"),
+        ("$\frac{a}{b}$", "U+000C"),
+        ("$\beta$", "U+0008"),
+        ("$\\langle H \rangle$", "U+000D"),
+        ("$x \neq y$", "U+000A"),
+        ("$\nu$", "U+000A"),
+        ("$a\x01$", "U+0001"),
+        ("$$\n\text{x}\n$$", "U+0009"),
+        ("$$\\langle H \rangle$$", "U+000D"),
+        ("\\(a \times b\\)", "U+0009"),
+        ("\\[a \times b\\]", "U+0009"),
+    ],
+)
+def test_holds_control_characters_in_a_formula(translations, language, formula, code):
+    translations[language]["sections"]["weeklyNews"] = f"Good $x$, then {formula} here."
+    reasons = [
+        reason
+        for reason in evaluate_draft(_draft(translations), WEEKS)["reasons"]
+        if reason["code"] == "math_control_character"
+    ]
+    assert [reason["where"] for reason in reasons] == [f"{language}.sections.weeklyNews"]
+    assert code in reasons[0]["message"]
+    assert json.dumps(formula, ensure_ascii=False) in reasons[0]["message"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"$E_{\text{min}} \neq \theta$ and \(\langle H \rangle\)",
+        "$$\na\n$$",
+        "$$\r\na\r\n$$",
+        "\\[\na\n\\]",
+        "Cell\tone\n$x$\nnext\tline $y$\tend",
+        "`$a\tb$`",
+        "```\n$a\tb$\n```",
+    ],
+)
+def test_whitespace_outside_inline_formulas_passes(translations, text):
+    assert _codes_with_text(translations, text) == []
+
+
 @pytest.mark.parametrize("language", ["zh-TW", "en"])
 @pytest.mark.parametrize(
     ("report", "code"),

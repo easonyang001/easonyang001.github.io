@@ -78,6 +78,13 @@ _CODE_OR_TEX = re.compile(
     r"|\\(?P<escaped>[^\n])",
     re.MULTILINE,
 )
+# Left behind when a model does not escape TeX backslashes in its JSON:
+# "\text" is read as TAB + "ext", "\rangle" as CR + "angle". A line break is
+# normal in display math; inline math has no reason to contain one.
+_CONTROL_IN_DISPLAY = re.compile(r"[\x00-\x09\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)")
+_CONTROL_IN_INLINE = re.compile(r"[\x00-\x1f\x7f]")
+# "$" + TAB + "heta$" does not count as a formula because of the whitespace.
+_BROKEN_OPENING = re.compile(r"(?<=(?<!\$)\$)[\t\n\r\f](?=[A-Za-z])")
 # "$5 million" is an amount; "$2^n" is a formula missing its closing "$".
 _AMOUNT = re.compile(
     r"\$\s?\d+(?:[.,]\d+)*(?:\s?(?:[KMBT]|bn|mn|tn)\b)?(?!\d|[.,]\d|[A-Za-z]|\s*[\^\\{}_=+*])",
@@ -246,6 +253,21 @@ def _check_translations(translations: dict) -> list[dict]:
     return reasons
 
 
+def _find_control_characters(text: str) -> list[tuple[str, str]]:
+    """Return each formula that contains control characters, with their codes."""
+    found = []
+    for match in _CODE_OR_TEX.finditer(_BROKEN_OPENING.sub("\ufffd", text)):
+        if match["fence"] or match["ticks"] or match["escaped"]:
+            continue
+        formula = text[match.start():match.end()]
+        is_display = formula.startswith(("$$", "\\["))
+        controls = (_CONTROL_IN_DISPLAY if is_display else _CONTROL_IN_INLINE).findall(formula)
+        if controls:
+            codes = ", ".join(f"U+{ord(control):04X}" for control in dict.fromkeys(controls))
+            found.append((json.dumps(formula, ensure_ascii=False), codes))
+    return found
+
+
 def _has_unbalanced_math(text: str) -> bool:
     stray_delimiter = False
 
@@ -263,6 +285,14 @@ def _check_math(texts: list[tuple[str, str]]) -> list[dict]:
         _reason("math_unbalanced", where, "公式分隔符沒有成對（$、$$、\\( \\)、\\[ \\]）")
         for where, text in texts
         if _has_unbalanced_math(text)
+    ]
+
+
+def _check_math_characters(texts: list[tuple[str, str]]) -> list[dict]:
+    return [
+        _reason("math_control_character", where, f"公式含有控制字元（{codes}），可能是反斜線沒有跳脫：{formula}")
+        for where, text in texts
+        for formula, codes in _find_control_characters(text)
     ]
 
 
@@ -344,6 +374,7 @@ def evaluate_draft(draft: dict, published_weeks: Iterable[str] | None = None) ->
         reasons += _check_dois(texts, sources)
         reasons += _check_disclaimers(translations, sources)
         reasons += _check_math(texts)
+        reasons += _check_math_characters(texts)
     reasons += _check_sample(draft, texts)
     reasons += _check_critic(draft.get("qa_report"))
 
