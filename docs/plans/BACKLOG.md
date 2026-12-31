@@ -146,7 +146,7 @@
 - [ ] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
 - [ ] [news] N21 決定 W35 草稿要不要補發（負責人操作） — 08-24 產生、未核准，內容已是 4 個月前 — 在 `/admin` 核准或拒絕
 - [ ] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
-- [ ] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週積了 20 個 — 新檔 `.github/workflows/digest_pr_automerge.yml` 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併
+- [x] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週積了 20 個 — 新檔 `.github/workflows/digest_pr_automerge.yml` 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 
 **並行分組（E）**
 
