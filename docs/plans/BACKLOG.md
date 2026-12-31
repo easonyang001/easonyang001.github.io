@@ -50,10 +50,10 @@
 ### 階段 0：基礎
 
 - [x] [lab] L01 建立路徑資料與進度模組 — 工具頁 `main` 內量到 0 個連往其他 `/lab` 頁的連結，順序資訊不存在 — 新增 `src/data/labPath.ts`（五站、順序、上下一步、只含實際存在的研究連結）與 `src/lib/lab/progress.ts` + 測試；沿用 `mrama.lab.<slug>.progress` 鍵；測試涵蓋每個已發佈工具都有站別、上下一步不成環
-- [ ] [lab][簡單] L02 建立 Lab 資料色別名 — `accent2` 在 7 個 Lab 檔案被當資料色，規範只允許全站一處 — 新增 `src/lib/viz/labPalette.ts`，匯出計畫 4.2 表列的五個語意色，值全部取自現有 token；檔內不出現 `#D946EF`
+- [x] [lab][簡單] L02 建立 Lab 資料色別名 — `accent2` 在 7 個 Lab 檔案被當資料色，規範只允許全站一處 — 新增 `src/lib/viz/labPalette.ts`，匯出計畫 4.2 表列的五個語意色，值全部取自現有 token；檔內不出現 `#D946EF`
 - [ ] [lab] L03 把八份任務設定搬到 `src/data/labNarratives/` — `LabNarrative.tsx` 1136 行裡有 450 行是文案，違反「內容放 `src/data/`」，也讓八個工具項目會改到同一個檔案 — 每個工具一個檔；`LabNarrative.tsx` 保留同名 re-export，八個頁面檔不用動；`LabNarrative.test.ts` 通過；渲染文字不變
 - [x] [lab] L04 建立 Stage 容器與時鐘 — 各工具各自處理尺寸、動畫與減少動態，行為不一致 — 新增 `src/components/lab/stage/` 的 `LabStage`、`useStageClock`、`WebGLGate`；單元測試涵蓋時鐘的播放 / 暫停 / 逐步，以及減少動態下不啟動 rAF
-- [ ] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `src/components/lab/controls/` 的 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
+- [x] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `src/components/lab/controls/` 的 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
 - [ ] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 計畫第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、大廳外殼與場景 chunk、各 Lab chunk 大小，超出預算時以非零碼結束；尚不存在的 chunk 略過；目前的建置能通過
 - [ ] [lab] L26 把 LAB01 場景拆到 `src/components/lab/lobby/`（行為不變） — `Lab01FirstPersonPage.tsx` 是 3220 行單檔，場景、站點資料、HUD 與頁面外框綁在一起，`/lab` 無法重用 — 場景、站點資料、HUD 各自成檔；頁面檔只剩外框與掛載（≤ 300 行）；`/lab/lab01-first-person` 行為與拆分前相同（五個站點都能互動、pointer lock 進出正常）；three chunk 沒有變大；純搬移，不改視覺
 - [ ] [lab] L07 建立 LabShell 並以 Annealing 試點 — 首屏被標題與任務卡佔滿，圖在第二屏；`h1` 在部分工具頁被 header 蓋住 8px — 新增 `LabShell`、`LabNextStep`；Annealing 改用外殼（視覺化內容暫不改）；1440 首屏看得到能量地形；`h1` 頂緣 ≥ header 底緣 + 24（1440）/ + 16（390）；頁尾有下一步連結；第 8 節 1–4 項通過（依賴 L01、L04、L05；改 `AnnealingPage.tsx`）
@@ -162,7 +162,7 @@
 
 - [x] [admin] A01 盤點資料庫與 repo 資料檔的差異 — 發布會整檔覆寫 `src/data/<type>.ts`，repo 近期有直接改檔的修正（publications 4 個 commit），資料庫若未同步會被還原 — 新增只讀腳本 `server/scripts/diff-content.ts`（由負責人在本機執行），輸出四個類型各自「只在 repo」「只在資料庫」「兩邊不同」的 slug 清單；不寫入任何資料；`server/README.md` 補上用法
 - [x] [admin] A02 把 repo 現有內容匯入資料庫 — 負責人決定四個資料檔以後只由後台產生；資料庫若少了 repo 已有的條目，第一次發布就會把它們蓋掉 — 新增 `server/scripts/import-content.ts`：把資料庫沒有的 slug 寫入對應的 `content_*` 表，兩邊不同的以 repo 為準；預設 `--dry-run`，加 `--apply` 才寫入；不刪除任何資料庫列；以假資料跑的測試通過。實際執行由負責人在本機做；執行後 A01 的腳本對四個類型都回報無差異（在 A01 之後）
-- [ ] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
+- [x] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
 - [ ] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
 - [x] [admin][簡單] A05 後台頁面加上 noindex — `/admin` 量到 `meta robots = index, follow` — 進入 `/admin` 時 `document.querySelector('meta[name=robots]').content` 為 `noindex, nofollow`，離開後還原；`document.title` 以「後台」開頭（`src/pages/AdminPage.tsx`）
 - [ ] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
@@ -212,6 +212,7 @@
 - 批次 4：`A29 → A30`。
 - 負責人：在本機執行 A01、A02 的腳本（執行者只寫腳本）；A02 執行前不要從後台發布任何類型。待決定：PAT 是否增加 `Actions: read`（顯示部署結果用）；Cases 是否納入後台。
 - [ ] [admin][簡單] A31 `pub_type` 限制補上 `Oral Presentation` — `supabase/migrations/004_content.sql` 的 CHECK 沒有這個值，但 repo 的 `aqc2026` 用它；正式資料庫是否已手動改過不明（A02 回報） — 新增 migration 讓 CHECK 包含 repo 用到的所有 `type` 值；A02 試跑不再報 `content_publications_pub_type_check`
+- [ ] [admin] A32 週報核准也要擋下會被移除的條目 — `server/src/routes/newsAutomation.ts` 的 approve 會整檔覆寫 `news.ts`，沒有 A03 的 `findRemovedSlugs` 防護（A03 回報） — approve 前比對 main 上的 `news.ts`，會少掉既有 slug 時回 409 且不開 PR；N13–N15 自動發布沿用同一檢查；有單元測試
 
 ## 需負責人決定（design-refiner 不要自行處理）
 
