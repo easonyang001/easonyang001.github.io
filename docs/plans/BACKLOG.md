@@ -99,7 +99,7 @@
 - `L21` 可與大廳鏈、階段 2 同時（等 L07）。`L24`、`L25` 最後，依序。
 - 待負責人決定（見計畫第 11 節）：手機要不要 3D 大廳；桌機自動載入還是按一下才載入；第 05 站；舊版 `quantum-lab*.html` 的去留。
 - [x] [lab][簡單] L30 重新開始已完成的任務不要清掉完成紀錄 — `LabNarrative` 重新開始會把 `completed` 寫回 false（L01 讀程式碼發現，未實測） — 重新開始只重設 `stepIndex`；`completed` 保持 true；加單元測試
-- [ ] [lab][簡單] L31 大廳文字與模擬數值一致 — 頁面寫房間「16.8m x 12.4m」但 `ROOM` 是 24 × 18；Experiment queue 顯示「shots /64」但實際跑 1024 shots（L26 回報） — 文字改成與 `src/components/lab/lobby/` 的實際值一致（由常數產生，不寫死）
+- [x] [lab][簡單] L31 大廳文字與模擬數值一致 — 頁面寫房間「16.8m x 12.4m」但 `ROOM` 是 24 × 18；Experiment queue 顯示「shots /64」但實際跑 1024 shots（L26 回報） — 文字改成與 `src/components/lab/lobby/` 的實際值一致（由常數產生，不寫死）
 - [ ] [lab] L32 `LabNarrative` 重複報讀與紫紅聚焦框 — LabNarrative 與 LabStage 各有一個 live region，狀態變更可能被唸兩次；任務聚焦框是紫紅色光暈（accent-2，L07 回報）；768 以上舊按鈕 31–38px — 只留一個 live region；聚焦框改 2px accent 外框；按鈕在所有寬度 ≥ 44px 或符合計畫的桌機規格
 - [ ] [global] L33 主 chunk 預算只剩約 0.2 kB — L07 後主 chunk 323.77 / 324 kB，下一個共用改動就會超標 — 找出主 chunk 裡可延遲載入的模組（例如只在單一路由用到的元件、資料）並拆出，讓主 chunk ≤ 315 kB；`check-lab-budget` 通過
 
