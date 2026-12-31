@@ -1,7 +1,7 @@
 # Refinement Backlog
 
 格式：`- [ ] [區域] 標題 — 為什麼 — 完成條件`。由上往下做，一次一項。
-`site-architect` 負責新增與排序；執行者打勾。標 `[簡單]` 的交給 `quick-fixer`（便宜模型），其餘交給 `design-refiner`。
+`site-auditor`（例行檢查）與 `site-architect`（大規劃）負責新增與排序；執行者打勾。標 `[簡單]` 的交給 `quick-fixer`（便宜模型），其餘交給 `design-refiner`。
 
 > 2026-12-31 已對實際渲染頁面核對（Home / Lab / Publications / News，
 > CSS 寬度 1440、390、360；以 `browser_evaluate` 量測為主，截圖在
