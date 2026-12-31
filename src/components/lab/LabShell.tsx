@@ -9,6 +9,8 @@ import LabNextStep from "./LabNextStep.tsx";
 export interface LabShellProps {
   /** Slug in labTools.ts; gives the title, station, canonical path, and next step. */
   slug: string;
+  /** What kind of computation this is, e.g. "Classical simulated annealing". Sits right under the title. */
+  modelLabel?: string;
   /** One or two sentences under the title. Defaults to the tool's description. */
   description?: string;
   /** Meta description, when it should differ from the visible one. */
@@ -35,6 +37,7 @@ const taskStyles =
 /** Shared page frame for 2D Lab tools: header, stage, instruments, task, next step. */
 export default function LabShell({
   slug,
+  modelLabel,
   description,
   seoDescription,
   stage,
@@ -59,6 +62,7 @@ export default function LabShell({
             </p>
           )}
           <h1 className="mt-2 text-h2 text-text-primary">{title}</h1>
+          {modelLabel && <p className="mt-2 text-small text-text-primary">{modelLabel}</p>}
           {intro && <p className="mt-2 text-small text-text-secondary">{intro}</p>}
         </div>
         {/* Phones get the same links from LabNextStep, so the stage stays high. */}
