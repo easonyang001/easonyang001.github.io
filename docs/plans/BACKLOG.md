@@ -267,5 +267,6 @@
 - [ ] [news] N35 週報生成「問句標題」欄位 — 首頁研討問題需要「Fewer CNOT gates. A shorter circuit?」這種問句，目前資料沒有（H01 回報） — 生成端為論文精讀產生 `questionTitle`（三語、純文字、≤ 60 字、必須是原文研究問題的改寫，不得加入原文沒有的主張）；`publish_gate` 檢查格式；前端型別與後台編輯器可見
 - [x] [news] N36 KaTeX 內嵌字型被 CSP 擋下 — W33 公式頁在 build 後的主控台出現 `data:` 字型被擋（N33 回報） — CSP 的 `font-src` 允許 KaTeX 需要的來源（或改用自架字型檔），W33 頁主控台無 CSP 錯誤，公式字型正確
 - [ ] [news] N37 新聞保存原始來源、發布者與類型 — 新聞連結全是 Google News 轉址，版面無法標「企業公告」與機構名（N33 回報） — 生成端解析並儲存原始網址、發布者、類型（企業公告／媒體報導等），不確定時留空；週報內頁據此標示；不得猜測
-- [ ] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
+- [x] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
 - [ ] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
+- [ ] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
