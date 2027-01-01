@@ -198,7 +198,7 @@
 - [x] [admin] A15 內容編輯頁與欄位分組 — 所有欄位一長串，無欄位層級錯誤 — `/admin/content/:type/:id` 與 `/new` 依計畫 4.6 分三組；錯誤顯示在對應欄位下方並有 `aria-invalid`；儲存失敗時表單內容保留；介面不提供 DOI、venue 的任何自動填入或建議值（`ContentEditPage.tsx`、`ContentForm.tsx`）
 - [x] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
 - [x] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
-- [ ] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
+- [x] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
 - [x] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
 - [x] [admin] A20 新聞草稿審核頁重排 — QA 報告排在 Sources 與 Evidence 之後，最重要的資訊最難看到；沒有預覽 — `/admin/news-drafts/:id` 桌機兩欄、手機單欄；QA 在檢查資料最上方且 `needs_review` 預設展開；有經消毒的預覽切換；底部固定操作列（`NewsDraftReviewPage.tsx`；拆分 `NewsDraftsAdmin.tsx`）
 - [x] [admin] A21 核准前先儲存並確認 — 有未儲存修改時按核准，發布的是資料庫裡的舊內容 — 核准時若有未儲存修改會先儲存；確認對話框列出將產生的條目；核准鈕沒有鍵盤快捷鍵（在 A20 之後）
