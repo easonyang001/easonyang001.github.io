@@ -268,7 +268,7 @@
 - [x] [news] N36 KaTeX 內嵌字型被 CSP 擋下 — W33 公式頁在 build 後的主控台出現 `data:` 字型被擋（N33 回報） — CSP 的 `font-src` 允許 KaTeX 需要的來源（或改用自架字型檔），W33 頁主控台無 CSP 錯誤，公式字型正確
 - [ ] [news] N37 新聞保存原始來源、發布者與類型 — 新聞連結全是 Google News 轉址，版面無法標「企業公告」與機構名（N33 回報） — 生成端解析並儲存原始網址、發布者、類型（企業公告／媒體報導等），不確定時留空；週報內頁據此標示；不得猜測
 - [x] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
-- [ ] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
+- [x] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
 - [x] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
 - [x] [admin][簡單] A35 瀏覽器上一頁的離開保護測試偶發失敗 — `src/pages/admin/unsavedChanges.dom.test.tsx`「asks before the browser's Back」在完整測試（--maxWorkers=1）時失敗一次，單獨跑 2 次都過 — 改用 `findBy*`／`waitFor` 等待，而不是固定時序；完整測試連跑 3 次都過
 - [ ] [admin] A36 後台富文本編輯器保留 h2 與表格 — `src/components/admin/RichTextEditor.tsx` 沒有表格擴充、標題只開 h3／h4，重新儲存精讀會丟掉表格、h2 降成段落（N40 回報，依程式碼判斷） — 編輯器支援 h2 與表格（TipTap table 擴充，若需新套件由協調者安裝），載入含表格的內容再儲存不變；有測試
@@ -282,3 +282,4 @@
 - [x] [news] N41 精讀缺少預印本說明時由程式補上 — 2026-W53 三語精讀都缺「預印本、未經同行審查」說明，被 gate 擋下（issue #137） — 生成後、存檔前若精讀提到 arXiv 論文卻沒有說明，程式自動在第 1 節加上固定的三語說明句；gate 仍檢查；有測試
 - [x] [news] N42 解析模型 JSON 前修復公式裡的反斜線 — W53 英文「本週概念」的 `\text` 被 JSON 解成 Tab＋ext（gate 報 math_control_character） — 在 `json.loads` 之前，把公式分隔符內未跳脫的 `\t`、`\f`、`\b`、`\r`、`\n` 後接字母的情況改成雙反斜線；只動公式範圍；有測試（含 \text、\frac、\rangle、\nu）
 - [ ] [lab] L41 System Recovery 第 3 關說明框與標籤錯位 — 「Transport board」說明框蓋住離子阱地圖和部分節點，390 寬被裁切；System board 亮的標籤比實際步驟錯開一格（捕捉離子後亮 MOTION CONTROL）（L21 回報） — 說明框不遮地圖，390 完整顯示；每一步亮對應的子系統；有測試
+- [ ] [admin] A40 後台 News 內容編輯會弄壞週報與精讀（優先） — 週報與精讀的 `content` 是 JSON（weekly brief / `mrama-deep-dive-v1`），`server/src/routes/content.ts` 把整串當 HTML 消毒，連結 href 會消失；富文本編輯器也不認得這格式（N39 回報） — 這兩種條目在內容編輯頁改為唯讀並顯示「請從新聞草稿編輯」，或改用對應的結構化編輯器；伺服器對 JSON 內容不做 HTML 消毒而改做結構驗證；有測試確認存檔前後 JSON 不變
