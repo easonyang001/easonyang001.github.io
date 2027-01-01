@@ -12,7 +12,7 @@ const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const ASSETS = join(DIST, "assets");
 
 // Chunks are matched by the name Rollup gives them (the source module's name).
-// `useLobbyGame` holds the scene shared by /lab and the old LAB01 page.
+// The old LAB01 page keeps its own scene and shares nothing with the lobby.
 const BUDGETS = {
   main: 225, // lowered after L33 moved framer-motion out of the main chunk (212 kB)
   three: 878,
@@ -36,7 +36,8 @@ const TOOLS = [
   "LabToolPage",
 ];
 const LOBBY_SHELL = ["LabPage", "LabPathList", "LobbyGate"];
-const SCENE = ["LobbyScene", "useLobbyGame", "Lab01FirstPersonPage"];
+const SCENE = ["LobbyScene"];
+const LAB01 = ["Lab01FirstPersonPage"];
 const POSTER = join(DIST, "lab", "lobby-poster.webp");
 // Prerendered pages that are allowed to reference three.js. /lab is not one:
 // its 3D scene may only be requested after `load`, so it must not be in the HTML.
@@ -89,7 +90,8 @@ check("three", threeFiles, BUDGETS.three, { required: true });
 check("lab shared", named(LAB_SHARED), BUDGETS.labShared);
 check("lab tool", named(TOOLS), BUDGETS.tool, { together: false });
 check("lobby shell", named(LOBBY_SHELL), BUDGETS.lobbyShell);
-check("lobby scene", named(SCENE), BUDGETS.scene);
+check("lobby scene", named(SCENE), BUDGETS.scene, { required: true });
+check("lab01", named(LAB01), BUDGETS.scene);
 
 if (existsSync(POSTER)) {
   const buffer = readFileSync(POSTER);
