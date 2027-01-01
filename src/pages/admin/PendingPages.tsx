@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
-import { ACTIVITY, CONTENT_NAV, NEWS_DRAFTS, OVERVIEW, PUBLISHING } from "../../lib/admin/routes.ts";
+import { ACTIVITY, CONTENT_NAV, NEWS_DRAFTS, OVERVIEW } from "../../lib/admin/routes.ts";
 
 // Routes whose screens are not built yet. Each is replaced by its own page
-// (backlog A24, A26, A27).
+// (backlog A26, A27).
 
 const LINK_CLASS = "font-medium text-accent-hover underline underline-offset-4";
 
@@ -35,23 +35,6 @@ export function OverviewPage() {
           </li>
         ))}
       </ul>
-    </PendingPage>
-  );
-}
-
-export function PublishingPage() {
-  return (
-    <PendingPage title={PUBLISHING.label}>
-      待合併的變更請先到{" "}
-      <a
-        href="https://github.com/easonyang001/easonyang001.github.io/pulls"
-        target="_blank"
-        rel="noreferrer"
-        className={LINK_CLASS}
-      >
-        GitHub Pull Requests
-      </a>{" "}
-      查看。
     </PendingPage>
   );
 }

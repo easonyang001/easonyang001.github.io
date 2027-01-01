@@ -13,7 +13,8 @@ import ContentListPage from "./ContentListPage.tsx";
 import LoginPage from "./LoginPage.tsx";
 import NewsDraftReviewPage from "./NewsDraftReviewPage.tsx";
 import NewsDraftsListPage from "./NewsDraftsListPage.tsx";
-import { ActivityPage, OverviewPage, PublishingPage } from "./PendingPages.tsx";
+import { ActivityPage, OverviewPage } from "./PendingPages.tsx";
+import PublishingPage from "./PublishingPage.tsx";
 import Redirect from "./Redirect.tsx";
 
 function RequireAuth({ auth }: { auth: AdminAuth }) {

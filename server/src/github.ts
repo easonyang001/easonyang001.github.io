@@ -22,6 +22,7 @@ export interface OpenPull {
   number: number;
   title: string;
   url: string;
+  branch: string;
   createdAt: string;
 }
 
@@ -129,12 +130,29 @@ interface RawPull {
   title: string;
   html_url: string;
   created_at: string;
+  /** repo is null when the fork it came from was deleted. */
+  head: { ref: string; repo: { full_name: string } | null };
 }
+
+/** Branches the admin backend and the News/digest workflows open PRs from. */
+const PUBLISHING_BRANCH = /^(content\/(news|projects|people|publications)-\d+$|news\/|digest\/)/;
 
 export async function listOpenPulls(): Promise<OpenPull[]> {
   const res = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/pulls?state=open&per_page=100`);
   const data = (await res.json()) as RawPull[];
+  const repo = `${GITHUB_OWNER}/${GITHUB_REPO}`.toLowerCase();
   return data
-    .filter((pr) => pr.title.startsWith("content:") || pr.title.startsWith("solution:"))
-    .map((pr) => ({ number: pr.number, title: pr.title, url: pr.html_url, createdAt: pr.created_at }));
+    .filter(
+      ({ title, head }) =>
+        // A fork can use any branch name and title; none of its PRs come from here.
+        head.repo?.full_name.toLowerCase() === repo &&
+        (PUBLISHING_BRANCH.test(head.ref) || title.startsWith("content:") || title.startsWith("solution:"))
+    )
+    .map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      url: pr.html_url,
+      branch: pr.head.ref,
+      createdAt: pr.created_at,
+    }));
 }
