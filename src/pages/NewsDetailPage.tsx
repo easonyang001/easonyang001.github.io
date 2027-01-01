@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import WeeklyBriefLayout, { type BriefSection } from "../components/news/WeeklyBriefLayout.tsx";
 import { Segmented, SegmentedButton } from "../components/Segmented.tsx";
 import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
+import { labelBriefItems, splitAtHeadings } from "../lib/news/briefItems.ts";
 import { leadRepeatsBody } from "../lib/news/leadRepeatsBody.ts";
 import { renderMath } from "../lib/news/renderMath.ts";
 import {
@@ -35,25 +37,37 @@ const SECTION_LABELS: Record<WeeklyBriefLanguage, Record<WeeklyBriefSectionKey, 
 
 const SECTION_KEYS: WeeklyBriefSectionKey[] = ["weeklyNews", "selectedPapers", "literatureDeepDive"];
 
+// URL anchors, the same in every language.
+const SECTION_IDS: Record<WeeklyBriefSectionKey, string> = {
+  weeklyNews: "weekly-news",
+  selectedPapers: "selected-papers",
+  literatureDeepDive: "deep-dive",
+};
+
 // Not part of WeeklyBriefSectionKey/SECTION_KEYS: conceptOfTheWeek is
 // optional (added after brief-format articles were already published, see
 // docs/architecture/news-automation.md Phase 4), so it's rendered as its
-// own conditional block below rather than folded into the SECTION_KEYS map,
+// own conditional section below rather than folded into the SECTION_KEYS map,
 // which assumes every key is always present.
 const CONCEPT_OF_THE_WEEK_LABEL: Record<WeeklyBriefLanguage, string> = {
   "zh-TW": "本週概念",
   en: "Concept of the Week",
   fr: "Concept de la semaine",
 };
+
 const RICH_TEXT_CLASS =
   "mt-5 max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
 
 // The only place article HTML reaches the DOM: sanitized first, then formulas
 // are rendered on the result (KaTeX loads only if there are any). React resets
 // the element's HTML when `html` changes, so rendering again is always safe.
-function RichText({ html }: { html: string }) {
+// `briefLanguage` marks the HTML as items of a weekly brief in that language.
+function RichText({ html, briefLanguage }: { html: string; briefLanguage?: WeeklyBriefLanguage }) {
   const ref = useRef<HTMLDivElement>(null);
-  const safeHtml = sanitizeRichText(html);
+  const safeHtml = useMemo(() => {
+    const sanitized = sanitizeRichText(html);
+    return briefLanguage ? labelBriefItems(sanitized, briefLanguage) : sanitized;
+  }, [html, briefLanguage]);
 
   useEffect(() => {
     const root = ref.current;
@@ -86,42 +100,65 @@ function PlainArticle({ html }: { html: string }) {
   );
 }
 
+function BriefArticle({ slug, brief, language }: { slug: string; brief: WeeklyBriefDocument; language: WeeklyBriefLanguage }) {
+  const { sections: content, conceptOfTheWeek } = brief.translations[language];
+  const sections: BriefSection[] = SECTION_KEYS.map((key) => ({
+    id: SECTION_IDS[key],
+    label: SECTION_LABELS[language][key],
+    body: <RichText html={content[key]} briefLanguage={language} />,
+  }));
+  if (conceptOfTheWeek) {
+    sections.push({
+      id: "concept",
+      label: CONCEPT_OF_THE_WEEK_LABEL[language],
+      body: <RichText html={conceptOfTheWeek} />,
+    });
+  }
+  return <WeeklyBriefLayout slug={slug} language={language} sections={sections} />;
+}
+
+// The first weekly entry predates the brief format: one Chinese article whose
+// h3 headings are its sections.
+function EarlyBriefArticle({ slug, html }: { slug: string; html: string }) {
+  const { intro, sections } = useMemo(() => splitAtHeadings(sanitizeRichText(html)), [html]);
+  if (sections.length === 0) return <PlainArticle html={html} />;
+  return (
+    <WeeklyBriefLayout
+      slug={slug}
+      language="zh-TW"
+      intro={intro.trim() && <RichText html={intro} />}
+      sections={sections.map((section, index) => ({
+        id: `section-${index + 1}`,
+        label: section.label,
+        body: <RichText html={section.html} briefLanguage="zh-TW" />,
+      }))}
+    />
+  );
+}
+
 function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument | null }) {
   const [language, setLanguage] = useState<WeeklyBriefLanguage>("zh-TW");
   const translation = brief?.translations[language];
   const title = translation?.title ?? item.title;
   const summary = toPlainText(translation?.summary ?? item.summary);
+  const isWeekly = brief !== null || item.slug.startsWith("weekly-quantum-news-");
   const showLead = !leadRepeatsBody(summary, translation?.sections.weeklyNews ?? item.content ?? "");
 
   useSeo({ title, description: summary, path: `/news/${item.slug}` });
 
   return (
     <div className="section-container section-container--page">
-      <Link
-        to="/news"
-        aria-label="Back to news"
-        className="relative inline-flex items-center gap-2 text-small font-medium text-text-secondary transition-colors hover:text-text-primary after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden"
-      >
-        <ArrowLeft aria-hidden="true" size={17} />
-        News
-      </Link>
-
-      <header className="mt-10 max-w-4xl border-b border-border pb-10">
-        <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
-          <time dateTime={item.date}>
-            {new Date(item.date).toLocaleDateString(language === "zh-TW" ? "zh-TW" : language, {
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            })}
-          </time>
-          <span aria-hidden="true">&middot;</span>
-          <span className="text-accent">{item.category}</span>
-        </div>
-        <h1 className="mt-4 max-w-4xl text-h2 md:text-h2-lg text-text-primary">{title}</h1>
-        {showLead && <p className="mt-5 max-w-prose text-body-lg text-text-secondary">{summary}</p>}
+      <div className="flex items-center justify-between gap-4">
+        <Link
+          to="/news"
+          aria-label="Back to news"
+          className="relative inline-flex items-center gap-2 text-small font-medium text-text-secondary transition-colors hover:text-text-primary after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden"
+        >
+          <ArrowLeft aria-hidden="true" size={17} />
+          News
+        </Link>
         {brief && (
-          <div className="mt-8 w-full max-w-sm" aria-label="Article language">
+          <div role="group" aria-label="Article language">
             <Segmented>
               {LANGUAGE_OPTIONS.map((option) => (
                 <SegmentedButton
@@ -135,23 +172,28 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
             </Segmented>
           </div>
         )}
+      </div>
+
+      <header className={`mt-10 border-b border-border pb-10 ${isWeekly ? "" : "max-w-4xl"}`}>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
+          <time dateTime={item.date}>
+            {new Date(item.date).toLocaleDateString(language === "zh-TW" ? "zh-TW" : language, {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+          </time>
+          <span aria-hidden="true">&middot;</span>
+          <span className="text-accent">{item.category}</span>
+        </div>
+        <h1 className="mt-4 max-w-4xl text-h2 md:text-h2-lg text-text-primary">{title}</h1>
+        {showLead && <p className="mt-5 max-w-prose text-body-lg text-text-secondary">{summary}</p>}
       </header>
 
-      {brief && translation ? (
-        <article className="max-w-4xl" lang={language}>
-          {SECTION_KEYS.map((section) => (
-            <section key={section} className="border-b border-border py-10 last:border-b-0">
-              <h2 className="text-h2 text-text-primary">{SECTION_LABELS[language][section]}</h2>
-              <RichText html={translation.sections[section]} />
-            </section>
-          ))}
-          {translation.conceptOfTheWeek && (
-            <section className="border-b border-border py-10 last:border-b-0">
-              <h2 className="text-h2 text-text-primary">{CONCEPT_OF_THE_WEEK_LABEL[language]}</h2>
-              <RichText html={translation.conceptOfTheWeek} />
-            </section>
-          )}
-        </article>
+      {brief ? (
+        <BriefArticle slug={item.slug} brief={brief} language={language} />
+      ) : isWeekly ? (
+        <EarlyBriefArticle slug={item.slug} html={item.content ?? ""} />
       ) : (
         item.content && <PlainArticle html={item.content} />
       )}

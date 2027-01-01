@@ -65,6 +65,44 @@ h4 {
   @apply pt-36 md:pt-40;
 }
 
+/* Items of a weekly brief; the classes come from src/lib/news/briefItems.ts. */
+.brief-items.brief-items {
+  @apply list-none space-y-0 pl-0;
+}
+
+.brief-item.brief-item {
+  @apply mt-0 border-t border-border py-6;
+}
+
+.brief-item:first-child {
+  @apply border-t-0 pt-0;
+}
+
+.brief-item:last-child {
+  @apply pb-0;
+}
+
+.brief-item strong {
+  @apply font-medium text-text-primary;
+}
+
+.brief-item .brief-item-title,
+.brief-item.brief-item > h3 {
+  @apply mb-2 mt-0 block text-h3 text-text-primary;
+}
+
+.brief-item > .brief-item-type {
+  @apply mb-1 text-small font-medium text-text-secondary;
+}
+
+.brief-item > .brief-item-type + * {
+  margin-top: 0;
+}
+
+.brief-source {
+  @apply whitespace-nowrap text-small font-medium;
+}
+
 .eyebrow {
   @apply font-mono text-mono-label uppercase text-text-muted;
 }
