@@ -63,6 +63,7 @@ try:
     from scripts.processing.score import score_item
     from scripts.generation.concept import write_concept_of_the_week
     from scripts.generation.critic import review_translation
+    from scripts.generation.disclaimer import add_preprint_disclaimer
     from scripts.generation.teacher import write_deep_dive
     from scripts.generation.translator import translate_brief_translation, translate_markdown
     from scripts.research.paper_analyzer import ANALYSIS_MODEL, analyze_paper, compute_analysis_prompt_hash
@@ -215,6 +216,19 @@ def _write_deep_dive_walkthroughs(brief: dict, deep_dive: dict, deep_dive_title:
             print(f"Deep-dive walkthrough 翻譯失敗（{language}），保留原本版本：{error}")
 
 
+def _add_preprint_disclaimers(brief: dict, papers: list[dict]) -> None:
+    """Supply a missing preprint disclaimer in each deep dive, in place.
+
+    Every paper comes from arXiv. In a week without papers there is no
+    preprint to describe, so nothing is added and publish_gate.py decides.
+    """
+    if not papers:
+        return
+    for language, translation in brief["translations"].items():
+        sections = translation["sections"]
+        sections["literatureDeepDive"] = add_preprint_disclaimer(sections["literatureDeepDive"], language)
+
+
 def _write_concept_of_the_week(brief: dict, papers: list[dict], news: list[dict]) -> None:
     """Select and write Concept of the Week once in the canonical language,
     then translate it, in place.
@@ -321,6 +335,8 @@ def main() -> int:
 
     if deep_dive is not None:
         _write_deep_dive_walkthroughs(brief, deep_dive, deep_dive_title)
+    # Before the QA review, so the critic reads the text that is saved.
+    _add_preprint_disclaimers(brief, selected["papers"])
 
     _write_concept_of_the_week(brief, selected["papers"], selected["news"])
 

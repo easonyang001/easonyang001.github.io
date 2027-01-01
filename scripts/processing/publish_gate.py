@@ -64,7 +64,7 @@ _ARXIV_MENTION = re.compile(
 )
 _ARXIV_ID_ONLY = re.compile(_ARXIV_ID, re.IGNORECASE)
 
-_NOT_PEER_REVIEWED = {
+NOT_PEER_REVIEWED = {
     "zh-TW": re.compile(r"(?:未|沒有)[^。；\n]{0,8}(?:同行|同儕|同業)[^。；\n]{0,4}[審評]"),
     "en": re.compile(
         r"(?:\b(?:not|never|without|awaiting|yet to|no)\b|n['\u2019]t\b)[^.\n]{0,40}\bpeer[\s\u2010-\u2015-]*review"
@@ -226,7 +226,7 @@ def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
             positions = _paper_positions(text, papers, match_titles=is_paper_list)
             if section == "literatureDeepDive" and not positions:
                 # A deep dive is about a paper even when it does not link to it.
-                if not _NOT_PEER_REVIEWED[language].search(text):
+                if not NOT_PEER_REVIEWED[language].search(text):
                     reasons.append(_reason(
                         "preprint_disclaimer_missing", where, "精讀缺少「預印本、未經同行審查」說明"
                     ))
@@ -234,7 +234,7 @@ def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
                 reasons.append(_reason(
                     "preprint_disclaimer_missing", where, "找不到任何可對應到來源的 arXiv 論文，無法確認預印本警語"
                 ))
-            for paper in _missing_disclaimers(text, positions, _NOT_PEER_REVIEWED[language]):
+            for paper in _missing_disclaimers(text, positions, NOT_PEER_REVIEWED[language]):
                 reasons.append(_reason(
                     "preprint_disclaimer_missing", where, f"arXiv 論文缺少「預印本、未經同行審查」說明：{paper}"
                 ))
