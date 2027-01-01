@@ -1,13 +1,13 @@
 import type { WeeklyBriefLanguage } from "./weeklyBrief.ts";
 
-const PREPRINT_LABEL: Record<WeeklyBriefLanguage, string> = {
+export const PREPRINT_LABEL: Record<WeeklyBriefLanguage, string> = {
   "zh-TW": "預印本",
   en: "Preprint",
   fr: "Prépublication",
 };
 
 // Link texts that say nothing about where the link goes.
-const GENERIC_LINK_TEXT = /^(閱讀更多|read more|lire plus|lire la suite|en savoir plus)$/i;
+export const GENERIC_LINK_TEXT = /^(閱讀更多|read more|lire plus|lire la suite|en savoir plus)$/i;
 
 /**
  * Names a source from its URL alone: the arXiv id, or the site's host. Google

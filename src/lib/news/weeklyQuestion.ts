@@ -2,7 +2,7 @@ import type { NewsItem } from "../../types/index.ts";
 import { toPlainText } from "../plainText.ts";
 
 // Set by deepDiveSlug in server/src/newsEntries.ts when a draft is published.
-const DEEP_DIVE_SLUG_PREFIX = "weekly-quantum-paper-deep-dive-";
+export const DEEP_DIVE_SLUG_PREFIX = "weekly-quantum-paper-deep-dive-";
 
 export interface WeeklyQuestion {
   headline: string;

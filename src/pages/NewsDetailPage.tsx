@@ -7,7 +7,8 @@ import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
-import { labelBriefItems, splitAtHeadings } from "../lib/news/briefItems.ts";
+import { labelBriefItems, PREPRINT_LABEL, splitAtHeadings } from "../lib/news/briefItems.ts";
+import { readDeepDivePapers } from "../lib/news/deepDivePapers.ts";
 import { leadRepeatsBody } from "../lib/news/leadRepeatsBody.ts";
 import { renderMath } from "../lib/news/renderMath.ts";
 import {
@@ -16,6 +17,7 @@ import {
   type WeeklyBriefLanguage,
   type WeeklyBriefSectionKey,
 } from "../lib/news/weeklyBrief.ts";
+import { DEEP_DIVE_SLUG_PREFIX } from "../lib/news/weeklyQuestion.ts";
 import type { NewsItem } from "../types/index.ts";
 import NotFoundPage from "./NotFoundPage.tsx";
 
@@ -56,13 +58,23 @@ const CONCEPT_OF_THE_WEEK_LABEL: Record<WeeklyBriefLanguage, string> = {
 };
 
 const RICH_TEXT_CLASS =
-  "mt-5 max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
+  "max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
 
 // The only place article HTML reaches the DOM: sanitized first, then formulas
 // are rendered on the result (KaTeX loads only if there are any). React resets
 // the element's HTML when `html` changes, so rendering again is always safe.
 // `briefLanguage` marks the HTML as items of a weekly brief in that language.
-function RichText({ html, briefLanguage }: { html: string; briefLanguage?: WeeklyBriefLanguage }) {
+function RichText({
+  html,
+  briefLanguage,
+  as: Tag = "div",
+  className = `mt-5 ${RICH_TEXT_CLASS}`,
+}: {
+  html: string;
+  briefLanguage?: WeeklyBriefLanguage;
+  as?: "div" | "span";
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const safeHtml = useMemo(() => {
     const sanitized = sanitizeRichText(html);
@@ -86,7 +98,7 @@ function RichText({ html, briefLanguage }: { html: string; briefLanguage?: Weekl
     return () => controller.abort();
   }, [safeHtml]);
 
-  return <div ref={ref} className={RICH_TEXT_CLASS} dangerouslySetInnerHTML={{ __html: safeHtml }} />;
+  return <Tag ref={ref} className={className} dangerouslySetInnerHTML={{ __html: safeHtml }} />;
 }
 
 // Non-brief articles start their own headings at h3; an sr-only h2 keeps the
@@ -136,12 +148,62 @@ function EarlyBriefArticle({ slug, html }: { slug: string; html: string }) {
   );
 }
 
+// Deep dives are published in Chinese only. Each paper is laid out as a handout
+// page: title and source, then the fields its text names, and nothing else.
+function DeepDiveArticle({ html }: { html: string }) {
+  const papers = useMemo(() => readDeepDivePapers(sanitizeRichText(html)), [html]);
+  if (!papers) return <PlainArticle html={html} />;
+  return (
+    <article lang="zh-TW">
+      {papers.map((paper, index) => (
+        <section
+          key={index}
+          aria-labelledby={`paper-${index + 1}`}
+          className="border-b border-border py-10 last:border-b-0 md:py-12"
+        >
+          <h2 id={`paper-${index + 1}`} className="max-w-prose text-h3 text-text-primary md:text-h2">
+            <RichText as="span" html={paper.titleHtml} className="" />
+          </h2>
+          {paper.source && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 text-small font-medium text-text-secondary">
+              {paper.source.isPreprint && <span>{PREPRINT_LABEL["zh-TW"]}</span>}
+              <a
+                href={paper.source.href}
+                className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2 transition-colors duration-150 hover:text-text-primary"
+              >
+                {paper.source.label}
+                <span aria-hidden="true">&nbsp;↗</span>
+              </a>
+            </p>
+          )}
+          {paper.points.length > 0 ? (
+            <div className="mt-6 md:mt-8">
+              {paper.points.map((point, pointIndex) => (
+                <div
+                  key={pointIndex}
+                  className="border-t border-border py-4 md:grid md:grid-cols-[200px_minmax(0,1fr)] md:py-6"
+                >
+                  <h3 className="text-h4 leading-relaxed text-text-primary">{point.label}</h3>
+                  <RichText html={point.html} className={`mt-2 md:mt-0 ${RICH_TEXT_CLASS}`} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <RichText html={paper.bodyHtml} />
+          )}
+        </section>
+      ))}
+    </article>
+  );
+}
+
 function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument | null }) {
   const [language, setLanguage] = useState<WeeklyBriefLanguage>("zh-TW");
   const translation = brief?.translations[language];
   const title = translation?.title ?? item.title;
   const summary = toPlainText(translation?.summary ?? item.summary);
   const isWeekly = brief !== null || item.slug.startsWith("weekly-quantum-news-");
+  const isDeepDive = item.slug.startsWith(DEEP_DIVE_SLUG_PREFIX);
   const showLead = !leadRepeatsBody(summary, translation?.sections.weeklyNews ?? item.content ?? "");
 
   useSeo({ title, description: summary, path: `/news/${item.slug}` });
@@ -174,7 +236,7 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
         )}
       </div>
 
-      <header className={`mt-10 border-b border-border pb-10 ${isWeekly ? "" : "max-w-4xl"}`}>
+      <header className={`mt-10 border-b border-border pb-10 ${isWeekly || isDeepDive ? "" : "max-w-4xl"}`}>
         <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
           <time dateTime={item.date}>
             {new Date(item.date).toLocaleDateString(language === "zh-TW" ? "zh-TW" : language, {
@@ -194,6 +256,8 @@ function Article({ item, brief }: { item: NewsItem; brief: WeeklyBriefDocument |
         <BriefArticle slug={item.slug} brief={brief} language={language} />
       ) : isWeekly ? (
         <EarlyBriefArticle slug={item.slug} html={item.content ?? ""} />
+      ) : isDeepDive ? (
+        <DeepDiveArticle html={item.content ?? ""} />
       ) : (
         item.content && <PlainArticle html={item.content} />
       )}
