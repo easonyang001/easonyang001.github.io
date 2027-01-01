@@ -45,7 +45,7 @@ export default function HomeWeeklyQuestion() {
 
   return (
     <section className="bg-background text-text-primary">
-      <div className="mx-auto w-full max-w-content px-6 py-12 md:px-12 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
+      <div className="mx-auto w-full max-w-[1480px] px-6 py-12 md:px-12 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
         <ScrollReveal className="max-w-prose">
           <h2 lang={langOf(question.headline)} className="text-h2 text-text-primary">
             {question.headline}

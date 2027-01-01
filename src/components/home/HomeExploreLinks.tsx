@@ -16,47 +16,6 @@ type ExploreGroup = {
   items: ExploreItem[];
 };
 
-const exploreGroups: ExploreGroup[] = [
-  {
-    title: "Fundamentals",
-    accent: "rgba(56, 189, 248, 0.38)",
-    description: "Core building blocks for quantum state intuition and circuit design.",
-    items: [
-      { title: "Bloch Sphere", href: "/lab/bloch-sphere" },
-      { title: "Circuit Playground", href: "/lab/circuit" },
-    ],
-  },
-  {
-    title: "Quantum AI",
-    accent: "rgba(167, 139, 250, 0.36)",
-    description: "Learning systems shaped by quantum feature maps, classifiers, and trainability.",
-    items: [
-      { title: "Variational Quantum Classifier", href: "/lab/vqc" },
-      { title: "Quantum Kernel Explorer", href: "/lab/quantum-kernel" },
-      { title: "Barren Plateau Demo", href: "/lab/barren-plateau" },
-    ],
-  },
-  {
-    title: "Quantum Simulation",
-    accent: "rgba(45, 212, 191, 0.36)",
-    description: "Molecular and combinatorial simulation tools for energy landscapes and chemistry.",
-    items: [
-      { title: "H₂ Ground State · VQE", href: "/lab/vqe-h2" },
-      { title: "QUBO Solver", href: "/lab/qubo" },
-      { title: "Annealing Simulator", href: "/lab/annealing" },
-    ],
-  },
-  {
-    title: "Interactive Lab",
-    accent: "rgba(251, 146, 60, 0.34)",
-    description: "Playable environments and immersive systems for hands-on exploration.",
-    items: [
-      { title: "System Recovery", href: "/lab/system-recovery" },
-      { title: "LAB 01 · First-Person Lab", href: "/quantum-lab.html", external: true },
-    ],
-  },
-];
-
 const directoryGroups: ExploreGroup[] = [
   {
     title: "Research",
@@ -64,7 +23,7 @@ const directoryGroups: ExploreGroup[] = [
     description: "Research Areas and ongoing work across quantum science and intelligent systems.",
     items: [
       { title: "Research Areas", href: "/research" },
-      { title: "Ongoing Research", href: "/research#ongoing" },
+      { title: "Applied projects", href: "/projects" },
     ],
   },
   {
@@ -82,7 +41,7 @@ const directoryGroups: ExploreGroup[] = [
     description: "Papers and conference contributions from the institute's research program.",
     items: [
       { title: "Papers", href: "/publications#publication" },
-      { title: "Conferences", href: "/publications#conferences" },
+      { title: "Preprints", href: "/publications#preprint" },
     ],
   },
   {
@@ -91,12 +50,12 @@ const directoryGroups: ExploreGroup[] = [
     description: "Quantum software and applied research shaped for practical systems.",
     items: [
       { title: "Quantum Software", href: "/solutions" },
-      { title: "Applied Research", href: "/solutions#applied-research" },
+      { title: "Catalyst portfolio case", href: "/solutions/cga-co2rr-qubo-hard-n100" },
     ],
   },
 ];
 
-void exploreGroups;
+
 
 function ExploreCard({
   group,
@@ -120,9 +79,6 @@ function ExploreCard({
         <div className="relative flex h-full flex-col">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-white/48">
-                Explore
-              </p>
               <h3 className="mt-2 text-h3 text-white">{group.title}</h3>
             </div>
             <span className="mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/8 text-white/84 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
@@ -189,12 +145,12 @@ export default function HomeExploreLinks() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(120,119,198,0.14),transparent_42%),radial-gradient(circle_at_18%_20%,rgba(56,189,248,0.1),transparent_30%),radial-gradient(circle_at_82%_18%,rgba(167,139,250,0.08),transparent_32%)]" />
       <div className="absolute inset-x-0 bottom-0 h-[62%] bg-[radial-gradient(circle_at_50%_100%,rgba(168,85,247,0.34),transparent_45%),radial-gradient(circle_at_18%_100%,rgba(56,189,248,0.14),transparent_30%),radial-gradient(circle_at_82%_100%,rgba(251,146,60,0.12),transparent_28%)] opacity-90 mix-blend-screen" />
 
-      <div className="relative mx-auto w-full max-w-content px-6 py-24 md:px-12 md:py-32">
+      <div className="relative mx-auto w-full max-w-[1480px] px-6 py-24 md:px-12 md:py-32">
         <div className="border-t border-white/10 pt-14">
           <div className="grid gap-8">
             <ScrollReveal variant="fade-up" duration={1} delay={0.45}>
               <h2 className="font-display text-[clamp(3rem,7vw,7rem)] font-medium leading-[0.82] tracking-[-0.05em] text-white">
-                Lab directory.
+                Explore the institute
               </h2>
             </ScrollReveal>
 

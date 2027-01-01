@@ -66,6 +66,9 @@ function Station({ station, progress }: { station: LabStation; progress: PathPro
                       <ArrowRight size={16} aria-hidden="true" />
                     </span>
                   )}
+                  {slug === "bloch-sphere" && (
+                    <img src="/visuals/10-bloch-768.webp" alt="" width={768} height={432} loading="lazy" className="mb-3 h-auto w-full rounded-md" />
+                  )}
                   <span className="flex items-start justify-between gap-2 font-medium text-text-primary">
                     {tool.name}
                     {completed.has(slug) && (

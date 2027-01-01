@@ -1,10 +1,27 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, FileText, Link2, Code2, Quote } from "lucide-react";
-import ListPageLayout from "../components/ListPageLayout.tsx";
+import { ArrowUpRight, FileText, Link2, Code2, Quote } from "lucide-react";
+import { useSeo } from "../lib/seo/useSeo.ts";
 import EmptyState from "../components/EmptyState.tsx";
 import { publications } from "../data/publications.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { safeLinkHref } from "../lib/safeLink.ts";
+
+const featuredPapers = [
+  { slug: "none", title: "Satellite telemetry", image: "15-satellite" },
+  { slug: "hybrid-reverse-annealing-truck-drone-delivery-qubo", title: "Truck-drone delivery", image: "19-delivery" },
+  { slug: "aqc2026", title: "AED placement", image: "17-taipei" },
+];
+
+const methodFigures: Partial<Record<string, { src: string; alt: string }>> = {
+  "hybrid-reverse-annealing-truck-drone-delivery-qubo": {
+    src: "/visuals/20-method-truck-drone.webp",
+    alt: "Illustration of a truck route and drone flight connecting at launch and recovery points.",
+  },
+  aqc2026: {
+    src: "/visuals/18-method-aed.webp",
+    alt: "Illustration of how the QUBO model compares candidate AED locations across Taipei.",
+  },
+};
 
 type PublicationDirectorySection = {
   title: "Publication" | "Preprint";
@@ -46,6 +63,7 @@ function FilterSelect({
 }
 
 export default function PublicationsPage() {
+  useSeo({ title: "Publications", description: "Papers and preprints from Mrama Institute.", path: "/publications" });
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("All");
   const [type, setType] = useState("All");
@@ -115,13 +133,31 @@ export default function PublicationsPage() {
   };
 
   return (
-    <ListPageLayout
-      title="Publications"
-      description="Peer-reviewed papers, preprints, and technical reports from Mrama Institute's research program."
-      path="/publications"
-      resultCount={filtered.length}
-      filters={
-        <div className="space-y-6">
+    <section className="section-container section-container--page">
+      <h1 className="mb-6 font-display text-[clamp(2.8rem,6vw,5rem)] font-semibold leading-none tracking-tight text-text-primary">Publications</h1>
+      <nav aria-label="Featured papers" className="mb-10 grid grid-cols-2 gap-2 md:grid-cols-[1.4fr_1fr_1fr] md:gap-3">
+        {featuredPapers.filter((paper) => publications.some((pub) => pub.slug === paper.slug)).map((paper) => (
+          <a
+            key={paper.slug}
+            href={`#paper-${paper.slug}`}
+            onClick={() => { setQuery(""); setArea("All"); setType("All"); }}
+            className="group relative isolate flex min-h-36 items-end overflow-hidden rounded-md bg-surface p-3 first:col-span-2 first:min-h-48 focus-visible:outline-accent sm:p-5 md:min-h-72 md:first:col-span-1"
+          >
+            <img
+              src={`/visuals/${paper.image}-768.webp`}
+              srcSet={`/visuals/${paper.image}-768.webp 768w, /visuals/${paper.image}-1600.webp 1600w`}
+              sizes="(min-width: 768px) 40vw, 100vw"
+              alt=""
+              className="absolute inset-0 -z-20 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
+            />
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+            <span className="flex w-full items-end justify-between gap-1 text-base font-semibold leading-tight text-white md:text-xl">
+              {paper.title}<ArrowUpRight size={18} aria-hidden="true" className="shrink-0" />
+            </span>
+          </a>
+        ))}
+      </nav>
+      <div className="grid gap-4 border-y border-border py-5 sm:grid-cols-3">
           <div>
             <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
               Search
@@ -136,39 +172,15 @@ export default function PublicationsPage() {
           </div>
           <FilterSelect label="Research Area" value={area} onChange={setArea} options={areas} />
           <FilterSelect label="Type" value={type} onChange={setType} options={types} />
-        </div>
-      }
-      >
-        <div className="mb-10 grid gap-4 md:grid-cols-2">
-          {sectionCounts.map((section) => (
-            <a
-              key={section.title}
-              href={`#${section.title.toLowerCase()}`}
-              className="group block rounded-lg border border-border bg-surface p-8 text-left transition-colors duration-150 hover:border-border-strong hover:bg-surface-raised"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="font-mono text-mono-label uppercase text-text-secondary">
-                    Directory
-                  </p>
-                  <h2 className="mt-2 text-h3 text-text-primary">{section.title}</h2>
-                </div>
-                <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-md border border-border px-3 font-mono text-small font-medium text-text-primary">
-                  {section.count}
-                </span>
-              </div>
-              <p className="mt-4 text-small text-text-secondary">
-                {section.title === "Publication"
-                  ? "Peer-reviewed work, accepted papers, and conference material."
-                  : "Preprints and working papers currently in circulation."}
-              </p>
-              <div className="mt-6 flex items-center gap-2 text-small font-medium text-accent transition-colors duration-150 group-hover:text-accent-hover">
-                <span>Open section</span>
-                <ArrowRight size={15} strokeWidth={1.8} className="transition-transform duration-150 group-hover:translate-x-1" />
-              </div>
-            </a>
-          ))}
-        </div>
+      </div>
+      <p className="mt-5 text-small text-text-secondary" aria-live="polite">{filtered.length} {filtered.length === 1 ? "result" : "results"}</p>
+      <nav aria-label="Publication sections" className="mb-6 flex flex-wrap gap-4">
+        {sectionCounts.map((section) => (
+          <a key={section.title} href={`#${section.title.toLowerCase()}`} className="py-2 text-small font-medium text-accent hover:underline">
+            {section.title} ({section.count})
+          </a>
+        ))}
+      </nav>
 
       {groupedBySection.every((section) => section.years.length === 0) ? (
         <EmptyState title="No matches" description="Try adjusting your search or filters." />
@@ -205,9 +217,9 @@ export default function PublicationsPage() {
                       </div>
                       <div className="mt-5 space-y-5 border-l border-border pl-6">
                         {pubs.map((pub) => (
-                          <div key={pub.slug} className="relative">
+                          <div key={pub.slug} id={`paper-${pub.slug}`} className="relative scroll-mt-40">
                             <div className="absolute -left-[1.85rem] top-4 h-0.5 w-4 bg-border" />
-                            <div className="surface-card p-8">
+                            <div className="surface-card p-5 sm:p-8">
                               <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
                                 {[pub.venue, pub.type, pub.status]
                                   .filter(
@@ -223,10 +235,27 @@ export default function PublicationsPage() {
                                   {pub.authors.join(", ")}
                                 </p>
                               )}
-                              <div
-                                className="mt-3 max-w-prose text-small text-text-secondary [&_a]:text-accent [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5"
-                                dangerouslySetInnerHTML={{ __html: sanitizeRichText(pub.abstract) }}
-                              />
+                              <details className="clear-both pt-3">
+                                <summary className="w-fit cursor-pointer py-1 text-small font-medium text-accent">
+                                  {methodFigures[pub.slug] ? "Abstract & method figure" : "Abstract"}
+                                </summary>
+                                {methodFigures[pub.slug] && (
+                                  <a href={methodFigures[pub.slug]?.src} className="my-3 block">
+                                    <img
+                                      src={methodFigures[pub.slug]?.src}
+                                      alt={methodFigures[pub.slug]?.alt}
+                                      width={1672}
+                                      height={941}
+                                      loading="lazy"
+                                      className="h-auto w-full rounded-md"
+                                    />
+                                  </a>
+                                )}
+                                <div
+                                  className="mt-3 max-w-prose text-small text-text-secondary [&_a]:text-accent [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5"
+                                  dangerouslySetInnerHTML={{ __html: sanitizeRichText(pub.abstract) }}
+                                />
+                              </details>
 
                               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-8 md:gap-y-5">
                                 {safeLinkHref(pub.pdfUrl) && (
@@ -275,6 +304,6 @@ export default function PublicationsPage() {
           ))}
         </div>
       )}
-    </ListPageLayout>
+    </section>
   );
 }

@@ -10,12 +10,12 @@ const STATS = [
 
 export default function AboutGlance() {
   return (
-    <section className="section-container border-t border-border !py-12">
-      <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+    <section aria-label="At a glance" className="my-8 border-y border-border py-6">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-4 md:grid-cols-4">
         {STATS.map((stat) => (
           <div key={stat.label}>
             <p className="text-small font-medium text-text-secondary">{stat.label}</p>
-            <p className="mt-2 text-h2 text-text-primary">{stat.value}</p>
+            <p className="mt-1 text-lg font-semibold leading-tight md:text-xl text-text-primary">{stat.value}</p>
           </div>
         ))}
       </div>

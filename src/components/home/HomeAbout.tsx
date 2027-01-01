@@ -7,7 +7,7 @@ import teamImage from "../about/team.png";
 export default function HomeAbout() {
   return (
     <section className="bg-white text-slate-950">
-      <div className="mx-auto grid min-h-screen w-full max-w-content content-center gap-12 px-6 py-24 md:px-12 md:py-32">
+      <div className="mx-auto grid min-h-screen w-full max-w-[1480px] content-center gap-12 px-6 py-24 md:px-12 md:py-32">
         <div className="grid gap-8 lg:grid-cols-[minmax(360px,440px)_minmax(0,1fr)] lg:items-end lg:gap-12">
           <div>
             <h2 className="max-w-[780px] font-display text-[clamp(2.35rem,4.4vw,5.2rem)] font-medium leading-[0.78] text-slate-950">
@@ -37,7 +37,7 @@ export default function HomeAbout() {
             </ScrollReveal>
             <ScrollReveal variant="fade-up" duration={1} delay={1.2}>
               <Link
-                to="/about"
+                to="/about#story"
                 className="home-cta-link mt-7 text-small font-semibold text-orange-600 transition-colors duration-150 hover:text-orange-700"
               >
                 <span className="home-cta-link__label">Full story</span>
@@ -54,7 +54,7 @@ export default function HomeAbout() {
             <img
               src={teamImage}
               alt={`${site.name} research team in a quantum laboratory`}
-              className="mx-auto h-auto max-h-[480px] w-full max-w-[900px] object-contain"
+              className="mx-auto h-auto max-h-[640px] w-full max-w-[1200px] object-contain"
             />
             <figcaption className="border-t border-slate-200 bg-slate-50 px-5 py-5 font-display text-[19px] font-bold uppercase tracking-[0.08em] text-slate-800">
               Taiwan x France research initiative
