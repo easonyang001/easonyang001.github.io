@@ -215,7 +215,7 @@
 
 ### 階段 4：流程整合與收尾
 
-- [ ] [admin] A29 草稿 `approved` 狀態與發布進度 — `approved` 從未使用，核准後只顯示一次 PR 連結 — 核准寫入 `approved` 並保存 PR 編號；`GET /api/news/drafts/:id/publish-state` 回傳 PR 狀態並在合併後改為 `published`；審核頁以 `PublishProgress` 顯示進度；另加「重新開啟已退回草稿」；自動合併（N17）上線後進度會自己走完，畫面不用另外改（在 N07、N17、A20、A28 之後）
+- [x] [admin] A29 草稿 `approved` 狀態與發布進度 — `approved` 從未使用，核准後只顯示一次 PR 連結 — 核准寫入 `approved` 並保存 PR 編號；`GET /api/news/drafts/:id/publish-state` 回傳 PR 狀態並在合併後改為 `published`；審核頁以 `PublishProgress` 顯示進度；另加「重新開啟已退回草稿」；自動合併（N17）上線後進度會自己走完，畫面不用另外改（在 N07、N17、A20、A28 之後）
 - [ ] [admin] A30 後台行動版與無障礙總檢 — 新畫面完成後需要一次實測 — 390 與 1440 下所有後台路由：無橫向捲動、未關聯 label 的輸入為 0、對比 < 4.5 的可見文字為 0、手機可點元素高度 < 44px 為 0、每頁恰好一個 `h1`、沒有殘留的英文介面文字（專有名詞與 slug 除外）；量測結果寫在 commit 訊息（只修量到的問題）
 
 **並行分組（F）**
