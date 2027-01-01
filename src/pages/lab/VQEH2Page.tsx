@@ -151,7 +151,7 @@ export default function VQEH2Page() {
         </>
       }
     >
-      <LabNarrative config={VQE_NARRATIVE} ctx={narrativeCtx}>
+      <LabNarrative config={VQE_NARRATIVE} ctx={narrativeCtx} announceState>
         <section className="mb-10" data-lab-visual="molecule-geometry">
           <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Molecular geometry</p>
           <svg viewBox="0 0 720 180" role="img" aria-label={`Hydrogen atoms separated by ${bondLength.toFixed(2)} angstrom.`} className="w-full rounded-md border border-border bg-readout-bg">

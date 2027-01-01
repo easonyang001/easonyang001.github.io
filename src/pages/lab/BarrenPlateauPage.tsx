@@ -159,7 +159,7 @@ export default function BarrenPlateauPage() {
         </>
       }
     >
-      <LabNarrative config={BARREN_NARRATIVE} ctx={narrativeCtx}>
+      <LabNarrative config={BARREN_NARRATIVE} ctx={narrativeCtx} announceState>
         <section data-lab-visual="variance-trend">
           <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Gradient Variance vs. Width</p>
           <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Log gradient variance trend. At ${qubits} qubits the modeled variance is ${selectedVariance.toExponential(2)}.`} className="w-full rounded-md border border-border bg-readout-bg">

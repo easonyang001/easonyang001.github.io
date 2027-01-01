@@ -189,7 +189,7 @@ export default function QuantumKernelPage() {
         </>
       }
     >
-      <LabNarrative config={KERNEL_NARRATIVE} ctx={narrativeCtx}>
+      <LabNarrative config={KERNEL_NARRATIVE} ctx={narrativeCtx} announceState>
         <div className="grid gap-10 xl:grid-cols-2">
           <section data-lab-visual="kernel-matrix">
             <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Kernel Matrix</p>

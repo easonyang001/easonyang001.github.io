@@ -233,7 +233,7 @@ export default function VQCPage() {
         </>
       }
     >
-      <LabNarrative config={VQC_NARRATIVE} ctx={narrativeCtx}>
+      <LabNarrative config={VQC_NARRATIVE} ctx={narrativeCtx} announceState>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p className="font-mono text-mono-label uppercase text-text-muted">Decision Boundary</p>
           <MagmaLegend label="P(class 1)" />
