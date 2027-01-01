@@ -93,7 +93,7 @@ function DeepDiveArticle({ html, language }: { html: string; language: WeeklyBri
   return (
     <article lang={language} className="journal-handout mt-8 rounded-lg bg-stone-50 px-5 py-6 text-slate-950 sm:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-10 lg:p-10">
       <nav aria-labelledby="journal-contents" className="rounded-md bg-slate-900 p-5 text-slate-100 lg:sticky lg:top-36 lg:col-start-2 lg:row-start-1">
-        <h2 id="journal-contents" className="font-semibold">{{ "zh-TW": "論文目錄", en: "Papers", fr: "Articles" }[language]}</h2>
+        <p id="journal-contents" className="font-semibold">{{ "zh-TW": "論文目錄", en: "Papers", fr: "Articles" }[language]}</p>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-small">
           {papers.map((paper, index) => (
             <li key={index}><a href={`#paper-${index + 1}`} className="hover:underline">{toPlainText(paper.titleHtml)}</a></li>
