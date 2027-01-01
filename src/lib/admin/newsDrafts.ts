@@ -119,6 +119,22 @@ export function updateNewsDraft(
   return adminRequest(`/api/news/drafts/${id}`, { method: "PATCH", token, json: body });
 }
 
+/** An entry as approving would publish it. A weekly brief's `content` is the JSON parseWeeklyBrief reads. */
+export interface PreviewEntry {
+  title: string;
+  summary: string;
+  content: string;
+}
+
+/** Renders the given text, stored or not, the way the backend publishes it. */
+export function previewNewsDraft(
+  token: string,
+  id: string,
+  body: { title: string; content_md: string }
+): Promise<{ entries: PreviewEntry[] }> {
+  return adminRequest(`/api/news/drafts/${id}/preview`, { method: "POST", token, json: body });
+}
+
 export function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
   return adminRequest(`/api/news/drafts/${id}/approve`, { method: "PATCH", token });
 }

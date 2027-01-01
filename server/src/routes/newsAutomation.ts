@@ -1,36 +1,21 @@
 import { Router } from "express";
-import { marked } from "marked";
 import { audited, changedFields } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
 import { findRemovedSlugs } from "../publishGuard.js";
-import { sanitizeRichText } from "../sanitize.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
-import { briefToEntries, mergeEntries, newsEntry, weeklySlug, type NewsEntry } from "../newsEntries.js";
+import { draftToEntries, mergeEntries, type DraftRef, type NewsEntry } from "../newsEntries.js";
 import { summarizeQaReport } from "../newsQaStatus.js";
-import { parseWeeklyBrief } from "../weeklyBrief.js";
 
 const NEWS_FILE_PATH = "src/data/news.ts";
 const DRAFT_LIST_COLUMNS = "id, week_label, title, status, created_at, reviewed_at, published_at, qa_report";
 /** Postgres' undefined_column. */
 const UNDEFINED_COLUMN = "42703";
-const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
 
 function isNonEmptyString(v: unknown, max?: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && (max === undefined || v.length <= max);
-}
-
-/** First non-empty paragraph after the leading heading, stripped of markdown syntax. */
-function extractSummary(markdown: string, fallback: string): string {
-  const paragraphs = markdown
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/^#+\s*/, "").replace(/[*_`#]/g, "").trim())
-    .filter((p) => p.length > 0 && !p.startsWith("["));
-
-  const summary = paragraphs[0] || fallback;
-  return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
 }
 
 export const newsAutomationRouter = Router();
@@ -159,6 +144,43 @@ newsAutomationRouter.patch("/drafts/:id", audited("update", "news_draft", async 
   res.json(data);
 }));
 
+// What approving would publish, for the text in the request. Stores nothing.
+newsAutomationRouter.post("/drafts/:id/preview", async (req, res) => {
+  const { title, content_md } = (req.body ?? {}) as Record<string, unknown>;
+  if (!isNonEmptyString(title, TITLE_MAX_CHARS)) {
+    res.status(400).json({ error: `title must be 1-${TITLE_MAX_CHARS} characters` });
+    return;
+  }
+  if (!isNonEmptyString(content_md)) {
+    res.status(400).json({ error: "content_md must be a non-empty string" });
+    return;
+  }
+
+  const { data: draft, error: readError } = await supabase
+    .from("news_drafts")
+    .select("id, week_label")
+    .eq("id", req.params.id)
+    .maybeSingle<DraftRef>();
+
+  if (readError) {
+    console.error("News draft read failed:", readError);
+    res.status(502).json({ error: "Failed to load news draft" });
+    return;
+  }
+  if (!draft) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = await draftToEntries({ ...draft, title, content_md }, today);
+    res.json({ entries: entries.map((entry) => ({ title: entry.title, summary: entry.summary, content: entry.content })) });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : "Invalid weekly brief" });
+  }
+});
+
 newsAutomationRouter.patch("/drafts/:id/reject", audited("reject", "news_draft", async (req, res) => {
   const { data, error } = await supabase
     .from("news_drafts")
@@ -204,16 +226,7 @@ newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft
   const today = new Date().toISOString().slice(0, 10);
   let entries: NewsEntry[];
   try {
-    const brief = parseWeeklyBrief(draft.content_md);
-    entries = brief
-      ? await briefToEntries(draft, brief, today)
-      : [
-          newsEntry(weeklySlug(draft), today, {
-            title: draft.title,
-            summary: extractSummary(draft.content_md, draft.title),
-            content: sanitizeRichText(await marked.parse(draft.content_md)),
-          }),
-        ];
+    entries = await draftToEntries(draft, today);
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid weekly brief" });
     return;

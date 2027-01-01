@@ -126,6 +126,7 @@ GET    /api/github/pulls                      列出待審 PR
 GET    /api/news/drafts                       週報草稿列表
 GET    /api/news/drafts/:id                   讀取
 PATCH  /api/news/drafts/:id                   修改
+POST   /api/news/drafts/:id/preview           以送來的內容產生發布後的 HTML，不寫入任何資料
 PATCH  /api/news/drafts/:id/approve           核准 → 開 PR
 PATCH  /api/news/drafts/:id/reject            退回
 

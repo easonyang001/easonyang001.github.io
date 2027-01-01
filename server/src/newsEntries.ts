@@ -1,5 +1,7 @@
+import { marked } from "marked";
 import type { NewsRow } from "./contentConverters.js";
-import { renderWeeklyBrief, type WeeklyBrief } from "./weeklyBrief.js";
+import { sanitizeRichText } from "./sanitize.js";
+import { parseWeeklyBrief, renderWeeklyBrief, type WeeklyBrief } from "./weeklyBrief.js";
 
 // Turns a news_drafts row into content_news entries. Shared by the admin
 // approve endpoint and scripts/publish-news.ts so both publish the same thing.
@@ -76,6 +78,33 @@ export async function briefToEntries(draft: DraftRef, brief: WeeklyBrief, date: 
       // From the draft: renderWeeklyBrief doesn't carry this field over.
       summary: brief.translations["zh-TW"].deepDiveSummary?.trim() ?? summary,
       content: primary.sections.literatureDeepDive,
+    }),
+  ];
+}
+
+/** First non-empty paragraph after the leading heading, stripped of markdown syntax. */
+function extractSummary(markdown: string, fallback: string): string {
+  const paragraphs = markdown
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/^#+\s*/, "").replace(/[*_`#]/g, "").trim())
+    .filter((p) => p.length > 0 && !p.startsWith("["));
+
+  const summary = paragraphs[0] || fallback;
+  return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
+}
+
+/** Everything approving a draft publishes. Throws when its weekly brief is invalid. */
+export async function draftToEntries(
+  draft: DraftRef & { title: string; content_md: string },
+  date: string
+): Promise<NewsEntry[]> {
+  const brief = parseWeeklyBrief(draft.content_md);
+  if (brief) return briefToEntries(draft, brief, date);
+  return [
+    newsEntry(weeklySlug(draft), date, {
+      title: draft.title,
+      summary: extractSummary(draft.content_md, draft.title),
+      content: sanitizeRichText(await marked.parse(draft.content_md)),
     }),
   ];
 }

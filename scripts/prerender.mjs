@@ -128,7 +128,7 @@ async function main() {
       try {
         await page.goto(`http://localhost:${PORT}${routePath}`, { waitUntil: "networkidle", timeout: 30000 });
         // Article pages render formulas after a dynamic KaTeX import; capturing
-        // early would ship raw TeX. See RichText in NewsDetailPage.tsx.
+        // early would ship raw TeX. See src/components/news/RichText.tsx.
         if (routePath.startsWith("/news/")) await waitForMath(page);
         // Let any post-networkidle client-side rendering (e.g. Framer Motion
         // entrance state, useSeo's effect) settle.

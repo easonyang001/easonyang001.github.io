@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { CONCEPT_OF_THE_WEEK_LABEL, SECTION_LABELS } from "../components/news/briefLabels.ts";
+import RichText, { RICH_TEXT_CLASS } from "../components/news/RichText.tsx";
 import WeeklyBriefLayout, { type BriefSection } from "../components/news/WeeklyBriefLayout.tsx";
 import { Segmented, SegmentedButton } from "../components/Segmented.tsx";
 import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
 import { useSeo } from "../lib/seo/useSeo.ts";
-import { labelBriefItems, PREPRINT_LABEL, splitAtHeadings } from "../lib/news/briefItems.ts";
+import { PREPRINT_LABEL, splitAtHeadings } from "../lib/news/briefItems.ts";
 import { readDeepDivePapers } from "../lib/news/deepDivePapers.ts";
 import { leadRepeatsBody } from "../lib/news/leadRepeatsBody.ts";
-import { renderMath } from "../lib/news/renderMath.ts";
 import {
   parseWeeklyBrief,
   type WeeklyBriefDocument,
@@ -27,16 +28,6 @@ const LANGUAGE_OPTIONS: Array<{ key: WeeklyBriefLanguage; label: string }> = [
   { key: "fr", label: "Français" },
 ];
 
-const SECTION_LABELS: Record<WeeklyBriefLanguage, Record<WeeklyBriefSectionKey, string>> = {
-  "zh-TW": { weeklyNews: "本週新聞", selectedPapers: "精選論文", literatureDeepDive: "論文文獻精讀" },
-  en: { weeklyNews: "Weekly News", selectedPapers: "Selected Papers", literatureDeepDive: "Literature Deep Dive" },
-  fr: {
-    weeklyNews: "Actualités de la semaine",
-    selectedPapers: "Articles sélectionnés",
-    literatureDeepDive: "Analyse approfondie",
-  },
-};
-
 const SECTION_KEYS: WeeklyBriefSectionKey[] = ["weeklyNews", "selectedPapers", "literatureDeepDive"];
 
 // URL anchors, the same in every language.
@@ -45,61 +36,6 @@ const SECTION_IDS: Record<WeeklyBriefSectionKey, string> = {
   selectedPapers: "selected-papers",
   literatureDeepDive: "deep-dive",
 };
-
-// Not part of WeeklyBriefSectionKey/SECTION_KEYS: conceptOfTheWeek is
-// optional (added after brief-format articles were already published, see
-// docs/architecture/news-automation.md Phase 4), so it's rendered as its
-// own conditional section below rather than folded into the SECTION_KEYS map,
-// which assumes every key is always present.
-const CONCEPT_OF_THE_WEEK_LABEL: Record<WeeklyBriefLanguage, string> = {
-  "zh-TW": "本週概念",
-  en: "Concept of the Week",
-  fr: "Concept de la semaine",
-};
-
-const RICH_TEXT_CLASS =
-  "max-w-prose text-body leading-relaxed text-text-secondary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-4 [&_h2]:mt-8 [&_h2]:text-h3 [&_h2]:text-text-primary [&_h3]:mt-7 [&_h3]:text-h4 [&_h3]:text-text-primary [&_h4]:mt-6 [&_h4]:font-medium [&_h4]:text-text-primary [&_li+li]:mt-2 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_p+p]:mt-4 [&_table]:my-4 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:align-top [&_th]:font-medium [&_th]:text-text-primary [&_thead]:text-text-primary [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6";
-
-// The only place article HTML reaches the DOM: sanitized first, then formulas
-// are rendered on the result (KaTeX loads only if there are any). React resets
-// the element's HTML when `html` changes, so rendering again is always safe.
-// `briefLanguage` marks the HTML as items of a weekly brief in that language.
-function RichText({
-  html,
-  briefLanguage,
-  as: Tag = "div",
-  className = `mt-5 ${RICH_TEXT_CLASS}`,
-}: {
-  html: string;
-  briefLanguage?: WeeklyBriefLanguage;
-  as?: "div" | "span";
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const safeHtml = useMemo(() => {
-    const sanitized = sanitizeRichText(html);
-    return briefLanguage ? labelBriefItems(sanitized, briefLanguage) : sanitized;
-  }, [html, briefLanguage]);
-
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const controller = new AbortController();
-    // data-math is what scripts/prerender.mjs waits for before capturing.
-    const settle = (state: "done" | "none" | "error") => {
-      if (!controller.signal.aborted) root.dataset.math = state;
-    };
-    root.dataset.math = "pending";
-    renderMath(root, controller.signal).then(
-      () => settle(root.querySelector(".katex") ? "done" : "none"),
-      // If KaTeX fails to load, the article stays readable with its TeX source.
-      () => settle("error"),
-    );
-    return () => controller.abort();
-  }, [safeHtml]);
-
-  return <Tag ref={ref} className={className} dangerouslySetInnerHTML={{ __html: safeHtml }} />;
-}
 
 // Non-brief articles start their own headings at h3; an sr-only h2 keeps the
 // outline from skipping a level (h1 -> h3) when the body has no h2 of its own.

@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import ApproveDraftDialog from "../../components/admin/ApproveDraftDialog.tsx";
 import { EvidencePanel, SourcesPanel } from "../../components/admin/DraftEvidence.tsx";
+import DraftPreview from "../../components/admin/DraftPreview.tsx";
 import QaReportPanel from "../../components/admin/QaReportPanel.tsx";
 import Button from "../../components/admin/ui/Button.tsx";
 import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
@@ -15,6 +16,7 @@ import StatusBadge from "../../components/admin/ui/StatusBadge.tsx";
 import Textarea from "../../components/admin/ui/Textarea.tsx";
 import TextInput from "../../components/admin/ui/TextInput.tsx";
 import WeeklyBriefEditor from "../../components/admin/WeeklyBriefEditor.tsx";
+import { Segmented, SegmentedButton } from "../../components/Segmented.tsx";
 import {
   approveNewsDraft,
   getNewsDraft,
@@ -52,6 +54,7 @@ export default function NewsDraftReviewPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [contentMd, setContentMd] = useState("");
+  const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -242,35 +245,51 @@ export default function NewsDraftReviewPage() {
 
             <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_288px] xl:items-start xl:gap-8">
               <section aria-labelledby="editor-heading" className="min-w-0">
-                <h2 id="editor-heading" className="mb-4 text-h4 text-text-primary">
-                  內容
-                </h2>
-                {weeklyBrief ? (
-                  <WeeklyBriefEditor
-                    brief={weeklyBrief}
-                    disabled={readOnly}
-                    onChange={(serialized, primaryTitle) => edit(primaryTitle, serialized)}
-                  />
-                ) : (
-                  <div className="space-y-6">
-                    <Field label="標題">
-                      <TextInput
-                        value={title}
-                        disabled={readOnly}
-                        onChange={(event) => edit(event.target.value, contentMd)}
-                      />
-                    </Field>
-                    <Field label="內文（Markdown）">
-                      <Textarea
-                        rows={16}
-                        value={contentMd}
-                        disabled={readOnly}
-                        onChange={(event) => edit(title, event.target.value)}
-                        className="font-mono"
-                      />
-                    </Field>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+                  <h2 id="editor-heading" className="text-h4 text-text-primary">
+                    內容
+                  </h2>
+                  <div role="group" aria-label="內容的顯示方式">
+                    <Segmented>
+                      <SegmentedButton active={!previewing} onClick={() => setPreviewing(false)}>
+                        編輯
+                      </SegmentedButton>
+                      <SegmentedButton active={previewing} onClick={() => setPreviewing(true)}>
+                        預覽
+                      </SegmentedButton>
+                    </Segmented>
                   </div>
-                )}
+                </div>
+                {/* Hidden rather than removed: the fields keep their undo history and chosen language. */}
+                <div hidden={previewing}>
+                  {weeklyBrief ? (
+                    <WeeklyBriefEditor
+                      brief={weeklyBrief}
+                      disabled={readOnly}
+                      onChange={(serialized, primaryTitle) => edit(primaryTitle, serialized)}
+                    />
+                  ) : (
+                    <div className="space-y-6">
+                      <Field label="標題">
+                        <TextInput
+                          value={title}
+                          disabled={readOnly}
+                          onChange={(event) => edit(event.target.value, contentMd)}
+                        />
+                      </Field>
+                      <Field label="內文（Markdown）">
+                        <Textarea
+                          rows={16}
+                          value={contentMd}
+                          disabled={readOnly}
+                          onChange={(event) => edit(title, event.target.value)}
+                          className="font-mono"
+                        />
+                      </Field>
+                    </div>
+                  )}
+                </div>
+                {previewing && <DraftPreview token={token} id={id} title={title} contentMd={contentMd} />}
               </section>
 
               <div className="min-w-0 border-b border-border">

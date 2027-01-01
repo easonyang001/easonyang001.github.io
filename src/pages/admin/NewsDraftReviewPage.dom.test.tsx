@@ -49,6 +49,8 @@ let approvals: number;
 /** Answers the approve request that is in flight. */
 let answerApproval: (response: Response) => void;
 let failReload: boolean;
+let previews: unknown[];
+let answerPreview: () => Response;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -61,6 +63,8 @@ beforeEach(() => {
   };
   approvals = 0;
   failReload = false;
+  previews = [];
+  answerPreview = () => Response.json({ entries: [] });
   draft = DRAFT;
   saves = [];
   // Like the backend, which answers a save without paper_intelligence.
@@ -71,6 +75,10 @@ beforeEach(() => {
       return new Promise<Response>((resolve) => (answerApproval = resolve));
     }
     if (approvals > 0 && failReload) return Response.json({ error: "Internal error" }, { status: 500 });
+    if (url.endsWith("/preview")) {
+      previews.push(JSON.parse(init.body as string));
+      return answerPreview();
+    }
     if (init.method === "PATCH") {
       saves.push(JSON.parse(init.body as string));
       return answerSave();
@@ -323,5 +331,86 @@ describe("saving a news draft", () => {
     expect(host.querySelector("main textarea")).toHaveProperty("disabled", true);
     expect(button("儲存草稿")).toBeUndefined();
     expect(button("核准並發布")).toBeUndefined();
+  });
+});
+
+describe("previewing a news draft", () => {
+  const show = (label: string) => act(async () => button(label)!.click());
+  const preview = () => host.querySelector<HTMLElement>("main article");
+  const PUBLISHED = {
+    title: "[SAMPLE] published",
+    summary: "[SAMPLE] lead",
+    sections: {
+      weeklyNews: "<p>News <strong>zh</strong></p>",
+      selectedPapers: "<p>[SAMPLE] papers</p>",
+      literatureDeepDive: "<p>[SAMPLE] dive</p>",
+    },
+  };
+  const published = (weeklyNews: string) => ({
+    ...PUBLISHED,
+    sections: { ...PUBLISHED.sections, weeklyNews },
+  });
+  const entries = [
+    {
+      title: PUBLISHED.title,
+      summary: PUBLISHED.summary,
+      content: JSON.stringify({
+        format: "mrama-weekly-brief-v1",
+        contentType: "html",
+        translations: {
+          "zh-TW": PUBLISHED,
+          en: published("<p>News $x_i$</p><img src=x onerror=alert(1)>"),
+          fr: published("<p>Actu</p>"),
+        },
+      }),
+    },
+    { title: "論文精讀｜[SAMPLE] published", summary: "[SAMPLE] deep dive lead", content: "<p>[SAMPLE] dive</p>" },
+  ];
+
+  it("sends the unsaved text and shows the HTML of each language, with formulas", async () => {
+    draft = { ...DRAFT, content_md: BRIEF };
+    answerPreview = () => Response.json({ entries });
+    await open();
+    await type("[SAMPLE] edited summary");
+    await show("預覽");
+    expect(previews).toHaveLength(1);
+    expect(previews[0]).toMatchObject({ content_md: expect.stringContaining("[SAMPLE] edited summary") });
+    expect(saves).toEqual([]);
+    expect(saveStatus()).toBe("未儲存的變更");
+    expect(preview()!.querySelector("h3")!.textContent).toBe("[SAMPLE] published");
+    expect(preview()!.querySelector("strong")!.textContent).toBe("zh");
+    expect(host.textContent).toContain("論文精讀｜[SAMPLE] published");
+    expect(host.querySelector("main textarea")!.closest("[hidden]")).not.toBeNull();
+
+    await act(async () =>
+      host.querySelector('[aria-label="預覽的語言"]')!.querySelectorAll("button")[1].click(),
+    );
+    expect(preview()!.lang).toBe("en");
+    await act(async () => vi.waitFor(() => expect(preview()!.querySelector(".katex")).not.toBeNull(), 10_000));
+    expect(preview()!.querySelector("[onerror]")).toBeNull();
+
+    await show("編輯");
+    expect(preview()).toBeNull();
+    expect(host.querySelector("main textarea")).toHaveProperty("value", "[SAMPLE] edited summary");
+  });
+
+  it("shows an article without translations", async () => {
+    answerPreview = () => Response.json({ entries: [{ title: "[SAMPLE]", summary: "lead", content: "<p>body</p>" }] });
+    await open();
+    await show("預覽");
+    expect(previews).toEqual([{ title: "[SAMPLE] Brief", content_md: "[SAMPLE] text" }]);
+    expect(preview()!.textContent).toBe("[SAMPLE]leadbody");
+    expect(host.querySelector('[aria-label="預覽的語言"]')).toBeNull();
+  });
+
+  it("reports a failure and can try again", async () => {
+    answerPreview = () => Response.json({ error: "Internal error" }, { status: 500 });
+    await open();
+    await show("預覽");
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("無法產生預覽");
+    answerPreview = () => Response.json({ entries: [{ title: "[SAMPLE]", summary: "lead", content: "<p>body</p>" }] });
+    await show("重試");
+    expect(preview()).not.toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

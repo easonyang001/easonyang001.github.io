@@ -27,6 +27,7 @@ const WEEKLY = "weekly-quantum-news-2026-w01-0a1b2c3d";
 const DEEP_DIVE = "weekly-quantum-paper-deep-dive-2026-w01-0a1b2c3d";
 
 type Row = NewsRow & { status: string };
+let draftExists = true;
 let draft: Record<string, unknown>;
 /** content_news, newest first. */
 let rows: Row[] = [];
@@ -47,7 +48,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   const method = init.method ?? "GET";
 
   if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/news_drafts") {
-    if (method === "GET") return json([draft]);
+    if (method === "GET") return json(draftExists ? [draft] : []);
     if (method === "PATCH") {
       const updates = JSON.parse(String(init.body));
       if (!hasPrColumns && "pr_url" in updates) return json({ code: "PGRST204", message: "no such column" }, 400);
@@ -120,6 +121,7 @@ afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => {
   vi.stubGlobal("fetch", fakeFetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
+  draftExists = true;
   draft = {
     id: DRAFT_ID,
     week_label: "2026-W01",
@@ -168,6 +170,64 @@ function briefDraft(extra: Record<string, unknown> = {}) {
     translations: { "zh-TW": translation, en: translation, fr: translation },
   });
 }
+
+describe("POST /drafts/:id/preview", () => {
+  async function preview(body: unknown, authorization = `Bearer ${token}`) {
+    const res = await realFetch(`${base}/${DRAFT_ID}/preview`, {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  const MARKDOWN = "**Bound** $x_i \\geq 2$ <script>alert(1)</script>[bad](javascript:alert(1))";
+  const sections = { weeklyNews: MARKDOWN, selectedPapers: "Papers", literatureDeepDive: "Dive" };
+
+  it.each([
+    ["a weekly brief", briefDraft({ sections, conceptOfTheWeek: MARKDOWN, deepDiveSummary: "Why" })],
+    ["a Markdown article", `# Weekly\n\n${MARKDOWN}`],
+  ])("returns what approving publishes, from the text in the request: %s", async (_name, content_md) => {
+    const res = await preview({ title: "Edited", content_md });
+    expect(res.status).toBe(200);
+    expectNothingWritten();
+    expect(draft.content_md).not.toBe(content_md);
+
+    onMain("live");
+    Object.assign(draft, { title: "Edited", content_md });
+    expect((await approve()).status).toBe(200);
+    const published = [WEEKLY, DEEP_DIVE].flatMap((slug) => rows.find((r) => r.news_id === slug) ?? []);
+    expect(res.body.entries).toEqual(published.map(({ title, summary, content }) => ({ title, summary, content })));
+  });
+
+  it("returns sanitized HTML with its formulas for every language", async () => {
+    const res = await preview({ title: "Brief", content_md: briefDraft({ sections }) });
+    const { contentType, translations } = JSON.parse(res.body.entries[0].content);
+    expect(contentType).toBe("html");
+    for (const language of ["zh-TW", "en", "fr"]) {
+      const html = translations[language].sections.weeklyNews;
+      expect(html).toContain("<strong>Bound</strong> $x_i \\geq 2$");
+      expect(html).not.toMatch(/script/);
+    }
+  });
+
+  it("requires a valid token", async () => {
+    expect((await preview({ title: "a", content_md: "b" }, "Bearer nope")).status).toBe(401);
+  });
+
+  it.each([
+    ["no title", { content_md: "text" }],
+    ["no content", { title: "a", content_md: " " }],
+    ["an invalid brief", { title: "a", content_md: briefDraft({ summary: "" }) }],
+  ])("refuses %s", async (_name, body) => {
+    expect((await preview(body)).status).toBe(400);
+  });
+
+  it("answers 404 for a draft that does not exist", async () => {
+    draftExists = false;
+    expect((await preview({ title: "a", content_md: "b" })).status).toBe(404);
+  });
+});
 
 describe("PATCH /drafts/:id/approve", () => {
   it("publishes when nothing on main is removed", async () => {
