@@ -88,13 +88,17 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, value: string
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-/** jsdom moves through the history in later tasks; long enough for a move and the move back. */
-const traverse = (delta: number) =>
-  act(async () => {
-    window.history.go(delta);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+/** jsdom moves through the history in later tasks, so wait for the outcome with until(). */
+const traverse = (delta: number) => act(async () => window.history.go(delta));
+/** Retries the check, letting queued history moves and renders run in between. */
+const until = (check: () => void) =>
+  vi.waitFor(
+    async () => {
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+      check();
+    },
+    { timeout: 3000 },
+  );
 async function pressSave(init: KeyboardEventInit = { ctrlKey: true }) {
   const event = new KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true, ...init });
   await act(async () => void document.activeElement!.dispatchEvent(event));
@@ -136,20 +140,27 @@ describe("leaving with unsaved changes", () => {
     expect(heading()).toBe("新增 People");
     await type(field("name"), "[SAMPLE]");
 
+    // The dialog can show before the browser is back on the edited page: wait for both.
+    const asked = () => {
+      expect(dialog()?.open).toBe(true);
+      expect(path()).toBe(`${LIST_PATH}/new`);
+    };
+
     await traverse(-2);
-    expect(path()).toBe(`${LIST_PATH}/new`);
-    expect(dialog()!.open).toBe(true);
+    await until(asked);
     await click("繼續編輯");
     expect(field("name").value).toBe("[SAMPLE]");
 
     await traverse(-2);
+    await until(asked);
     await click("離開，不儲存");
-    await settle();
-    expect(path()).toBe("/admin/publishing");
-    expect(heading()).toBe("發布狀態");
+    await until(() => {
+      expect(path()).toBe("/admin/publishing");
+      expect(heading()).toBe("發布狀態");
+    });
     // Nothing is left behind that would block the next move.
     await traverse(1);
-    expect(heading()).toBe("People");
+    await until(() => expect(heading()).toBe("People"));
     expect(dialog()).toBeNull();
   });
 
@@ -251,7 +262,7 @@ describe("the save bar", () => {
     await click("儲存草稿");
     expect(writes).toEqual(["POST /api/content/people/drafts", "PUT /api/content/people/drafts/abc"]);
     await traverse(-1);
-    expect(path()).toBe(LIST_PATH);
+    await until(() => expect(path()).toBe(LIST_PATH));
   });
 
   it("does not pull the user back when a create finishes after they left", async () => {
