@@ -9,6 +9,9 @@ export type WeeklyBriefSectionKey = (typeof WEEKLY_BRIEF_SECTION_KEYS)[number];
 export interface WeeklyBriefTranslation {
   title: string;
   summary: string;
+  // Introduction to literatureDeepDive, plain text. Optional: older drafts do
+  // not have it, and the server then uses `summary` instead.
+  deepDiveSummary?: string;
   sections: Record<WeeklyBriefSectionKey, string>;
   // Optional, not part of WeeklyBriefSectionKey: added after brief-format
   // articles were already published, so it must stay optional or those
@@ -50,6 +53,9 @@ export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDoc
     if (!isRecord(translation) || !isNonEmptyString(translation.title) || !isNonEmptyString(translation.summary)) {
       return null;
     }
+    if (translation.deepDiveSummary !== undefined && !isNonEmptyString(translation.deepDiveSummary)) {
+      return null;
+    }
     if (!isRecord(translation.sections)) return null;
     for (const section of WEEKLY_BRIEF_SECTION_KEYS) {
       if (!isNonEmptyString(translation.sections[section])) return null;
@@ -64,4 +70,30 @@ export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDoc
 
 export function serializeWeeklyBrief(brief: WeeklyBriefDocument): string {
   return JSON.stringify(brief, null, 2);
+}
+
+export const DEEP_DIVE_SUMMARY_MAX_CHARS = 300;
+
+/** Counts characters like the generator's Python len(), not UTF-16 units. */
+export function countChars(text: string): number {
+  return [...text].length;
+}
+
+// Same rules as _MARKUP_PATTERNS in scripts/generation/brief.py.
+const MARKUP_PATTERNS: Array<[string, RegExp]> = [
+  [
+    "連結或網址",
+    /\[[^\]\n]*\]\s?[([]|https?:\/\/|\bftp:\/\/|\bmailto:|\bwww\.|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|io|ai|dev)\/|\b10\.\d{4,9}\/\S/i,
+  ],
+  ["HTML", /<\/?[a-z][^<>]*>|<!--|&(?:#\w+|[a-z]{2,}\d*);/i],
+  ["公式或 $ 符號", /\$|\\[A-Za-z([]/],
+  [
+    "Markdown 語法",
+    /^\s*(?:[-*+\u2022]|\d{1,3}[.)])\s+|^\s*#{1,6}\s|^\s*(?:>|\||(?:[-*_=]\s*){3,}$)|`|\*\*|~~|\*(?=\S)[^*\n]*(?<=\S)\*|(?<![A-Za-z0-9_])_+(?=[^\s_])[^\n]*?(?<=[^\s_])_+(?![A-Za-z0-9_])/m,
+  ],
+];
+
+/** Names the first kind of markup found in a plain-text field, or null. */
+export function findMarkup(text: string): string | null {
+  return MARKUP_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }

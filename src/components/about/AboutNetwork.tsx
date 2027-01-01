@@ -22,7 +22,7 @@ export default function AboutNetwork() {
         Mrama is small by design today — this map and list grow as people join.
       </p>
 
-      <div className="glass-card mt-10 overflow-hidden p-2">
+      <div className="surface-card mt-10 overflow-hidden p-2">
         <WorldMap people={people} />
       </div>
 
@@ -32,18 +32,18 @@ export default function AboutNetwork() {
             <Link
               key={person.slug}
               to={`/people/${person.slug}`}
-              className="glass-card flex items-center gap-3 py-3 pl-3 pr-5"
+              className="surface-card flex items-center gap-3 py-3 pl-3 pr-5"
             >
               {person.avatarUrl ? (
                 <img src={person.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
               ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-subtle text-small text-accent">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-subtle text-small text-accent-hover">
                   {person.avatarInitials}
                 </div>
               )}
               <div>
                 <p className="text-small font-medium text-text-primary">{person.name}</p>
-                <p className="font-mono text-mono-label uppercase text-text-muted">
+                <p className="font-mono text-mono-label uppercase text-text-secondary">
                   {person.roles.join(", ")}
                   {person.locationCountry ? ` · ${person.locationCountry}` : ""}
                 </p>

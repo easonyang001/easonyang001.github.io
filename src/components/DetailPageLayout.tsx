@@ -20,7 +20,7 @@ export default function DetailPageLayout({ eyebrow, title, description, meta = [
   useSeo({ title, description, path });
 
   return (
-    <section className="section-container border-t border-border">
+    <section className="section-container section-container--page border-t border-border">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-8">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
@@ -33,7 +33,7 @@ export default function DetailPageLayout({ eyebrow, title, description, meta = [
             <div className="space-y-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:border-border lg:pl-8 lg:pt-0">
               {meta.map((item) => (
                 <div key={item.label}>
-                  <p className="font-mono text-mono-label uppercase text-text-muted">{item.label}</p>
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">{item.label}</p>
                   <p className="mt-1 text-small text-text-primary">{item.value}</p>
                 </div>
               ))}

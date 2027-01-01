@@ -1,6 +1,9 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+import { adminRequest } from "./apiClient.ts";
 
 export type NewsDraftStatus = "draft" | "approved" | "published" | "rejected";
+
+/** All languages' QA reports as one result. "none": the draft has no report. */
+export type QaStatus = QaReport["status"] | "none";
 
 export interface NewsDraftSummary {
   id: string;
@@ -9,6 +12,14 @@ export interface NewsDraftSummary {
   status: NewsDraftStatus;
   created_at: string;
   reviewed_at: string | null;
+  published_at: string | null;
+}
+
+export interface NewsDraftListItem extends NewsDraftSummary {
+  qa_status: QaStatus;
+  /** The pull request that approving the draft opened, if known. */
+  pr_number: number | null;
+  pr_url: string | null;
 }
 
 export interface NewsDraftSource {
@@ -28,6 +39,19 @@ export interface QaReport {
   overclaiming: string[];
   other_issues: string[];
   summary: string;
+}
+
+/** The languages of a weekly brief, in the order they are shown. */
+export const DRAFT_LANGUAGES = [
+  { key: "zh-TW", label: "中文" },
+  { key: "en", label: "English" },
+  { key: "fr", label: "Français" },
+] as const;
+
+/** One language's result, read as the server and publish_gate.py do: an unsupported claim is never a pass. */
+export function languageQaStatus(report: QaReport | undefined): QaStatus {
+  if (!report) return "none";
+  return report.unsupported_claims.length > 0 ? "needs_review" : report.status;
 }
 
 export interface PaperIntelligenceEvidence {
@@ -65,7 +89,6 @@ export interface NewsDraftRecord extends NewsDraftSummary {
   model: string;
   prompt_hash: string;
   reviewed_by: string | null;
-  published_at: string | null;
   // Optional: predates this field (see supabase/migrations/010_qa_report.sql),
   // and even a fresh draft can be missing a language if that language's
   // critic call failed. Review aid only, never part of published output.
@@ -80,47 +103,42 @@ export interface NewsDraftRecord extends NewsDraftSummary {
   paper_intelligence: PaperIntelligence | null;
 }
 
-async function request(path: string, token: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed: ${response.status}`);
-  }
-  return response;
+export function listNewsDrafts(token: string): Promise<NewsDraftListItem[]> {
+  return adminRequest("/api/news/drafts", { token });
 }
 
-export async function listNewsDrafts(token: string): Promise<NewsDraftSummary[]> {
-  const res = await request("/api/news/drafts", token);
-  return res.json();
+export function getNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
+  return adminRequest(`/api/news/drafts/${id}`, { token });
 }
 
-export async function getNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}`, token);
-  return res.json();
-}
-
-export async function updateNewsDraft(
+export function updateNewsDraft(
   token: string,
   id: string,
   body: { title?: string; content_md?: string }
 ): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}`, token, { method: "PATCH", body: JSON.stringify(body) });
-  return res.json();
+  return adminRequest(`/api/news/drafts/${id}`, { method: "PATCH", token, json: body });
 }
 
-export async function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
-  const res = await request(`/api/news/drafts/${id}/approve`, token, { method: "PATCH" });
-  return res.json();
+/** An entry as approving would publish it. A weekly brief's `content` is the JSON parseWeeklyBrief reads. */
+export interface PreviewEntry {
+  title: string;
+  summary: string;
+  content: string;
 }
 
-export async function rejectNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
-  const res = await request(`/api/news/drafts/${id}/reject`, token, { method: "PATCH" });
-  return res.json();
+/** Renders the given text, stored or not, the way the backend publishes it. */
+export function previewNewsDraft(
+  token: string,
+  id: string,
+  body: { title: string; content_md: string }
+): Promise<{ entries: PreviewEntry[] }> {
+  return adminRequest(`/api/news/drafts/${id}/preview`, { method: "POST", token, json: body });
+}
+
+export function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
+  return adminRequest(`/api/news/drafts/${id}/approve`, { method: "PATCH", token });
+}
+
+export function rejectNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
+  return adminRequest(`/api/news/drafts/${id}/reject`, { method: "PATCH", token });
 }

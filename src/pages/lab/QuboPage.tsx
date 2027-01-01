@@ -1,53 +1,77 @@
-import { useMemo, useState } from "react";
-import LabNarrative, { QUBO_NARRATIVE } from "../../components/LabNarrative.tsx";
-import ToolPageLayout from "../../components/ToolPageLayout.tsx";
-import { Segmented, SegmentedButton } from "../../components/Segmented.tsx";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import LabNarrative, { QUBO_NARRATIVE, type NarrativeConfig } from "../../components/LabNarrative.tsx";
+import LabShell from "../../components/lab/LabShell.tsx";
+import { secondaryButton } from "../../components/lab/annealing/PlaybackControls.tsx";
+import { LabSegmented } from "../../components/lab/controls/LabSegmented.tsx";
+import { LabSlider } from "../../components/lab/controls/LabSlider.tsx";
+import { Readout } from "../../components/lab/controls/Readout.tsx";
+import EnergyLadder from "../../components/lab/qubo/EnergyLadder.tsx";
+import ProblemGraph from "../../components/lab/qubo/ProblemGraph.tsx";
+import QMatrix from "../../components/lab/qubo/QMatrix.tsx";
+import QuboDetails from "../../components/lab/qubo/QuboDetails.tsx";
+import { formatEnergy, type Link } from "../../components/lab/qubo/types.ts";
+import LabStage from "../../components/lab/stage/LabStage.tsx";
 import { downloadCsv } from "../../lib/csv.ts";
 import {
   QUBO_TEMPLATES,
   cloneMatrix,
+  energySpectrum,
   evaluateQubo,
   formatBitstring,
   greedyQubo,
+  type Bitstring,
   type QuboMatrix,
+  type QuboTemplate,
 } from "../../lib/optimization/qubo.ts";
 
-function matrixRange(matrix: QuboMatrix): { min: number; max: number } {
-  const values = matrix.flat();
-  return { min: Math.min(...values), max: Math.max(...values) };
+// The shell's next step follows labPath, so the narrative needs no link of its own.
+const NARRATIVE: NarrativeConfig = {
+  ...QUBO_NARRATIVE,
+  mission: QUBO_NARRATIVE.mission && {
+    ...QUBO_NARRATIVE.mission,
+    conclusion: { ...QUBO_NARRATIVE.mission.conclusion, nextLab: undefined, nextLabHref: undefined },
+  },
+};
+
+const TEMPLATE_OPTIONS = QUBO_TEMPLATES.map((item) => ({ value: item.slug, label: item.name }));
+
+/** Two variables on, so the first view already shows a pair coefficient at work. */
+const startBits = (template: QuboTemplate): Bitstring => template.variables.map((_, i) => (i < 2 ? 1 : 0));
+
+const wideQuery = () => window.matchMedia("(min-width: 768px)");
+function subscribeWide(onChange: () => void) {
+  const query = wideQuery();
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
-function cellColor(value: number, min: number, max: number): string {
-  if (max === min) return "rgba(139, 92, 246, 0.24)";
-  const t = (value - min) / (max - min);
-  if (value < 0) return `rgba(217, 70, 239, ${0.18 + (1 - t) * 0.42})`;
-  if (value > 0) return `rgba(139, 92, 246, ${0.16 + t * 0.44})`;
-  return "rgba(148, 163, 184, 0.08)";
-}
+const PAD = 16;
 
 export default function QuboPage() {
   const [templateSlug, setTemplateSlug] = useState(QUBO_TEMPLATES[0].slug);
   const template = QUBO_TEMPLATES.find((item) => item.slug === templateSlug) ?? QUBO_TEMPLATES[0];
   const [matrix, setMatrix] = useState<QuboMatrix>(() => cloneMatrix(template.matrix));
+  const [bits, setBits] = useState<Bitstring>(() => startBits(template));
   const [requiredCount, setRequiredCount] = useState<number | null>(null);
   const [penaltyStrength, setPenaltyStrength] = useState(0);
+  const [link, setLink] = useState<Link | null>(null);
+  // The matrix needs 44px cells on phones, which do not fit the stage there.
+  const wide = useSyncExternalStore(subscribeWide, () => wideQuery().matches);
 
-  const solutions = useMemo(
+  const ranked = useMemo(
     () => evaluateQubo(matrix, requiredCount, penaltyStrength),
-    [matrix, penaltyStrength, requiredCount]
+    [matrix, penaltyStrength, requiredCount],
   );
-  const best = solutions[0];
+  const spectrum = useMemo(() => energySpectrum(ranked), [ranked]);
   const greedy = useMemo(() => greedyQubo(matrix), [matrix]);
-  const { min, max } = matrixRange(matrix);
-  const energyTerms = matrix.flatMap((row, i) =>
-    row.slice(i).map((coefficient, offset) => {
-      const j = i + offset;
-      return {
-        label: i === j ? `Q${i}${i} x${i}` : `Q${i}${j} x${i}x${j}`,
-        value: coefficient * best.bits[i] * best.bits[j],
-      };
-    })
-  ).filter((term) => term.value !== 0);
+  const { levels, levelOf } = spectrum;
+  const best = ranked[0];
+  const name = formatBitstring(bits);
+  const current = ranked.findIndex((item) => formatBitstring(item.bits) === name);
+  const state = ranked[current];
+  const level = levelOf[current];
+  const matrixEdited = JSON.stringify(matrix) !== JSON.stringify(template.matrix);
+
   const narrativeCtx = {
     bestBits: formatBitstring(best.bits),
     bestEnergy: best.energy,
@@ -56,9 +80,9 @@ export default function QuboPage() {
     matrixSize: matrix.length,
     templateSlug,
     requiredCount,
-    feasibleCount: solutions.filter((solution) => solution.feasible).length,
-    energyGap: (solutions[1]?.energy ?? best.energy) - best.energy,
-    matrixEdited: JSON.stringify(matrix) !== JSON.stringify(template.matrix),
+    feasibleCount: ranked.filter((solution) => solution.feasible).length,
+    energyGap: (ranked[1]?.energy ?? best.energy) - best.energy,
+    matrixEdited,
     penaltyStrength,
   };
 
@@ -66,20 +90,22 @@ export default function QuboPage() {
     const next = QUBO_TEMPLATES.find((item) => item.slug === slug) ?? QUBO_TEMPLATES[0];
     setTemplateSlug(slug);
     setMatrix(cloneMatrix(next.matrix));
+    setBits(startBits(next));
     setRequiredCount(null);
     setPenaltyStrength(0);
+    setLink(null);
   };
 
-  const updateCell = (row: number, col: number, value: number) => {
-    setMatrix((current) =>
-      current.map((r, i) => r.map((cell, j) => (i === row && j === col ? value : cell)))
-    );
-  };
+  const flip = (index: number) =>
+    setBits((value) => value.map((bit, i) => (i === index ? (bit === 1 ? 0 : 1) : bit)));
+
+  const updateCell = (row: number, col: number, value: number) =>
+    setMatrix((rows) => rows.map((r, i) => r.map((cell, j) => (i === row && j === col ? value : cell))));
 
   const exportSolutions = () => {
     downloadCsv("qubo-solutions.csv", [
       ["rank", "bitstring", "energy", "feasible", "violations"],
-      ...solutions.map((solution, index) => [
+      ...ranked.map((solution, index) => [
         index + 1,
         formatBitstring(solution.bits),
         solution.energy,
@@ -89,186 +115,148 @@ export default function QuboPage() {
     ]);
   };
 
-  return (
-    <ToolPageLayout
-      eyebrow="Optimization Lab"
-      title="QUBO Solver"
-      path="/lab/qubo"
-      seoDescription="Build a small binary quadratic objective, inspect the Q matrix, and compare exact search against a greedy local-search baseline."
-      description={
-        <p className="mt-3 text-small text-text-secondary">
-          Build a small binary quadratic objective, inspect the Q matrix, and compare exact search
-          against a greedy local-search baseline.
-        </p>
-      }
-      panel={
-        <>
-          <div data-lab-control="template">
-            <p className="mb-3 font-mono text-mono-label uppercase text-text-muted">Template</p>
-            <Segmented>
-              {QUBO_TEMPLATES.map((item) => (
-                <SegmentedButton
-                  key={item.slug}
-                  active={templateSlug === item.slug}
-                  onClick={() => handleTemplate(item.slug)}
-                >
-                  {item.name}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-            <p className="mt-3 text-small text-text-secondary">{template.description}</p>
-          </div>
+  const qMatrix = (rowHeight: number) => (
+    <QMatrix
+      key={templateSlug}
+      variables={template.variables}
+      matrix={matrix}
+      bits={bits}
+      rowHeight={rowHeight}
+      link={link}
+      onLink={setLink}
+      onChange={updateCell}
+    />
+  );
 
-          <div className="mt-6" data-lab-control="constraint">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+  return (
+    <LabShell
+      slug="qubo"
+      modelLabel={`Exact enumeration of all ${ranked.length} assignments, run classically in your browser.`}
+      seoDescription="Build a small binary quadratic objective, connect the problem graph to its Q matrix, and see the energy of every assignment."
+      description="Each node is a yes/no choice, and each number in the matrix rewards or penalizes it. Flip a node to see where that decision lands on the energy ladder."
+      stage={
+        <LabStage
+          label="Problem graph, Q matrix and energy ladder"
+          description={`${template.name}. ${template.variables.map((v, i) => `${v} = ${bits[i]}`).join(", ")}. Energy ${state.energy.toFixed(2)}, level ${level + 1} of ${levels.length}. The lowest energy is ${best.energy.toFixed(2)}, reached by ${levels[0].degeneracy} of ${ranked.length} assignments.`}
+          className="h-full"
+        >
+          {({ width, height }) => {
+            const pad = wide ? PAD : 10;
+            const inner = width - 2 * pad;
+            const gap = wide ? 24 : 4;
+            const upper = wide ? Math.max(212, Math.round((height - 2 * pad - gap) * 0.5)) : 124;
+            return (
+              <div style={{ padding: pad }}>
+                <div className="flex items-center gap-6" style={{ height: upper }}>
+                  <ProblemGraph
+                    variables={template.variables}
+                    matrix={matrix}
+                    bits={bits}
+                    width={wide ? (inner - 24) / 2 : inner}
+                    height={upper}
+                    link={link}
+                    onLink={setLink}
+                    onFlip={flip}
+                  />
+                  {wide && <div className="min-w-0 flex-1">{qMatrix(upper >= 246 ? 44 : 36)}</div>}
+                </div>
+                <div style={{ marginTop: gap }}>
+                  <EnergyLadder
+                    ranked={ranked}
+                    spectrum={spectrum}
+                    current={current}
+                    constrained={requiredCount !== null}
+                    width={inner}
+                    height={height - 2 * pad - gap - upper}
+                    onSelect={(index) => setBits(ranked[index].bits)}
+                  />
+                </div>
+              </div>
+            );
+          }}
+        </LabStage>
+      }
+      readouts={
+        // The stage announces these, so they stay silent.
+        <>
+          <Readout live={false} label="State" value={name} valueText={name.split("").join(" ")} />
+          <Readout live={false} label="Energy" value={formatEnergy(state.energy)} valueText={state.energy.toFixed(2)} />
+          <Readout live={false} label="Lowest" value={formatEnergy(best.energy)} valueText={best.energy.toFixed(2)} />
+          <Readout live={false} label="Level" value={String(level + 1)} unit={`/ ${levels.length}`} valueText={`${level + 1} of ${levels.length}`} />
+        </>
+      }
+      controls={
+        <>
+          {!wide && qMatrix(44)}
+          <div data-lab-control="template">
+            <LabSegmented label="Template" options={TEMPLATE_OPTIONS} value={templateSlug} onChange={handleTemplate} />
+            <p className="mt-2 text-small text-text-secondary">
+              {template.description}
+              {templateSlug === "coverage" &&
+                " A toy version of the same kind of problem as AED placement, not that project's model."}
+            </p>
+          </div>
+          <div data-lab-control="constraint">
+            <label
+              htmlFor="qubo-feasible-count"
+              className="mb-2 block font-mono text-mono-label uppercase text-text-secondary"
+            >
               Feasible count
             </label>
             <select
+              id="qubo-feasible-count"
               value={requiredCount ?? "any"}
               onChange={(event) =>
                 setRequiredCount(event.target.value === "any" ? null : Number(event.target.value))
               }
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
+              className="min-h-11 w-full rounded-md border border-border-strong bg-surface px-3 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
             >
               <option value="any">Any selected count</option>
-              {matrix.map((_row, index) => (
+              {[...matrix, null].map((_, index) => (
                 <option key={index} value={index}>
                   Exactly {index}
                 </option>
               ))}
-              <option value={matrix.length}>Exactly {matrix.length}</option>
             </select>
           </div>
-
-          <div className="mt-6" data-lab-control="penalty">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted" htmlFor="qubo-penalty">Penalty strength</label>
-              <span className="readout font-mono text-small text-text-primary">{penaltyStrength.toFixed(1)}</span>
-            </div>
-            <input id="qubo-penalty" type="range" min={0} max={20} step={0.5} value={penaltyStrength} onChange={(event) => setPenaltyStrength(Number(event.target.value))} className="slider" disabled={requiredCount === null} />
+          <div data-lab-control="penalty">
+            <LabSlider
+              label="Penalty strength"
+              value={penaltyStrength}
+              min={0}
+              max={20}
+              step={0.5}
+              onChange={setPenaltyStrength}
+              format={(value) => value.toFixed(1)}
+              disabled={requiredCount === null}
+            />
+            <p className="text-small text-text-secondary">
+              {requiredCount === null
+                ? "Set a count first."
+                : "Adds strength × (selected − count)² to each energy."}
+            </p>
           </div>
-
-          <div className="mt-6 rounded-panel border border-panel-border divide-y divide-panel-divider">
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Best</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {formatBitstring(best.bits)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Energy</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {best.energy.toFixed(2)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Greedy</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {formatBitstring(greedy.bits)} / {greedy.energy.toFixed(2)}
-              </span>
-            </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setBits(best.bits)} disabled={level === 0} className={secondaryButton}>
+              Go to lowest
+            </button>
+            <button
+              type="button"
+              onClick={() => setMatrix(cloneMatrix(template.matrix))}
+              disabled={!matrixEdited}
+              className={secondaryButton}
+            >
+              Reset matrix
+            </button>
+            <button type="button" onClick={exportSolutions} className={secondaryButton}>
+              Export CSV
+            </button>
           </div>
-
-          <button
-            onClick={exportSolutions}
-            className="mt-6 w-full rounded-md border border-border px-3 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
-          >
-            Export Solutions
-          </button>
         </>
       }
     >
-      <LabNarrative config={QUBO_NARRATIVE} ctx={narrativeCtx}>
-        <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <section data-lab-visual="qubo-matrix">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="font-mono text-mono-label uppercase text-text-muted">Q Matrix</p>
-                <p className="mt-1 text-small text-text-secondary">
-                  Only the diagonal and upper triangle contribute to E(x) = x^T Q x.
-                </p>
-              </div>
-              <span className="rounded-md border border-border px-2 py-1 font-mono text-mono-label uppercase text-text-muted">
-                {matrix.length} variables
-              </span>
-            </div>
-
-            <div
-              data-lab-control="matrix"
-              className="grid overflow-hidden rounded-md border border-border"
-              style={{ gridTemplateColumns: `repeat(${matrix.length + 1}, minmax(64px, 1fr))` }}
-            >
-              <div className="bg-readout-bg p-2" />
-              {template.variables.map((name) => (
-                <div key={name} className="bg-readout-bg p-2 text-center font-mono text-small text-text-muted">
-                  {name}
-                </div>
-              ))}
-              {matrix.map((row, i) => [
-                <div key={`row-${i}`} className="bg-readout-bg p-2 font-mono text-small text-text-muted">
-                  {template.variables[i]}
-                </div>,
-                ...row.map((value, j) => (
-                  <input
-                    key={`${i}-${j}`}
-                    type="number"
-                    step={0.5}
-                    disabled={j < i}
-                    value={value}
-                    onChange={(event) => updateCell(i, j, Number(event.target.value))}
-                    className="min-w-0 border-l border-t border-border px-2 py-3 text-center font-mono text-small text-text-primary outline-none disabled:cursor-not-allowed disabled:text-text-muted"
-                    style={{
-                      backgroundColor: j < i ? "#060B18" : cellColor(value, min, max),
-                    }}
-                  />
-                )),
-              ])}
-            </div>
-          </section>
-
-          <section data-lab-visual="energy-ranking">
-            <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Energy Ranking</p>
-            <div className="divide-y divide-border overflow-hidden rounded-md border border-border">
-              {solutions.slice(0, 8).map((solution, index) => (
-                <div
-                  key={formatBitstring(solution.bits)}
-                  className="grid grid-cols-[48px_1fr_auto] items-center gap-3 px-4 py-3"
-                >
-                  <span className="font-mono text-small text-text-muted">#{index + 1}</span>
-                  <div>
-                    <p className="font-mono text-body text-text-primary">{formatBitstring(solution.bits)}</p>
-                    <p className="text-small text-text-secondary">
-                      {solution.feasible ? "feasible" : solution.violations.join("; ")}
-                    </p>
-                  </div>
-                  <span className="readout font-mono text-small text-text-primary">
-                    {solution.energy.toFixed(2)}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-6 border-y border-border py-4">
-              <p className="font-mono text-mono-label uppercase text-text-muted">Best-solution energy decomposition</p>
-              <div className="mt-3 space-y-2">
-                {energyTerms.length > 0 ? energyTerms.map((term) => (
-                  <div key={term.label} className="flex items-center justify-between gap-4 text-small">
-                    <span className="font-mono text-text-secondary">{term.label}</span>
-                    <span className="font-mono text-text-primary">{term.value.toFixed(2)}</span>
-                  </div>
-                )) : <p className="text-small text-text-secondary">All active terms contribute zero.</p>}
-                {best.penaltyEnergy > 0 && (
-                  <div className="flex items-center justify-between gap-4 text-small text-[#EA580C]">
-                    <span>Constraint penalty</span><span className="font-mono">{best.penaltyEnergy.toFixed(2)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-small font-medium text-text-primary">
-                <span>Total</span><span className="font-mono">{best.energy.toFixed(2)}</span>
-              </div>
-            </div>
-          </section>
-        </div>
-      </LabNarrative>
-    </ToolPageLayout>
+      <QuboDetails variables={template.variables} matrix={matrix} state={state} ranked={ranked} greedy={greedy} />
+      <LabNarrative config={NARRATIVE} ctx={narrativeCtx} />
+    </LabShell>
   );
 }

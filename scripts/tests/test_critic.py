@@ -5,6 +5,7 @@ import json
 import pytest
 
 from scripts.generation import critic
+from scripts.processing.publish_gate import _check_critic
 
 TRANSLATION = {
     "title": "Weekly Brief",
@@ -106,3 +107,88 @@ def test_review_translation_gives_up_after_max_attempts(monkeypatch) -> None:
 
     with pytest.raises(ValueError, match="status must be one of"):
         critic.review_translation(TRANSLATION, PAPERS, NEWS, None, "en")
+
+
+OPENING = (
+    "The authors test whether a parity mapping widens the minimum spectral gap of frustrated Ising rings, "
+    "using finite-size calculations. This preprint has not been peer reviewed."
+)
+OPENING_ZH = "作者使用有限大小計算，分析奇偶映射是否能增加挫折伊辛環的最小光譜間隙。本文為預印本，未經同行審查。"
+
+
+def _translation(summary: str, deep_dive_summary: str, opening: str = OPENING) -> dict:
+    body = f"### Parity mapping\n\n**What Happened:**\n\n{opening}\n\nA later paragraph about limitations and scope."
+    return {
+        "title": "Weekly Brief",
+        "summary": summary,
+        "deepDiveSummary": deep_dive_summary,
+        "sections": {"weeklyNews": body, "selectedPapers": "A paper.", "literatureDeepDive": body},
+    }
+
+
+ORIGINAL = "This issue covers new work on annealing hardware and one funding announcement."
+
+
+def test_build_critic_prompt_asks_for_source_support_of_both_summaries() -> None:
+    prompt = critic.build_critic_prompt(_translation("Issue summary.", "Dive intro."), PAPERS, NEWS, None, "en")
+    assert "=== summary ===\nIssue summary." in prompt
+    assert "=== deepDiveSummary ===\nDive intro." in prompt
+    assert 'Go through "summary" and "deepDiveSummary" one factual claim at a time' in prompt
+
+
+@pytest.mark.parametrize(
+    ("text", "opening"),
+    [
+        (OPENING, OPENING),
+        (OPENING.split(". ")[0], OPENING),  # only the first sentence
+        (f"{OPENING} {ORIGINAL} {ORIGINAL}", OPENING),  # copy plus extra text
+        (OPENING.upper().replace("widens", "increases"), OPENING),
+        (OPENING, OPENING.replace("parity mapping", "[parity mapping](https://arxiv.org/abs/2608.00001)")),
+        (OPENING_ZH, OPENING_ZH),
+        (OPENING_ZH.replace("增加", "擴大").replace("，", ","), OPENING_ZH),
+    ],
+)
+def test_find_repeated_summaries_flags_copies_of_the_opening(text, opening) -> None:
+    reasons = critic.find_repeated_summaries(_translation(text, text, opening))
+    assert [reason.split(":")[0] for reason in reasons] == ["summary", "deepDiveSummary"]
+
+
+@pytest.mark.parametrize(
+    ("text", "opening"),
+    [
+        (ORIGINAL, OPENING),
+        ("Can a parity mapping make frustrated Ising rings easier to anneal? The paper gives a small-scale answer.", OPENING),
+        ("這篇論文探討奇偶映射對量子退火的影響，值得關心最佳化方法的讀者一讀。", OPENING_ZH),
+        (ORIGINAL, ""),
+    ],
+)
+def test_find_repeated_summaries_accepts_original_text(text, opening) -> None:
+    assert critic.find_repeated_summaries(_translation(text, text, opening)) == []
+
+
+def test_review_translation_fails_a_repeated_summary_the_model_passed(monkeypatch) -> None:
+    monkeypatch.setattr(critic, "generate_draft", lambda *args, **kwargs: _report_json())
+
+    report = critic.review_translation(_translation(ORIGINAL, OPENING), PAPERS, NEWS, None, "en")
+
+    assert report["status"] == "needs_review"
+    assert report["other_issues"] == [
+        "deepDiveSummary: repeats the first paragraph of literatureDeepDive (100% overlap)"
+    ]
+    assert [reason["code"] for reason in _check_critic({"zh-TW": report, "en": report})] == ["critic_not_passed"] * 2
+
+
+def test_review_translation_keeps_a_clean_pass(monkeypatch) -> None:
+    monkeypatch.setattr(critic, "generate_draft", lambda *args, **kwargs: _report_json())
+    report = critic.review_translation(_translation(ORIGINAL, ORIGINAL), PAPERS, NEWS, None, "en")
+    assert report == json.loads(_report_json())
+
+
+def test_unsupported_summary_claim_reaches_the_publish_gate(monkeypatch) -> None:
+    response = {**json.loads(_report_json()), "unsupported_claims": ["summary: claims a 40% speedup"]}
+    monkeypatch.setattr(critic, "generate_draft", lambda *args, **kwargs: json.dumps(response))
+
+    report = critic.review_translation(_translation(ORIGINAL, ORIGINAL), PAPERS, NEWS, None, "en")
+
+    assert report["unsupported_claims"] == ["summary: claims a 40% speedup"]
+    assert [reason["code"] for reason in _check_critic({"zh-TW": report, "en": report})] == ["critic_not_passed"] * 2

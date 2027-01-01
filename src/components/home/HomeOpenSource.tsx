@@ -18,7 +18,7 @@ export default function HomeOpenSource() {
       ) : (
         <div className="grid gap-6 sm:grid-cols-2">
           {openSource.slice(0, 3).map((repo) => (
-            <div key={repo.slug} className="glass-card p-8">
+            <div key={repo.slug} className="surface-card p-8">
               <h3 className="text-h3 text-text-primary">{repo.name}</h3>
               <p className="mt-2 text-small text-text-secondary">{repo.description}</p>
             </div>

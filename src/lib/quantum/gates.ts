@@ -92,7 +92,7 @@ export const GATE_INFO: GateInfo[] = [
 export const CATEGORY_COLORS: Record<GateCategory, { fill: string; text: string }> = {
   pauli: { fill: "#3B0F70", text: "#F8FAFC" },
   hadamard: { fill: "#8C2981", text: "#F8FAFC" },
-  phase: { fill: "#DE4968", text: "#F8FAFC" },
+  phase: { fill: "#DE4968", text: "#020617" },
   rotation: { fill: "#FE9F6D", text: "#020617" },
   control: { fill: "#FCFDBF", text: "#020617" },
 };

@@ -22,6 +22,7 @@ export interface OpenPull {
   number: number;
   title: string;
   url: string;
+  branch: string;
   createdAt: string;
 }
 
@@ -124,17 +125,64 @@ export async function publishFileChange(
   return { prUrl: pr.url, prNumber: pr.number };
 }
 
+/**
+ * Replaces filePath on the branch of an open PR. The commit is a merge of main
+ * whose tree is main plus this one file, so the PR cannot conflict with what
+ * was merged after it was opened, and nothing is force-pushed.
+ */
+export async function updatePullFile(
+  branch: string,
+  filePath: string,
+  newContent: string,
+  commitMessage: string
+): Promise<void> {
+  const git = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git`;
+  const post = async (path: string, body: unknown) => {
+    const res = await githubRequest(`${git}/${path}`, { method: "POST", body: JSON.stringify(body) });
+    return (await res.json()) as { sha: string };
+  };
+
+  const [headSha, mainSha] = await Promise.all([getBranchSha(branch), getBranchSha("main")]);
+  const mainCommit = (await (await githubRequest(`${git}/commits/${mainSha}`)).json()) as { tree: { sha: string } };
+  const tree = await post("trees", {
+    base_tree: mainCommit.tree.sha,
+    tree: [{ path: filePath, mode: "100644", type: "blob", content: newContent }],
+  });
+  const commit = await post("commits", { message: commitMessage, tree: tree.sha, parents: [headSha, mainSha] });
+  await githubRequest(`${git}/refs/heads/${branch}`, {
+    method: "PATCH",
+    body: JSON.stringify({ sha: commit.sha, force: false }),
+  });
+}
+
 interface RawPull {
   number: number;
   title: string;
   html_url: string;
   created_at: string;
+  /** repo is null when the fork it came from was deleted. */
+  head: { ref: string; repo: { full_name: string } | null };
 }
+
+/** Branches the admin backend and the News/digest workflows open PRs from. */
+const PUBLISHING_BRANCH = /^(content\/(news|projects|people|publications)-\d+$|news\/|digest\/)/;
 
 export async function listOpenPulls(): Promise<OpenPull[]> {
   const res = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/pulls?state=open&per_page=100`);
   const data = (await res.json()) as RawPull[];
+  const repo = `${GITHUB_OWNER}/${GITHUB_REPO}`.toLowerCase();
   return data
-    .filter((pr) => pr.title.startsWith("content:") || pr.title.startsWith("solution:"))
-    .map((pr) => ({ number: pr.number, title: pr.title, url: pr.html_url, createdAt: pr.created_at }));
+    .filter(
+      ({ title, head }) =>
+        // A fork can use any branch name and title; none of its PRs come from here.
+        head.repo?.full_name.toLowerCase() === repo &&
+        (PUBLISHING_BRANCH.test(head.ref) || title.startsWith("content:") || title.startsWith("solution:"))
+    )
+    .map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      url: pr.html_url,
+      branch: pr.head.ref,
+      createdAt: pr.created_at,
+    }));
 }

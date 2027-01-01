@@ -1,7 +1,10 @@
 import { Router } from "express";
+import { audited, changedFields, type AuditAction } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
-import { publishFileChange } from "../github.js";
+import { getFile, publishFileChange } from "../github.js";
+import { isCalendarDate, isEmail, isSlug, isYear, MAX_YEAR, MIN_YEAR, safeLinkHref } from "../contentRules.js";
+import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import {
   newsToTypeScript,
@@ -14,9 +17,6 @@ import {
   type PublicationRow,
 } from "../contentConverters.js";
 
-const SLUG_RE = /^[a-z0-9-]+$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function isNonEmptyString(v: unknown, max?: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && (max === undefined || v.length <= max);
 }
@@ -26,8 +26,12 @@ function isOptionalString(v: unknown): v is string | null | undefined {
 function isStringArray(v: unknown): v is string[] {
   return v === undefined || (Array.isArray(v) && v.every((x) => typeof x === "string"));
 }
-function isInt(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v);
+/** The form sends "" or null for a field left empty. */
+function isOptional(v: unknown, isValid: (text: string) => boolean): boolean {
+  return v === undefined || v === null || v === "" || (typeof v === "string" && isValid(v));
+}
+function isOptionalUrl(v: unknown): boolean {
+  return isOptional(v, (text) => safeLinkHref(text) !== null);
 }
 function isOneOf<T extends string>(v: unknown, options: readonly T[]): v is T {
   return typeof v === "string" && (options as readonly string[]).includes(v);
@@ -58,7 +62,7 @@ interface ContentTypeSpec {
   toTypeScript: (rows: unknown[]) => string;
 }
 
-const SPECS: Record<string, ContentTypeSpec> = {
+export const SPECS: Record<string, ContentTypeSpec> = {
   news: {
     table: "content_news",
     idColumn: "news_id",
@@ -79,16 +83,16 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.news_id) || !SLUG_RE.test(b.news_id)) errors.push("news_id must be a lowercase-hyphen slug");
-      if (!isNonEmptyString(b.date) || !DATE_RE.test(b.date as string)) errors.push("date must be YYYY-MM-DD");
+      if (!isNonEmptyString(b.news_id) || !isSlug(b.news_id)) errors.push("news_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.date) || !isCalendarDate(b.date)) errors.push("date must be a real date in YYYY-MM-DD format");
       if (!isOneOf(b.category, NEWS_CATEGORIES)) errors.push("category is invalid");
       if (!isNonEmptyString(b.title, 200)) errors.push("title must be 1-200 characters");
       if (!isNonEmptyString(b.summary, 500)) errors.push("summary must be 1-500 characters");
       if (!isOptionalString(b.content)) errors.push("content must be a string");
-      if (!isOptionalString(b.cover_image_url)) errors.push("cover_image_url must be a string");
+      if (!isOptionalUrl(b.cover_image_url)) errors.push("cover_image_url must be an https:// URL or a path starting with /");
       if (!isOptionalString(b.related_project_id)) errors.push("related_project_id must be a string");
       if (!isOptionalString(b.related_publication_id)) errors.push("related_publication_id must be a string");
-      if (!isOptionalString(b.external_url)) errors.push("external_url must be a string");
+      if (!isOptionalUrl(b.external_url)) errors.push("external_url must be an https:// URL or a path starting with /");
       return errors;
     },
     sanitize: (b) => ({ ...b, content: typeof b.content === "string" ? sanitizeRichText(b.content) : b.content }),
@@ -112,12 +116,12 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.project_id) || !SLUG_RE.test(b.project_id)) errors.push("project_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.project_id) || !isSlug(b.project_id)) errors.push("project_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.title)) errors.push("title is required");
-      if (!isInt(b.year)) errors.push("year must be an integer");
+      if (!isYear(b.year)) errors.push(`year must be an integer from ${MIN_YEAR} to ${MAX_YEAR}`);
       if (!isOneOf(b.project_status, PROJECT_STATUSES)) errors.push("project_status is invalid");
       if (!isNonEmptyString(b.summary)) errors.push("summary is required");
-      if (!isOptionalString(b.cover_image_url)) errors.push("cover_image_url must be a string");
+      if (!isOptionalUrl(b.cover_image_url)) errors.push("cover_image_url must be an https:// URL or a path starting with /");
       if (!isStringArray(b.technologies)) errors.push("technologies must be an array of strings");
       if (!isStringArray(b.research_areas)) errors.push("research_areas must be an array of strings");
       return errors;
@@ -148,14 +152,19 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.person_id) || !SLUG_RE.test(b.person_id)) errors.push("person_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.person_id) || !isSlug(b.person_id)) errors.push("person_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.name)) errors.push("name is required");
       if (!isStringArray(b.roles)) errors.push("roles must be an array of strings");
       if (!isStringArray(b.research_interests)) errors.push("research_interests must be an array of strings");
       if (!isOptionalString(b.biography)) errors.push("biography must be a string");
       if (!isOptionalString(b.location_country)) errors.push("location_country must be a string");
       if (!isOptionalString(b.location_city)) errors.push("location_city must be a string");
-      if (!isOptionalString(b.email)) errors.push("email must be a string");
+      if (!isOptionalUrl(b.avatar_url)) errors.push("avatar_url must be an https:// URL or a path starting with /");
+      if (!isOptional(b.email, isEmail)) errors.push("email must be an email address");
+      if (!isOptionalUrl(b.github_url)) errors.push("github_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.scholar_url)) errors.push("scholar_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.linkedin_url)) errors.push("linkedin_url must be an https:// URL or a path starting with /");
+      if (!isOptionalString(b.orcid)) errors.push("orcid must be a string");
       return errors;
     },
     sanitize: (b) => b,
@@ -184,12 +193,18 @@ const SPECS: Record<string, ContentTypeSpec> = {
     ],
     validate: (b) => {
       const errors: string[] = [];
-      if (!isNonEmptyString(b.pub_id) || !SLUG_RE.test(b.pub_id)) errors.push("pub_id must be a lowercase-hyphen slug");
+      if (!isNonEmptyString(b.pub_id) || !isSlug(b.pub_id)) errors.push("pub_id must be a lowercase-hyphen slug");
       if (!isNonEmptyString(b.title)) errors.push("title is required");
-      if (!isInt(b.year)) errors.push("year must be an integer");
+      if (!isYear(b.year)) errors.push(`year must be an integer from ${MIN_YEAR} to ${MAX_YEAR}`);
       if (!isOneOf(b.pub_type, PUB_TYPES)) errors.push("pub_type is invalid");
       if (b.pub_status !== undefined && !isOneOf(b.pub_status, PUB_STATUSES)) errors.push("pub_status is invalid");
       if (!isStringArray(b.authors)) errors.push("authors must be an array of strings");
+      if (!isOptionalString(b.venue)) errors.push("venue must be a string");
+      if (!isOptionalString(b.abstract)) errors.push("abstract must be a string");
+      if (!isOptionalUrl(b.pdf_url)) errors.push("pdf_url must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.doi)) errors.push("doi must be an https:// URL or a path starting with /");
+      if (!isOptionalUrl(b.code_url)) errors.push("code_url must be an https:// URL or a path starting with /");
+      if (!isOptionalString(b.bibtex)) errors.push("bibtex must be a string");
       if (!isStringArray(b.keywords)) errors.push("keywords must be an array of strings");
       if (!isStringArray(b.research_areas)) errors.push("research_areas must be an array of strings");
       return errors;
@@ -215,6 +230,10 @@ contentRouter.param("type", (_req, res, next, type) => {
   }
   next();
 });
+
+/** The :type is safe to record: the param check above has already refused unknown ones. */
+const auditedContent = (action: AuditAction, handler: Parameters<typeof audited>[2]) =>
+  audited(action, (req) => req.params.type, handler);
 
 contentRouter.get("/:type/drafts", async (req, res) => {
   const spec = SPECS[req.params.type];
@@ -247,7 +266,7 @@ contentRouter.get("/:type/drafts/:id", async (req, res) => {
   res.json(data);
 });
 
-contentRouter.post("/:type/drafts", async (req, res) => {
+contentRouter.post("/:type/drafts", auditedContent("create", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const body = (req.body ?? {}) as Record<string, unknown>;
   const errors = spec.validate(body);
@@ -271,10 +290,12 @@ contentRouter.post("/:type/drafts", async (req, res) => {
     res.status(502).json({ error: "Failed to create content" });
     return;
   }
+  audit.entityId = data.id;
+  audit.slug = data[spec.idColumn];
   res.status(201).json(data);
-});
+}));
 
-contentRouter.put("/:type/drafts/:id", async (req, res) => {
+contentRouter.put("/:type/drafts/:id", auditedContent("update", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const body = (req.body ?? {}) as Record<string, unknown>;
   const errors = spec.validate(body);
@@ -282,6 +303,9 @@ contentRouter.put("/:type/drafts/:id", async (req, res) => {
     res.status(400).json({ error: "Invalid content", details: errors });
     return;
   }
+
+  // Only to record which fields changed, so a failure here does not stop the update.
+  const { data: before } = await supabase.from(spec.table).select("*").eq("id", req.params.id).maybeSingle();
 
   const { data, error } = await supabase
     .from(spec.table)
@@ -303,14 +327,16 @@ contentRouter.put("/:type/drafts/:id", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = data[spec.idColumn];
+  if (before) audit.fields = changedFields(before, data, spec.writableFields);
   res.json(data);
-});
+}));
 
-contentRouter.delete("/:type/drafts/:id", async (req, res) => {
+contentRouter.delete("/:type/drafts/:id", auditedContent("delete", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const { data: existing, error: readError } = await supabase
     .from(spec.table)
-    .select("status")
+    .select("*")
     .eq("id", req.params.id)
     .maybeSingle();
 
@@ -323,6 +349,7 @@ contentRouter.delete("/:type/drafts/:id", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = existing[spec.idColumn];
   if (existing.status !== "draft") {
     res.status(403).json({ error: "Only drafts can be deleted" });
     return;
@@ -335,44 +362,59 @@ contentRouter.delete("/:type/drafts/:id", async (req, res) => {
     return;
   }
   res.status(204).end();
-});
+}));
 
-contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
+contentRouter.patch("/:type/drafts/:id/publish", auditedContent("publish", async (req, res, audit) => {
   const type = req.params.type;
   const spec = SPECS[type];
+  const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;
+  audit.confirmedRemovals = confirmRemovals;
 
-  const { data: published, error: publishError } = await supabase
+  const { data: rows, error: listError } = await supabase
     .from(spec.table)
-    .update({ status: "published" })
-    .eq("id", req.params.id)
-    .select()
-    .maybeSingle();
+    .select("*")
+    .order("created_at", { ascending: false });
 
-  if (publishError) {
-    console.error("Content publish (status update) failed:", publishError);
+  if (listError || !rows) {
+    console.error("Content publish (load) failed:", listError);
     res.status(502).json({ error: "Failed to publish content" });
     return;
   }
-  if (!published) {
+  const target = rows.find((row) => row.id === req.params.id);
+  if (!target) {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = target[spec.idColumn];
 
-  const { data: allPublished, error: listError } = await supabase
-    .from(spec.table)
-    .select("*")
-    .eq("status", "published")
-    .order("created_at", { ascending: true });
+  // The file as it will be once this row is published. Nothing has been
+  // written yet, so a refusal below leaves the row's status untouched.
+  const fileContent = spec.toTypeScript(
+    rows.filter((row) => row.status === "published" || row.id === req.params.id)
+  );
 
-  if (listError || !allPublished) {
-    console.error("Content publish (reload) failed:", listError);
-    res.status(502).json({ error: "Failed to publish content" });
-    return;
+  if (!confirmRemovals) {
+    let removedSlugs: string[];
+    try {
+      const current = await getFile(spec.filePath);
+      removedSlugs = findRemovedSlugs(current.content, fileContent);
+    } catch (err) {
+      console.error("Content publish (removal check) failed:", err);
+      res.status(502).json({ error: "無法檢查網站上的現有內容，尚未發布。請稍後再試。" });
+      return;
+    }
+    if (removedSlugs.length > 0) {
+      res.status(409).json({
+        error: `發布後會從網站移除 ${removedSlugs.length} 筆現有內容，尚未發布`,
+        details: removedSlugs,
+      });
+      return;
+    }
   }
 
+  let pr: Awaited<ReturnType<typeof publishFileChange>>;
   try {
-    const fileContent = spec.toTypeScript(allPublished);
-    const result = await publishFileChange(
+    pr = await publishFileChange(
       `content/${type}`,
       spec.filePath,
       fileContent,
@@ -380,18 +422,36 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
       `content: update ${type}`,
       "Published via the /admin panel. Review before merging — this never writes to main directly."
     );
-    res.json({ prUrl: result.prUrl });
   } catch (err) {
-    // Status is already "published" in Supabase at this point. The next
-    // successful publish of any item in this content type regenerates the
-    // full file (including this one), so this is self-healing rather than
-    // stuck -- but surface the failure now so the admin knows to retry.
     console.error("Content publish (GitHub PR) failed:", err);
-    res.status(502).json({ error: "Marked published, but failed to open the pull request. Try publishing again." });
+    res.status(502).json({ error: "無法開啟 Pull Request，尚未發布，狀態維持不變。請稍後再試。" });
+    return;
   }
-});
 
-contentRouter.patch("/:type/drafts/:id/archive", async (req, res) => {
+  audit.prNumber = pr.prNumber;
+
+  // Only now that the PR exists does the row count as published.
+  const { data: published, error: publishError } = await supabase
+    .from(spec.table)
+    .update({ status: "published" })
+    .eq("id", req.params.id)
+    .select()
+    .maybeSingle();
+
+  if (publishError || !published) {
+    // The PR is already open, so name it: retrying blindly would open a second one.
+    console.error("Content publish (status update) failed:", publishError ?? "row no longer exists");
+    res.status(502).json({
+      error: `已開啟 Pull Request #${pr.prNumber}，但無法把這筆內容標記為已發布。重試前請先關閉該 PR：${pr.prUrl}`,
+      prUrl: pr.prUrl,
+      prNumber: pr.prNumber,
+    });
+    return;
+  }
+  res.json({ prUrl: pr.prUrl, prNumber: pr.prNumber });
+}));
+
+contentRouter.patch("/:type/drafts/:id/archive", auditedContent("archive", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const { data, error } = await supabase
     .from(spec.table)
@@ -409,5 +469,6 @@ contentRouter.patch("/:type/drafts/:id/archive", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = data[spec.idColumn];
   res.json(data);
-});
+}));

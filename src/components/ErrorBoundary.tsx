@@ -2,6 +2,8 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  /** Shown instead of the default (English, public-site) message. */
+  fallback?: ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -21,6 +23,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   render() {
     if (this.state.error) {
+      if (this.props.fallback) return this.props.fallback;
       return (
         <section className="section-container">
           <div className="max-w-prose">

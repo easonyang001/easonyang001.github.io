@@ -1,62 +1,53 @@
 import { Router } from "express";
-import { marked } from "marked";
-import { requireAuth, type AuthedRequest } from "../middleware/requireAuth.js";
+import { audited, changedFields } from "../audit.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
-import { publishFileChange } from "../github.js";
-import { sanitizeRichText } from "../sanitize.js";
+import { getFile, publishFileChange } from "../github.js";
+import { findRemovedSlugs } from "../publishGuard.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
-import { parseWeeklyBrief, renderWeeklyBrief } from "../weeklyBrief.js";
+import { draftToEntries, mergeEntries, type DraftRef, type NewsEntry } from "../newsEntries.js";
+import { summarizeQaReport } from "../newsQaStatus.js";
 
-const NEWS_CATEGORY = "Research Update";
-const SUMMARY_MAX_CHARS = 500;
+const NEWS_FILE_PATH = "src/data/news.ts";
+const DRAFT_LIST_COLUMNS = "id, week_label, title, status, created_at, reviewed_at, published_at, qa_report";
+/** Postgres' undefined_column. */
+const UNDEFINED_COLUMN = "42703";
 const TITLE_MAX_CHARS = 200;
 
 function isNonEmptyString(v: unknown, max?: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && (max === undefined || v.length <= max);
 }
 
-/** First non-empty paragraph after the leading heading, stripped of markdown syntax. */
-function extractSummary(markdown: string, fallback: string): string {
-  const paragraphs = markdown
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/^#+\s*/, "").replace(/[*_`#]/g, "").trim())
-    .filter((p) => p.length > 0 && !p.startsWith("["));
-
-  const summary = paragraphs[0] || fallback;
-  return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
-}
-
-// news_drafts no longer enforces one row per week_label (see migration 008)
-// -- a manual --force run can add another draft for a week that already has
-// one. The published slug is keyed off the draft id too, not just the week,
-// so two drafts from the same week don't overwrite each other's News entry.
-function shortDraftId(draftId: string): string {
-  return draftId.replace(/-/g, "").slice(0, 8);
-}
-
-function slugFromWeekLabel(weekLabel: string, draftId: string): string {
-  return `weekly-quantum-news-${weekLabel.toLowerCase()}-${shortDraftId(draftId)}`;
-}
-
-function deepDiveSlugFromWeekLabel(weekLabel: string, draftId: string): string {
-  return `weekly-quantum-paper-deep-dive-${weekLabel.toLowerCase()}-${shortDraftId(draftId)}`;
-}
-
 export const newsAutomationRouter = Router();
 newsAutomationRouter.use(requireAuth);
 
 newsAutomationRouter.get("/drafts", async (_req, res) => {
-  const { data, error } = await supabase
-    .from("news_drafts")
-    .select("id, week_label, title, status, created_at, reviewed_at")
-    .order("created_at", { ascending: false });
+  const list = (columns: string) =>
+    supabase
+      .from("news_drafts")
+      .select(columns)
+      .order("created_at", { ascending: false })
+      .returns<Record<string, unknown>[]>();
 
-  if (error) {
+  let { data, error } = await list(`${DRAFT_LIST_COLUMNS}, pr_number, pr_url`);
+  if (error?.code === UNDEFINED_COLUMN) {
+    // Migration 013 is applied by hand, so this can be deployed before it.
+    ({ data, error } = await list(DRAFT_LIST_COLUMNS));
+  }
+
+  if (error || !data) {
     console.error("News drafts list failed:", error);
     res.status(502).json({ error: "Failed to load news drafts" });
     return;
   }
-  res.json(data);
+  res.json(
+    data.map(({ qa_report, ...draft }) => ({
+      pr_number: null,
+      pr_url: null,
+      ...draft,
+      qa_status: summarizeQaReport(qa_report),
+    }))
+  );
 });
 
 newsAutomationRouter.get("/drafts/:id", async (req, res) => {
@@ -94,7 +85,7 @@ newsAutomationRouter.get("/drafts/:id", async (req, res) => {
   res.json({ ...data, paper_intelligence: paperIntelligence });
 });
 
-newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id", audited("update", "news_draft", async (req, res, audit) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const updates: Record<string, unknown> = {};
 
@@ -119,7 +110,7 @@ newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
 
   const { data: existing, error: readError } = await supabase
     .from("news_drafts")
-    .select("status")
+    .select("status, title, content_md")
     .eq("id", req.params.id)
     .maybeSingle();
 
@@ -149,13 +140,51 @@ newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
     res.status(502).json({ error: "Failed to update news draft" });
     return;
   }
+  audit.fields = changedFields(existing, updates, Object.keys(updates));
   res.json(data);
+}));
+
+// What approving would publish, for the text in the request. Stores nothing.
+newsAutomationRouter.post("/drafts/:id/preview", async (req, res) => {
+  const { title, content_md } = (req.body ?? {}) as Record<string, unknown>;
+  if (!isNonEmptyString(title, TITLE_MAX_CHARS)) {
+    res.status(400).json({ error: `title must be 1-${TITLE_MAX_CHARS} characters` });
+    return;
+  }
+  if (!isNonEmptyString(content_md)) {
+    res.status(400).json({ error: "content_md must be a non-empty string" });
+    return;
+  }
+
+  const { data: draft, error: readError } = await supabase
+    .from("news_drafts")
+    .select("id, week_label")
+    .eq("id", req.params.id)
+    .maybeSingle<DraftRef>();
+
+  if (readError) {
+    console.error("News draft read failed:", readError);
+    res.status(502).json({ error: "Failed to load news draft" });
+    return;
+  }
+  if (!draft) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = await draftToEntries({ ...draft, title, content_md }, today);
+    res.json({ entries: entries.map((entry) => ({ title: entry.title, summary: entry.summary, content: entry.content })) });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : "Invalid weekly brief" });
+  }
 });
 
-newsAutomationRouter.patch("/drafts/:id/reject", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id/reject", audited("reject", "news_draft", async (req, res) => {
   const { data, error } = await supabase
     .from("news_drafts")
-    .update({ status: "rejected", reviewed_by: (req as AuthedRequest).user?.username, reviewed_at: new Date().toISOString() })
+    .update({ status: "rejected", reviewed_by: req.user?.username, reviewed_at: new Date().toISOString() })
     .eq("id", req.params.id)
     .eq("status", "draft")
     .select()
@@ -171,9 +200,9 @@ newsAutomationRouter.patch("/drafts/:id/reject", async (req, res) => {
     return;
   }
   res.json(data);
-});
+}));
 
-newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft", async (req, res, audit) => {
   const { data: draft, error: readError } = await supabase
     .from("news_drafts")
     .select("*")
@@ -194,52 +223,46 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     return;
   }
 
-  let publishedTitle = draft.title;
-  let summary: string;
-  let content: string;
-  // literatureDeepDive is written to read as a complete, self-contained
-  // piece (see the prompt), so a weekly brief also gets republished a
-  // second time as its own standalone "Paper Deep Dive" News entry.
-  let deepDive: { title: string; summary: string; content: string } | null = null;
+  const today = new Date().toISOString().slice(0, 10);
+  let entries: NewsEntry[];
   try {
-    const brief = parseWeeklyBrief(draft.content_md);
-    if (brief) {
-      const publishedBrief = await renderWeeklyBrief(brief);
-      const primary = publishedBrief.translations["zh-TW"];
-      publishedTitle = primary.title.slice(0, TITLE_MAX_CHARS);
-      summary = primary.summary.slice(0, SUMMARY_MAX_CHARS);
-      content = JSON.stringify(publishedBrief);
-
-      deepDive = {
-        title: `論文精讀｜${primary.title}`.slice(0, TITLE_MAX_CHARS),
-        summary: extractSummary(brief.translations["zh-TW"].sections.literatureDeepDive, primary.summary).slice(
-          0,
-          SUMMARY_MAX_CHARS
-        ),
-        content: primary.sections.literatureDeepDive,
-      };
-    } else {
-      content = sanitizeRichText(await marked.parse(draft.content_md));
-      summary = extractSummary(draft.content_md, draft.title);
-    }
+    entries = await draftToEntries(draft, today);
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid weekly brief" });
     return;
   }
 
-  const entries = [
-    { news_id: slugFromWeekLabel(draft.week_label, draft.id), title: publishedTitle, summary, content },
-    ...(deepDive
-      ? [
-          {
-            news_id: deepDiveSlugFromWeekLabel(draft.week_label, draft.id),
-            title: deepDive.title,
-            summary: deepDive.summary,
-            content: deepDive.content,
-          },
-        ]
-      : []),
-  ];
+  const { data: published, error: listError } = await supabase
+    .from("content_news")
+    .select("*")
+    .eq("status", "published")
+    .order("created_at", { ascending: false });
+
+  if (listError || !published) {
+    console.error("News draft approve (load) failed:", listError);
+    res.status(502).json({ error: "Failed to load published content" });
+    return;
+  }
+
+  const fileContent = newsToTypeScript(mergeEntries(published as NewsRow[], entries));
+
+  // Nothing has been written yet, so a refusal here leaves the draft as it was.
+  let removedSlugs: string[];
+  try {
+    const current = await getFile(NEWS_FILE_PATH);
+    removedSlugs = findRemovedSlugs(current.content, fileContent);
+  } catch (err) {
+    console.error("News draft approve (removal check) failed:", err);
+    res.status(502).json({ error: "無法檢查網站上的現有內容，尚未核准。請稍後再試。" });
+    return;
+  }
+  if (removedSlugs.length > 0) {
+    res.status(409).json({
+      error: `核准後會從網站移除 ${removedSlugs.length} 筆現有內容，尚未核准`,
+      details: removedSlugs,
+    });
+    return;
+  }
 
   for (const entry of entries) {
     // Upsert on news_id rather than insert: if a prior approve attempt got
@@ -247,22 +270,7 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     // left behind with nothing actually published. A plain insert would
     // hit the unique constraint on news_id and permanently block retrying
     // this week's draft, so upsert lets a retry overwrite it and continue.
-    const { error: insertError } = await supabase.from("content_news").upsert(
-      {
-        status: "published",
-        news_id: entry.news_id,
-        date: new Date().toISOString().slice(0, 10),
-        category: NEWS_CATEGORY,
-        title: entry.title,
-        summary: entry.summary,
-        content: entry.content,
-        cover_image_url: null,
-        related_project_id: null,
-        related_publication_id: null,
-        external_url: null,
-      },
-      { onConflict: "news_id" }
-    );
+    const { error: insertError } = await supabase.from("content_news").upsert(entry, { onConflict: "news_id" });
 
     if (insertError) {
       console.error("News draft approve (content_news upsert) failed:", insertError);
@@ -271,39 +279,34 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
     }
   }
 
-  const { data: allPublished, error: listError } = await supabase
-    .from("content_news")
-    .select("*")
-    .eq("status", "published")
-    .order("created_at", { ascending: true });
-
-  if (listError || !allPublished) {
-    console.error("News draft approve (reload) failed:", listError);
-    res.status(502).json({
-      error: "News entry created, but failed to reload published content. Publish it again from Content -> News.",
-    });
-    return;
-  }
-
   try {
     const result = await publishFileChange(
       "content/news",
-      "src/data/news.ts",
-      newsToTypeScript(allPublished as NewsRow[]),
+      NEWS_FILE_PATH,
+      fileContent,
       "content: update news",
       "content: update news",
       "Published via News Drafts (weekly automation). Review before merging — this never writes to main directly."
     );
 
+    audit.prNumber = result.prNumber;
+
     await supabase
       .from("news_drafts")
       .update({
         status: "published",
-        reviewed_by: (req as AuthedRequest).user?.username,
+        reviewed_by: req.user?.username,
         reviewed_at: new Date().toISOString(),
         published_at: new Date().toISOString(),
       })
       .eq("id", req.params.id);
+
+    // On its own, so that a missing column (migration 013) cannot undo the update above.
+    const { error: prError } = await supabase
+      .from("news_drafts")
+      .update({ pr_number: result.prNumber, pr_url: result.prUrl })
+      .eq("id", req.params.id);
+    if (prError) console.error("News draft approve (saving the pull request) failed:", prError);
 
     res.json({ prUrl: result.prUrl });
   } catch (err) {
@@ -315,4 +318,4 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
       error: "News entry created, but failed to open the pull request. Retry publishing it from Content -> News.",
     });
   }
-});
+}));

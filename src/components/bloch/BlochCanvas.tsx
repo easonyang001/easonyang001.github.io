@@ -1,200 +1,267 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Line, Html } from "@react-three/drei";
+import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Html, Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { Line2 } from "three/examples/jsm/lines/Line2.js";
 import type { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { anglesToVector, type BlochVector } from "../../lib/quantum/bloch.ts";
+import { labPalette } from "../../lib/viz/labPalette.ts";
+import {
+  AXES,
+  HOME_VIEW,
+  currentVector,
+  isSameState,
+  trailSegments,
+  turnProgress,
+  useTurnPlayback,
+  type BlochViewProps,
+  type NamedState,
+  type TrailSegment,
+} from "./blochModel.ts";
 
-const BORDER_COLOR = "#1E293B";
-const ACCENT_COLOR = "#8B5CF6";
-const AXIS_EXTENT = 1.3;
-const LABEL_EXTENT = 1.45;
+type Point = [number, number, number];
 
-interface GateAxisAngle {
-  axis: [number, number, number];
-  angle: number;
-}
+/** Bloch (x, y, z) to three.js, with z up. A proper rotation, so right-handed turns stay right-handed. */
+const toThree = ([x, y, z]: BlochVector, scale = 1): Point => [x * scale, z * scale, -y * scale];
 
-interface BlochCanvasProps {
-  theta: number;
-  phi: number;
-  previousTheta?: number;
-  previousPhi?: number;
-  gateRevision?: number;
-  lastGate?: GateAxisAngle | null;
-}
+const HOME = new THREE.Vector3(...toThree(HOME_VIEW));
+const UP = new THREE.Vector3(0, 1, 0);
+const KEY_TURN = Math.PI / 12;
 
-/** Maps quantum (theta, phi) to a three.js coordinate with the |0>/|1> axis pointing up. */
-function blochToThree(theta: number, phi: number): [number, number, number] {
-  return [Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi)];
-}
+// Lines on the surface sit just outside the sphere mesh. The mesh is drawn
+// after them without writing depth, so it dims only the lines behind it.
+const ON_SURFACE = 1.006;
+const SPHERE_ORDER = 1;
+const ARROW_ORDER = 2;
 
-function AxisLabel({ position, label }: { position: [number, number, number]; label: string }) {
-  return (
-    <Html position={position} center>
-      <span className="font-mono text-mono-label uppercase text-text-muted">{label}</span>
-    </Html>
+const sphereShader = {
+  vertexShader: /* glsl */ `
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      vec4 view = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalize(normalMatrix * normal);
+      vView = normalize(-view.xyz);
+      gl_Position = projectionMatrix * view;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform vec3 body;
+    uniform vec3 rim;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      float edge = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 3.0);
+      gl_FragColor = vec4(mix(body, rim, edge), 0.5 + 0.3 * edge);
+      #include <colorspace_fragment>
+    }
+  `,
+};
+
+const circle = (point: (a: number) => BlochVector) =>
+  Array.from({ length: 129 }, (_, i) => toThree(point((i / 128) * Math.PI * 2), ON_SURFACE));
+const GREAT_CIRCLES = [
+  circle((a) => [Math.cos(a), Math.sin(a), 0]),
+  circle((a) => [Math.cos(a), 0, Math.sin(a)]),
+  circle((a) => [0, Math.cos(a), Math.sin(a)]),
+];
+
+function Sphere() {
+  const uniforms = useMemo(
+    () => ({ body: { value: new THREE.Color("#131C31") }, rim: { value: new THREE.Color(labPalette.rejected) } }),
+    [],
   );
-}
-
-function Axes() {
   return (
     <>
-      <Line
-        points={[
-          [-AXIS_EXTENT, 0, 0],
-          [AXIS_EXTENT, 0, 0],
-        ]}
-        color={BORDER_COLOR}
-        lineWidth={1}
-      />
-      <Line
-        points={[
-          [0, -AXIS_EXTENT, 0],
-          [0, AXIS_EXTENT, 0],
-        ]}
-        color={BORDER_COLOR}
-        lineWidth={1}
-      />
-      <Line
-        points={[
-          [0, 0, -AXIS_EXTENT],
-          [0, 0, AXIS_EXTENT],
-        ]}
-        color={BORDER_COLOR}
-        lineWidth={1}
-      />
-      <AxisLabel position={[LABEL_EXTENT, 0, 0]} label="X" />
-      <AxisLabel position={[0, LABEL_EXTENT, 0]} label="Z" />
-      <AxisLabel position={[0, 0, LABEL_EXTENT]} label="Y" />
+      <mesh renderOrder={SPHERE_ORDER}>
+        <sphereGeometry args={[1, 64, 48]} />
+        <shaderMaterial args={[{ ...sphereShader, uniforms, transparent: true, depthWrite: false }]} />
+      </mesh>
+      {GREAT_CIRCLES.map((points, i) => (
+        <Line key={i} points={points} color={labPalette.rejected} lineWidth={1} transparent opacity={0.45} />
+      ))}
+      {AXES.slice(1).map(({ ket, end }) => (
+        <Line
+          key={ket}
+          points={[toThree(end, -1.15), toThree(end, 1.15)]}
+          color={labPalette.rejected}
+          lineWidth={1}
+          transparent
+          opacity={0.45}
+        />
+      ))}
     </>
   );
 }
 
-function WireframeSphere() {
+/** Mission targets are all on a labelled axis, so the axis label names the target too. */
+function AxisLabels({ target }: { target: NamedState | null }) {
   return (
-    <mesh>
-      <sphereGeometry args={[1, 24, 16]} />
-      <meshBasicMaterial color={BORDER_COLOR} wireframe />
-    </mesh>
+    <>
+      {AXES.map(({ name, ket, end }) => {
+        const isTarget = target?.label === ket;
+        return (
+          <Html key={ket} position={toThree(end, 1.32)} center zIndexRange={[5, 0]} className="pointer-events-none">
+            <span
+              className={`whitespace-nowrap font-mono text-[12px] ${isTarget ? "text-text-primary" : "text-text-secondary"}`}
+            >
+              {isTarget ? "Target" : name} {ket}
+            </span>
+          </Html>
+        );
+      })}
+    </>
   );
 }
 
-function StateVector({ theta, phi }: BlochCanvasProps) {
-  const { tip, coneCenter, quaternion } = useMemo(() => {
-    const t = blochToThree(theta, phi);
-    const dir = new THREE.Vector3(...t).normalize();
-    const coneHeight = 0.12;
-    const center = new THREE.Vector3(...t).addScaledVector(dir, -coneHeight / 2);
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    return { tip: t, coneCenter: center.toArray() as [number, number, number], quaternion: quat };
-  }, [theta, phi]);
+function pointAlong(group: THREE.Group, vector: BlochVector) {
+  group.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...toThree(vector)).normalize());
+}
 
+/** Hollow ring and dashed stem; the state is a solid arrow whose tip lands in the ring. */
+function TargetVector({ target, reached }: { target: NamedState; reached: boolean }) {
+  const quaternion = useMemo(
+    () => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(...toThree(anglesToVector(target)))),
+    [target],
+  );
   return (
-    <group>
-      <Line points={[[0, 0, 0], tip]} color={ACCENT_COLOR} lineWidth={2} />
-      <mesh position={coneCenter} quaternion={quaternion}>
-        <coneGeometry args={[0.045, 0.12, 12]} />
-        <meshBasicMaterial color={ACCENT_COLOR} />
+    <group quaternion={quaternion}>
+      <Line
+        points={[[0, 0, 0], [0, 1, 0]]}
+        color={labPalette.target}
+        lineWidth={2}
+        transparent
+        opacity={0.5}
+        dashed
+        dashSize={0.06}
+        gapSize={0.05}
+        renderOrder={ARROW_ORDER}
+      />
+      <mesh position={[0, 1.01, 0]} rotation={[Math.PI / 2, 0, 0]} renderOrder={ARROW_ORDER}>
+        <torusGeometry args={[0.1, 0.011, 12, 48]} />
+        <meshBasicMaterial color={labPalette.target} transparent opacity={reached ? 1 : 0.7} />
       </mesh>
     </group>
   );
 }
 
-function TargetMarker() {
+const TRAIL_DIM = new THREE.Color("#1E293B");
+const TRAIL_LIT = new THREE.Color(labPalette.categoryA);
+
+function Trail({ segment, lineRef }: { segment: TrailSegment; lineRef?: React.Ref<Line2 | LineSegments2> }) {
+  const points = useMemo(() => segment.points.map((p) => toThree(p, ON_SURFACE * 1.006)), [segment]);
+  const colors = useMemo(
+    () => segment.strength.map((t) => TRAIL_DIM.clone().lerp(TRAIL_LIT, t)),
+    [segment],
+  );
   return (
-    <group position={[0, -1, 0]}>
-      <mesh>
-        <sphereGeometry args={[0.055, 16, 12]} />
-        <meshBasicMaterial color="#FCFDBF" />
+    <>
+      <Line ref={lineRef} points={points} vertexColors={colors} color="white" lineWidth={3.5} transparent />
+      <mesh position={points[0]}>
+        <sphereGeometry args={[0.026, 16, 12]} />
+        <meshBasicMaterial color={labPalette.rejected} />
       </mesh>
-      <AxisLabel position={[0.16, -0.05, 0]} label="Target |1>" />
-    </group>
+    </>
   );
 }
 
-function GhostVector({ theta, phi }: { theta: number; phi: number }) {
-  const tip = useMemo(() => blochToThree(theta, phi), [theta, phi]);
-  return <Line points={[[0, 0, 0], tip]} color="#94A3B8" lineWidth={1.5} transparent opacity={0.45} dashed dashSize={0.05} gapSize={0.04} />;
-}
+function Scene({ state, turns, target, clock }: BlochViewProps) {
+  const invalidate = useThree((three) => three.invalidate);
+  const arrow = useRef<THREE.Group>(null);
+  const newestLine = useRef<Line2 | LineSegments2>(null);
+  const segments = useMemo(() => trailSegments(turns), [turns]);
+  const newest = turns[turns.length - 1];
 
-/**
- * Traces the actual physical path a gate sweeps on the sphere, rather than the shortest
- * path between the before/after points -- important because for a generic starting state
- * those are different curves. A gate's Bloch-space rotation is by `angle` about physical
- * axis `axis` (right-hand rule); the physical->three.js axis remap ((x,y,z) -> (x,z,y))
- * flips handedness, so the equivalent three.js-space rotation is by `-angle` about the
- * same-remapped axis. See gateAxisAngle in lib/quantum/bloch.ts for the per-gate values.
- */
-function gateArcPoints(fromTheta: number, fromPhi: number, axis: [number, number, number], angle: number): [number, number, number][] {
-  const start = new THREE.Vector3(...blochToThree(fromTheta, fromPhi));
-  const threeAxis = new THREE.Vector3(axis[0], axis[2], axis[1]).normalize();
-  const steps = 32;
-  return Array.from({ length: steps + 1 }, (_, index) => {
-    const t = index / steps;
-    return start.clone().applyAxisAngle(threeAxis, -angle * t).multiplyScalar(1.03).toArray();
-  });
-}
+  useTurnPlayback(clock, turns);
+  // The canvas draws on demand: only while a turn plays or the view is dragged.
+  useEffect(() => clock.subscribe(() => invalidate()), [clock, invalidate]);
 
-function RotationArc({
-  fromTheta,
-  fromPhi,
-  axis,
-  angle,
-  revision,
-}: {
-  fromTheta: number;
-  fromPhi: number;
-  axis: [number, number, number];
-  angle: number;
-  revision: number;
-}) {
-  const lineRef = useRef<Line2 | LineSegments2>(null);
-  const elapsed = useRef(0);
-  const points = useMemo(
-    () => gateArcPoints(fromTheta, fromPhi, axis, angle),
-    [fromTheta, fromPhi, axis, angle]
-  );
-
-  useEffect(() => {
-    elapsed.current = 0;
-  }, [revision]);
-
-  useFrame((_state, delta) => {
-    elapsed.current += delta;
-    const material = lineRef.current?.material as (THREE.Material & { dashOffset?: number }) | undefined;
-    if (!material) return;
-    material.opacity = Math.max(0.18, 0.9 - elapsed.current * 0.2);
-    if (typeof material.dashOffset === "number") material.dashOffset -= delta * 0.45;
+  useFrame(() => {
+    if (arrow.current) pointAlong(arrow.current, currentVector({ state, turns, clock }));
+    if (newestLine.current && newest?.moves) {
+      const count = segments[segments.length - 1].points.length - 1;
+      newestLine.current.geometry.instanceCount = Math.floor(count * turnProgress(clock));
+    }
   });
 
   return (
-    <Line ref={lineRef} points={points} color="#D946EF" lineWidth={2} transparent opacity={0.9} dashed dashSize={0.06} gapSize={0.035} />
-  );
-}
-
-export default function BlochCanvas({ theta, phi, previousTheta, previousPhi, gateRevision = 0, lastGate }: BlochCanvasProps) {
-  return (
-    <Canvas camera={{ position: [2.2, 1.6, 2.2], fov: 40 }}>
-      <WireframeSphere />
-      <Axes />
-      <TargetMarker />
-      {previousTheta !== undefined && previousPhi !== undefined && (
-        <>
-          <GhostVector theta={previousTheta} phi={previousPhi} />
-          {gateRevision > 0 && lastGate && (
-            <RotationArc
-              fromTheta={previousTheta}
-              fromPhi={previousPhi}
-              axis={lastGate.axis}
-              angle={lastGate.angle}
-              revision={gateRevision}
-            />
-          )}
-        </>
+    <>
+      <Sphere />
+      <AxisLabels target={target} />
+      {segments.map((segment, i) => (
+        <Trail key={segment.id} segment={segment} lineRef={i === segments.length - 1 ? newestLine : undefined} />
+      ))}
+      {newest && (
+        <Line
+          points={[toThree(newest.axis, -1.2), toThree(newest.axis, 1.2)]}
+          color={labPalette.categoryB}
+          lineWidth={1.5}
+          transparent
+          dashed
+          dashSize={0.05}
+          gapSize={0.05}
+          renderOrder={ARROW_ORDER}
+        />
       )}
-      <StateVector theta={theta} phi={phi} />
-      <OrbitControls enableDamping={false} />
-    </Canvas>
+      {target && <TargetVector target={target} reached={isSameState(state, target)} />}
+      <group ref={arrow}>
+        <Line
+          points={[[0, 0, 0], [0, 0.9, 0]]}
+          color={labPalette.categoryA}
+          lineWidth={3}
+          transparent
+          renderOrder={ARROW_ORDER}
+        />
+        <mesh position={[0, 0.93, 0]} renderOrder={ARROW_ORDER}>
+          <coneGeometry args={[0.05, 0.14, 20]} />
+          <meshBasicMaterial color={labPalette.categoryA} transparent />
+        </mesh>
+      </group>
+    </>
+  );
+}
+
+/** Keyboard version of dragging the view. */
+function turnView(controls: { object: THREE.Camera; update: () => void }, key: string) {
+  const { position } = controls.object;
+  if (key === "Home") {
+    position.copy(HOME);
+  } else {
+    const view = new THREE.Spherical().setFromVector3(position);
+    if (key === "ArrowLeft") view.theta -= KEY_TURN;
+    if (key === "ArrowRight") view.theta += KEY_TURN;
+    if (key === "ArrowUp") view.phi -= KEY_TURN;
+    if (key === "ArrowDown") view.phi += KEY_TURN;
+    view.phi = THREE.MathUtils.clamp(view.phi, 0.01, Math.PI - 0.01);
+    position.setFromSpherical(view);
+  }
+  controls.update();
+}
+
+const VIEW_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home"];
+
+/** The 3D view. Loaded lazily: this is the only Bloch module that imports three.js. */
+export default function BlochCanvas(props: BlochViewProps) {
+  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!controls.current || !VIEW_KEYS.includes(event.key)) return;
+    event.preventDefault();
+    turnView(controls.current, event.key);
+  };
+
+  return (
+    <div
+      tabIndex={0}
+      role="group"
+      aria-label="Bloch sphere view. Arrow keys turn it, Home resets it."
+      onKeyDown={onKeyDown}
+      className="h-full w-full rounded-lg outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
+      <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ position: HOME.toArray(), fov: 40 }} aria-hidden="true">
+        <Scene {...props} />
+        <OrbitControls ref={controls} enableDamping={false} enablePan={false} minDistance={3} maxDistance={8} />
+      </Canvas>
+    </div>
   );
 }

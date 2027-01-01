@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWeeklyBrief, serializeWeeklyBrief, WEEKLY_BRIEF_FORMAT, type WeeklyBriefDocument } from "./weeklyBrief.ts";
+import { findMarkup, parseWeeklyBrief, serializeWeeklyBrief, WEEKLY_BRIEF_FORMAT, type WeeklyBriefDocument } from "./weeklyBrief.ts";
 
 function makeBrief(): WeeklyBriefDocument {
   const translation = (title: string) => ({
@@ -47,4 +47,42 @@ describe("parseWeeklyBrief", () => {
     brief.translations.en.conceptOfTheWeek = "";
     expect(parseWeeklyBrief(JSON.stringify(brief))).toBeNull();
   });
+});
+
+describe("deepDiveSummary", () => {
+  it("is optional and survives a parse and serialize round trip", () => {
+    const brief = makeBrief();
+    expect(parseWeeklyBrief(serializeWeeklyBrief(brief))).toEqual(brief);
+    brief.translations["zh-TW"].deepDiveSummary = "精讀摘要";
+    expect(parseWeeklyBrief(serializeWeeklyBrief(brief))).toEqual(brief);
+  });
+
+  it("is rejected when present but empty", () => {
+    const brief = makeBrief();
+    brief.translations.en.deepDiveSummary = " ";
+    expect(parseWeeklyBrief(JSON.stringify(brief))).toBeNull();
+  });
+});
+
+describe("findMarkup", () => {
+  it.each([
+    ["見https://example.test", "連結或網址"],
+    ["[論文](x)", "連結或網址"],
+    ["<b>重點</b>", "HTML"],
+    ["成本 $5", "公式或 $ 符號"],
+    ["\\(x\\)", "公式或 $ 符號"],
+    ["**重點**", "Markdown 語法"],
+    ["第一行\n- 項目", "Markdown 語法"],
+    ["# 標題", "Markdown 語法"],
+    ["_重點_", "Markdown 語法"],
+  ])("finds markup in %j", (text, expected) => {
+    expect(findMarkup(text)).toBe(expected);
+  });
+
+  it.each(["本文比較 2 種方法，誤差低於 3.5%。", "A follow-up on snake_case_names, 2 * 3 and R&D.", ""])(
+    "accepts plain text %j",
+    (text) => {
+      expect(findMarkup(text)).toBeNull();
+    },
+  );
 });

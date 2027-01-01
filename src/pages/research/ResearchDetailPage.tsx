@@ -33,7 +33,7 @@ export default function ResearchDetailPage() {
             <Link
               key={tool.slug}
               to={`/lab/${tool.slug}`}
-              className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
+              className="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 md:min-h-0 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
             >
               {tool.name} &rarr;
             </Link>

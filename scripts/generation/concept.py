@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 
 from scripts.generation.prompt import format_news, format_papers
+from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES  # $...$ is math, money is USD
 from scripts.generation.writer import generate_draft
 
 MAX_WRITE_ATTEMPTS = 3
@@ -52,6 +53,8 @@ STRICT RULES
 3. Do not use hype language (breakthrough, revolutionary, groundbreaking).
 4. Use uncertainty language (suggests, indicates) rather than certainty language (proves, demonstrates) when describing open or debated aspects of the concept.
 
+{math_and_currency_rules}
+
 REQUIRED STRUCTURE
 Write one Markdown document (use ## for each of these headings, translated into {language_label}, in this order):
 1. In One Sentence -- a single precise sentence defining the concept.
@@ -81,6 +84,7 @@ Return one JSON object only. Do not wrap it in a Markdown code fence:
 def build_concept_prompt(papers: list[dict], news: list[dict], language: str) -> str:
     return CONCEPT_SYSTEM_TEMPLATE.format(
         language_label=LANGUAGE_LABELS[language],
+        math_and_currency_rules=MATH_AND_CURRENCY_RULES,
         candidate_concepts="\n".join(f"- {concept}" for concept in CANDIDATE_CONCEPTS),
         formatted_papers=format_papers(papers) if papers else "(none)",
         formatted_news=format_news(news) if news else "(none)",

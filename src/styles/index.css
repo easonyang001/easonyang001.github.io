@@ -58,6 +58,51 @@ h4 {
   @apply relative mx-auto w-full max-w-content px-6 py-20 md:px-12 md:py-32;
 }
 
+/* Top-level page sections sit under the fixed navbar: clear it with a 24px
+   gap. Navbar is 121px tall below md (72px logo + 48px padding + 1px border)
+   and 137px from md up (88px logo), so 144px / 160px top padding. */
+.section-container--page {
+  @apply pt-36 md:pt-40;
+}
+
+/* Items of a weekly brief; the classes come from src/lib/news/briefItems.ts. */
+.brief-items.brief-items {
+  @apply list-none space-y-0 pl-0;
+}
+
+.brief-item.brief-item {
+  @apply mt-0 border-t border-border py-6;
+}
+
+.brief-item:first-child {
+  @apply border-t-0 pt-0;
+}
+
+.brief-item:last-child {
+  @apply pb-0;
+}
+
+.brief-item strong {
+  @apply font-medium text-text-primary;
+}
+
+.brief-item .brief-item-title,
+.brief-item.brief-item > h3 {
+  @apply mb-2 mt-0 block text-h3 text-text-primary;
+}
+
+.brief-item > .brief-item-type {
+  @apply mb-1 text-small font-medium text-text-secondary;
+}
+
+.brief-item > .brief-item-type + * {
+  margin-top: 0;
+}
+
+.brief-source {
+  @apply whitespace-nowrap text-small font-medium;
+}
+
 .eyebrow {
   @apply font-mono text-mono-label uppercase text-text-muted;
 }
@@ -89,11 +134,11 @@ h4 {
   animation: section-kicker-sweep 2.8s ease-in-out infinite;
 }
 
-.glass-card {
+.surface-card {
   @apply relative rounded-lg border border-border bg-surface transition-colors duration-150;
 }
 
-.glass-card:hover {
+.surface-card:hover {
   @apply border-border-strong bg-surface-raised;
 }
 
@@ -130,15 +175,11 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
-.katex {
-  font-size: 1em;
-  color: theme("colors.text.primary");
-}
-
+/* KaTeX's own stylesheet loads later and sets the rest (news/renderMath.ts).
+   A long display formula scrolls inside its own box, not the page. */
 .katex-display {
-  margin: 24px 0;
   overflow-x: auto;
-  text-align: center;
+  overflow-y: hidden;
 }
 
 .slider {
@@ -172,6 +213,55 @@ h4 {
 .slider::-moz-range-track {
   height: 2px;
   background: theme("colors.border");
+}
+
+/* LabSlider: 44px tall input (touch target) around a 2px track. */
+.lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lab-slider:focus-visible {
+  outline: 2px solid theme("colors.accent");
+  border-radius: 6px;
+}
+
+.lab-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.lab-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  background: theme("colors.text.muted");
+}
+
+.lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  background: theme("colors.accent");
+}
+
+.lab-slider::-moz-range-track {
+  height: 2px;
+  background: theme("colors.text.muted");
+}
+
+.lab-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 0;
+  background: theme("colors.accent");
 }
 
 @keyframes bloch-spin {

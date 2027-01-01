@@ -42,6 +42,15 @@ def test_prompts_are_built_per_language_and_include_source_links() -> None:
         assert "What Happened and Why It Matters must appear for every item" in prompt
 
 
+def test_prompts_require_plain_text_summaries() -> None:
+    prompts, _ = build_prompts([], [], "2026-W32")
+    for prompt in prompts.values():
+        assert "Both summary and deepDiveSummary must be plain text" in prompt
+        assert "never more than 300 characters" in prompt
+        assert '"deepDiveSummary": ' in prompt
+        assert "USD 5 million" in prompt
+
+
 def test_deep_dive_analysis_is_included_and_changes_the_instruction() -> None:
     papers = [
         {

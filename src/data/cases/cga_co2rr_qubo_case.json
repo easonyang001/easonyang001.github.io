@@ -5,7 +5,7 @@
     "title": "CGA GPU Annealer on a Hard CO2RR Catalyst-Portfolio QUBO",
     "date": "2026-08-17",
     "status": "published",
-    "visibility": "internal",
+    "visibility": "public",
     "oneLiner": "GPU-accelerated simulated annealing benchmark on a hard CO2RR catalyst portfolio QUBO instance.",
     "domain": "catalysis / combinatorial optimization",
     "tags": ["co2rr", "qubo", "annealing", "gpu", "catalyst", "portfolio-selection"]
@@ -51,8 +51,7 @@
       "kind": "quantum_inspired",
       "rationale": "A third-party GPU-accelerated simulated annealing service used as an independent annealing reference to compare against classical greedy, SA, and D-Wave Hybrid on the identical QUBO instance.",
       "parameters": {
-        "timeout_sec": 60,
-        "server_uri": "http://60.250.149.247:8080",
+        "timeout_sec": 60,
         "protocol": "Socket.IO",
         "lambda_K": 5,
         "beta": 5,
@@ -148,15 +147,5 @@
       "python_packages": ["socketio", "pyqubo", "pandas", "numpy"]
     }
   },
-  "notes": {
-    "whatWorked": "The Socket.IO submission and decode pipeline successfully returned feasible selections on all tested locked and hard cells.",
-    "whatDidnt": "CGA did not close the gap to Gurobi or D-Wave Hybrid in the hard regime; its objective was comparable to or worse than greedy except on hard_N100K25B5 where it modestly beat greedy.",
-    "gotchas": [
-      "The CGA server renames pyQUBO variables y[j] to c[j]; the client remaps both conventions back to candidate indices.",
-      "Server queueing and network overhead add several seconds beyond the anneal budget.",
-      "A pyQUBO model is required for automatic constraint violation counting; otherwise a manual spacing/cardinality check is used."
-    ],
-    "nextTime": "Run multiple seeds/repeats per cell, sweep anneal budgets (30/60/120 s), and compare CGA against Fujitsu DA and D-Wave Hybrid under identical time limits.",
-    "timeSpentHours": null
-  }
+  "notes": null
 }

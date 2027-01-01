@@ -17,7 +17,7 @@ export default function AboutOpenScience() {
 
       <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
         {CHANNELS.map((channel) => (
-          <Link key={channel.label} to={channel.href} className="glass-card p-6">
+          <Link key={channel.label} to={channel.href} className="surface-card p-6">
             <h3 className="text-h3 text-text-primary">{channel.label}</h3>
             <p className="mt-2 text-small text-text-secondary">{channel.description}</p>
           </Link>

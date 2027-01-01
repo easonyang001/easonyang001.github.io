@@ -77,3 +77,8 @@ export function kernelAlignment(matrix: number[][], dataset: Dataset): number {
   }
   return numerator / Math.sqrt(kernelNorm * labelNorm);
 }
+
+/** Class 0 first, otherwise in order, so the classes form blocks in a kernel matrix. */
+export function sortByClass(dataset: Dataset): Dataset {
+  return [...dataset].sort((a, b) => a.label - b.label);
+}

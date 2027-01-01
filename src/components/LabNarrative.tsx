@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
+import { useThrottledValue } from "./lab/controls/useThrottledValue.ts";
+import { saveLabStep } from "../lib/lab/progress.ts";
+
+const ANNOUNCE_INTERVAL_MS = 1000;
 
 export interface NarrativeHook {
   analogy: string;
@@ -66,14 +70,16 @@ interface LabNarrativeProps {
   config: NarrativeConfig;
   ctx: Record<string, unknown>;
   position?: "above" | "below";
+  /** For pages without a LabStage, which otherwise speaks the tool's state. */
+  announceState?: boolean;
   children?: ReactNode;
 }
 
 const TAG_STYLES: Record<Insight["tag"], { bg: string; text: string; label: string }> = {
-  discovery: { bg: "bg-accent-subtle", text: "text-accent", label: "Discovery" },
+  discovery: { bg: "bg-accent-subtle", text: "text-accent-hover", label: "Discovery" },
   warning: { bg: "bg-[rgba(234,88,12,0.12)]", text: "text-[#EA580C]", label: "Watch out" },
-  tip: { bg: "bg-[rgba(139,92,246,0.12)]", text: "text-[#8B5CF6]", label: "Tip" },
-  milestone: { bg: "bg-[rgba(217,70,239,0.12)]", text: "text-[#D946EF]", label: "Milestone" },
+  tip: { bg: "bg-[rgba(139,92,246,0.12)]", text: "text-accent-hover", label: "Tip" },
+  milestone: { bg: "bg-accent-subtle", text: "text-accent-hover", label: "Milestone" },
 };
 
 const MODE_LABELS: Record<LabMode, string> = {
@@ -143,14 +149,14 @@ function ModeSwitch({
             role="tab"
             aria-selected={mode === value}
             onClick={() => onModeChange(value)}
-            className={`relative z-0 rounded px-3 py-1.5 text-small font-medium transition-colors duration-150 ${
+            className={`relative z-0 min-h-11 rounded px-3 py-1.5 text-small font-medium transition-colors duration-150 ${
               mode === value ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
             }`}
           >
             {mode === value && (
               <motion.span
                 layoutId="lab-mode-switch-pill"
-                className="absolute inset-0 -z-10 rounded bg-accent"
+                className="absolute inset-0 -z-10 rounded bg-accent-strong"
                 transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 34 }}
               />
             )}
@@ -176,7 +182,7 @@ function BriefingCard({
   return (
     <div className="mb-8 rounded-panel border border-accent/40 bg-accent-subtle p-5">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-mono-label uppercase text-text-primary">
+        <span className="rounded-md bg-accent-strong px-2 py-0.5 font-mono text-mono-label uppercase text-text-primary">
           Mission briefing
         </span>
         {mission && (
@@ -191,13 +197,13 @@ function BriefingCard({
       <div className="mt-5 flex flex-wrap gap-3">
         <button
           onClick={onBegin}
-          className="rounded-md bg-accent px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
+          className="min-h-11 rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
         >
           Begin experiment
         </button>
         <button
           onClick={onExplore}
-          className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
+          className="min-h-11 rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
         >
           Open free explore
         </button>
@@ -224,7 +230,7 @@ function MissionBar({
   onRestart: () => void;
 }) {
   return (
-    <div className="sticky top-4 z-20 mb-6 rounded-panel border border-border bg-background/95 p-4 shadow-[0_16px_50px_rgba(0,0,0,0.28)] backdrop-blur" aria-label="Mission progress">
+    <div className="sticky top-4 z-20 mb-6 rounded-panel border border-border bg-background p-4" aria-label="Mission progress">
       <div className="mb-4 h-1 overflow-hidden bg-border" aria-hidden="true">
         <div
           className="h-full bg-accent transition-[width] duration-300"
@@ -242,7 +248,7 @@ function MissionBar({
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <span
             className={`rounded-md px-2 py-1 font-mono text-mono-label uppercase ${
-              complete ? "bg-accent-subtle text-accent" : "bg-readout-bg text-text-muted"
+              complete ? "bg-accent-subtle text-accent-hover" : "bg-readout-bg text-text-muted"
             }`}
           >
             {complete ? "Evidence matched" : "Active"}
@@ -250,21 +256,21 @@ function MissionBar({
           {step.hint && (
             <button
               onClick={onHint}
-              className="rounded-md border border-border px-3 py-1.5 text-small text-text-secondary hover:border-border-strong hover:text-text-primary"
+              className="min-h-11 rounded-md border border-border px-3 py-1.5 text-small text-text-secondary hover:border-border-strong hover:text-text-primary"
             >
               Hint
             </button>
           )}
           <button
             onClick={onRestart}
-            className="rounded-md border border-border px-3 py-1.5 text-small text-text-secondary hover:border-border-strong hover:text-text-primary"
+            className="min-h-11 rounded-md border border-border px-3 py-1.5 text-small text-text-secondary hover:border-border-strong hover:text-text-primary"
           >
             Restart
           </button>
           <button
             onClick={onNext}
             disabled={!complete}
-            className="rounded-md bg-accent px-3 py-1.5 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-11 rounded-md bg-accent-strong px-3 py-1.5 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Next
           </button>
@@ -294,7 +300,7 @@ function PredictionPrompt({
           <button
             key={option.id}
             onClick={() => onSelect(option.id)}
-            className={`rounded-md border px-3 py-2 text-left text-small transition-colors duration-150 ${
+            className={`min-h-11 rounded-md border px-3 py-2 text-left text-small transition-colors duration-150 ${
               selected === option.id
                 ? "border-accent bg-accent-subtle text-text-primary"
                 : "border-border text-text-secondary hover:border-border-strong hover:text-text-primary"
@@ -353,12 +359,12 @@ function DefinitionsCard({ definitions }: { definitions: NonNullable<NarrativeCo
       <p className="font-mono text-mono-label uppercase text-text-muted">Definitions on demand</p>
       <div className="mt-3 divide-y divide-border">
         {definitions.map((item) => (
-          <details key={item.term} className="group py-3">
-            <summary className="cursor-pointer list-none text-small font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+          <details key={item.term} className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-3 text-small font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
               {item.term}
-              <span className="float-right text-text-muted" aria-hidden="true">+</span>
+              <span className="text-text-muted" aria-hidden="true">+</span>
             </summary>
-            <p className="mt-2 max-w-3xl text-small text-text-secondary">{item.meaning}</p>
+            <p className="-mt-1 max-w-3xl pb-3 text-small text-text-secondary">{item.meaning}</p>
           </details>
         ))}
       </div>
@@ -397,7 +403,7 @@ function ConclusionCard({
 }) {
   return (
     <div className="mb-8 rounded-panel border border-accent/40 bg-accent-subtle p-5">
-      <p className="font-mono text-mono-label uppercase text-accent">You discovered</p>
+      <p className="font-mono text-mono-label uppercase text-accent-hover">You discovered</p>
       <h2 className="mt-2 text-h4 text-text-primary">{mission.conclusion.takeaway}</h2>
       <p className="mt-3 text-small text-text-secondary">{mission.conclusion.evidence(ctx)}</p>
       {mission.conclusion.equation && (
@@ -407,14 +413,14 @@ function ConclusionCard({
       )}
       {mission.conclusion.nextLab && (
         mission.conclusion.nextLabHref ? (
-          <Link className="mt-4 inline-flex text-small font-medium text-accent hover:text-accent-hover" to={mission.conclusion.nextLabHref}>
+          <Link className="mt-4 inline-flex min-h-11 items-center text-small font-medium text-accent-hover hover:text-text-primary" to={mission.conclusion.nextLabHref}>
             {mission.conclusion.nextLab}
           </Link>
         ) : <p className="mt-3 text-small text-text-secondary">{mission.conclusion.nextLab}</p>
       )}
       <button
         onClick={onRestart}
-        className="mt-5 rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
+        className="mt-5 min-h-11 rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
       >
         Restart mission
       </button>
@@ -482,6 +488,7 @@ export default function LabNarrative({
   config,
   ctx,
   position = "above",
+  announceState = false,
   children,
 }: LabNarrativeProps) {
   const [hookCollapsed, setHookCollapsed] = useState(false);
@@ -531,10 +538,7 @@ export default function LabNarrative({
 
   useEffect(() => {
     if (!config.labSlug || !mission || !started) return;
-    window.localStorage.setItem(
-      `mrama.lab.${config.labSlug}.progress`,
-      JSON.stringify({ stepIndex, completed: isLastStep })
-    );
+    saveLabStep(config.labSlug, stepIndex, isLastStep);
   }, [config.labSlug, isLastStep, mission, started, stepIndex]);
 
   useEffect(() => {
@@ -543,6 +547,18 @@ export default function LabNarrative({
       detail: { lab: config.labSlug, mode, step: currentStep?.id ?? null, complete: isLastStep },
     }));
   }, [config.labSlug, currentStep?.id, isLastStep, mode]);
+
+  const inMission = mode === "guided" && started && mission;
+  const stepMessage = !inMission
+    ? ""
+    : currentStep
+      ? `Step ${stepIndex + 1} of ${mission.steps.length}: ${currentStep.title}. ${currentStep.instruction}`
+      : `Mission complete. ${mission.conclusion.takeaway}`;
+  const evidenceMessage = inMission && currentStep && missionComplete ? `Evidence matched. ${currentStep.successMessage}` : "";
+  const stateMessage = useThrottledValue(
+    announceState ? (config.screenReaderSummary?.(ctx) ?? observation ?? "") : "",
+    ANNOUNCE_INTERVAL_MS
+  );
 
   const restartMission = () => {
     setStarted(true);
@@ -568,9 +584,8 @@ export default function LabNarrative({
             [data-lab-control="${currentStep.focusControl ?? ""}"],
             [data-lab-visual="${currentStep.focusVisual ?? ""}"] {
               position: relative;
-              outline: 2px solid rgba(217, 70, 239, 0.72);
+              outline: 2px solid #8B5CF6;
               outline-offset: 6px;
-              box-shadow: 0 0 0 1px rgba(217, 70, 239, 0.2), 0 0 36px rgba(217, 70, 239, 0.18);
             }
           `}
         </style>
@@ -672,9 +687,12 @@ export default function LabNarrative({
 
   return (
     <>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {config.screenReaderSummary?.(ctx) ?? observation ?? "Lab state updated."}
-      </p>
+      {/* Not atomic: only the line that changed is spoken. */}
+      <div className="sr-only" aria-live="polite">
+        <p>{stepMessage}</p>
+        <p>{evidenceMessage}</p>
+        {announceState && <p>{stateMessage}</p>}
+      </div>
       {position === "above" && narrative}
       {children}
       {position === "below" && narrative}
@@ -889,7 +907,7 @@ export const VQC_NARRATIVE: NarrativeConfig = {
       { id: "one-step", title: "Watch one update", instruction: "Reset, then press Step once.", focusControl: "training", focusVisual: "loss-curve", completion: (ctx) => numberFrom(ctx, "epoch") >= 1, successMessage: "One parameter update produced a measured loss and a new model state.", explanation: "The parameter-shift gradient links circuit evaluations to the weight update.", hint: "Use Reset and then Step." },
       { id: "rate", title: "Test the learning rate", instruction: "Choose a rate below 0.15 or above 0.8, then run at least two steps.", focusControl: "learning-rate", focusVisual: "loss-curve", completion: (ctx) => numberFrom(ctx, "epoch") >= 2 && (numberFrom(ctx, "learningRate") < 0.15 || numberFrom(ctx, "learningRate") > 0.8), successMessage: "The loss trace now reflects a deliberately cautious or aggressive update size.", explanation: "Learning rate changes update size, not model capacity.", hint: "Change the rate, Reset, then Step twice." },
       { id: "capacity", title: "Change model capacity", instruction: "Use three or more layers and train the model.", focusControl: "layers", focusVisual: "decision-boundary", completion: (ctx) => numberFrom(ctx, "layers") >= 3 && numberFrom(ctx, "epoch") >= 1, successMessage: "Additional layers changed the parameterized boundary family.", explanation: "More layers add trainable freedom but can also make optimization harder." },
-      { id: "accuracy", title: "Accuracy challenge", instruction: "Tune and train until accuracy reaches at least 80%.", focusControl: "training", focusVisual: "decision-boundary", completion: (ctx) => numberFrom(ctx, "accuracy") >= 0.8, successMessage: "The current model classifies at least four out of five training points correctly.", explanation: "Training accuracy is evidence on this generated dataset, not proof of generalization.", hint: "Try two or three layers with a moderate rate around 0.3 to 0.5." },
+      { id: "accuracy", title: "Accuracy challenge", instruction: "On Two Moons, try 3 layers at learning rate 0.2 (seed 42) and train to epoch 80, until accuracy reaches at least 80%.", focusControl: "training", focusVisual: "decision-boundary", completion: (ctx) => numberFrom(ctx, "accuracy") >= 0.8, successMessage: "The current model classifies at least four out of five training points correctly.", explanation: "Training accuracy is evidence on this generated dataset, not proof of generalization.", hint: "The starting 2 layers end near 75% after 80 epochs on Two Moons. A third layer lets the boundary bend further. Concentric Circles stays below 80% in this model." },
     ],
     conclusion: { takeaway: "Training connects circuit parameters, gradient-based updates, loss, and the visible decision boundary.", evidence: (ctx) => `After ${numberFrom(ctx, "epoch")} epochs, loss is ${numberFrom(ctx, "loss").toFixed(4)} and training accuracy is ${(numberFrom(ctx, "accuracy") * 100).toFixed(1)}%.`, equation: "theta <- theta - eta * grad L(theta)", nextLab: "Next: investigate vanishing training signals in Barren Plateau.", nextLabHref: "/lab/barren-plateau" },
   },

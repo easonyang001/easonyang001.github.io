@@ -15,3 +15,6 @@ __pycache__
 # Lighthouse SEO reports (docs/SEO_PLAN.md) -- raw run artifacts, numbers get
 # transcribed into the plan by hand.
 reports/
+
+# agent screenshots
+review/

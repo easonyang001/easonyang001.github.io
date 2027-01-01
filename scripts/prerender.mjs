@@ -22,7 +22,9 @@ if (process.env.VERCEL) {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
 const DIST_DIR = resolve(REPO_ROOT, "dist");
-const PORT = 4174;
+// 0 = let the OS pick a free port, so parallel builds (e.g. agent worktrees)
+// do not collide. Set PRERENDER_PORT to pin one.
+let PORT = Number(process.env.PRERENDER_PORT) || 0;
 
 const MIME_TYPES = {
   ".html": "text/html",
@@ -66,13 +68,29 @@ function startStaticServer() {
   });
 
   return new Promise((resolvePromise) => {
-    server.listen(PORT, () => resolvePromise(server));
+    server.listen(PORT, () => {
+      PORT = server.address().port;
+      resolvePromise(server);
+    });
   });
 }
 
 function outputPathFor(routePath) {
   if (routePath === "/") return resolve(DIST_DIR, "index.html");
   return resolve(DIST_DIR, "." + routePath, "index.html");
+}
+
+/** Resolves once every rich-text container reports its formulas rendered; throws otherwise. */
+async function waitForMath(page) {
+  await page.waitForFunction(
+    () => {
+      const roots = [...document.querySelectorAll("[data-math]")];
+      return roots.length > 0 && roots.every((root) => root.dataset.math !== "pending");
+    },
+    undefined,
+    { timeout: 15000 }
+  );
+  if (await page.$('[data-math="error"]')) throw new Error("formula rendering failed (KaTeX did not load)");
 }
 
 async function main() {
@@ -82,8 +100,9 @@ async function main() {
 
   const routePaths = await getAllRoutePaths(REPO_ROOT);
   const server = await startStaticServer();
+  const serverlessChromium = process.env.VERCEL ? await import("@sparticuz/chromium").then((mod) => mod.default) : null;
   const browser = await chromium.launch(
-    process.env.VERCEL
+    process.env.VERCEL && serverlessChromium
       ? {
           args: serverlessChromium.args,
           executablePath: await serverlessChromium.executablePath(),
@@ -104,12 +123,18 @@ async function main() {
     // mounts during prerendering.
     await page.addInitScript(() => {
       window.sessionStorage.setItem("mrama-intro-seen", "1");
+      // This browser passes every check for the 3D lobby on /lab. The saved
+      // HTML must hold its poster and path list, not a scene and three.js.
+      Object.defineProperty(navigator, "connection", { value: { saveData: true } });
     });
     let failures = 0;
 
     for (const routePath of routePaths) {
       try {
         await page.goto(`http://localhost:${PORT}${routePath}`, { waitUntil: "networkidle", timeout: 30000 });
+        // Article pages render formulas after a dynamic KaTeX import; capturing
+        // early would ship raw TeX. See src/components/news/RichText.tsx.
+        if (routePath.startsWith("/news/")) await waitForMath(page);
         // Let any post-networkidle client-side rendering (e.g. Framer Motion
         // entrance state, useSeo's effect) settle.
         await page.waitForTimeout(300);

@@ -59,10 +59,10 @@ export default function SolutionDetailPage() {
 
         <section>
           <h2 className="text-h3 text-text-primary">Approach</h2>
-          <div className="mt-3 glass-card p-8">
+          <div className="mt-3 surface-card p-8">
             <div className="flex flex-wrap items-center gap-3">
               <h3 className="text-h4 text-text-primary">{c.approach.chosen.name}</h3>
-              <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent">
+              <span className="rounded-md bg-accent-subtle px-2 py-1 font-mono text-mono-label uppercase text-accent-hover">
                 {KIND_LABELS[c.approach.chosen.kind] ?? c.approach.chosen.kind}
               </span>
             </div>
@@ -112,7 +112,7 @@ export default function SolutionDetailPage() {
         {(c.reliability || c.optimality) && (
           <section className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             {c.reliability && (
-              <div className="glass-card p-8">
+              <div className="surface-card p-8">
                 <h3 className="text-h4 text-text-primary">Reliability</h3>
                 <dl className="mt-3 space-y-1 font-mono text-small" style={{ fontVariantNumeric: "tabular-nums" }}>
                   <div className="flex justify-between">
@@ -139,7 +139,7 @@ export default function SolutionDetailPage() {
               </div>
             )}
             {c.optimality && (
-              <div className="glass-card p-8">
+              <div className="surface-card p-8">
                 <h3 className="text-h4 text-text-primary">Optimality</h3>
                 <dl className="mt-3 space-y-1 font-mono text-small" style={{ fontVariantNumeric: "tabular-nums" }}>
                   <div className="flex justify-between">

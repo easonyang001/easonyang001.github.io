@@ -9,7 +9,11 @@ interface SeoOptions {
   description?: string;
   /** Canonical path, e.g. "/about" or `/research/${slug}`. */
   path: string;
+  /** Robots directive for this page. Omit for public, indexable pages. */
+  robots?: string;
 }
+
+const DEFAULT_ROBOTS = "index, follow";
 
 function setMetaTag(attr: "name" | "property", key: string, content: string) {
   let el = document.head.querySelector(`meta[${attr}="${key}"]`);
@@ -29,10 +33,11 @@ function setMetaTag(attr: "name" | "property", key: string, content: string) {
  * link-preview scrapers and for search engines' render pass, and it's the
  * groundwork Phase 3 (full OG/JSON-LD per page) builds on.
  */
-export function useSeo({ title, description, path }: SeoOptions): void {
+export function useSeo({ title, description, path, robots }: SeoOptions): void {
   useEffect(() => {
     const fullTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME;
     document.title = fullTitle;
+    setMetaTag("name", "robots", robots ?? DEFAULT_ROBOTS);
 
     const canonicalUrl = `${BASE_URL}${path}`;
     let canonical = document.head.querySelector('link[rel="canonical"]');
@@ -52,5 +57,7 @@ export function useSeo({ title, description, path }: SeoOptions): void {
       setMetaTag("property", "og:description", description);
       setMetaTag("name", "twitter:description", description);
     }
-  }, [title, description, path]);
+
+    return () => setMetaTag("name", "robots", DEFAULT_ROBOTS);
+  }, [title, description, path, robots]);
 }
