@@ -1,4 +1,5 @@
 import { adminRequest } from "./apiClient.ts";
+import type { ContentType } from "./content.ts";
 
 const REPO_URL = "https://github.com/easonyang001/easonyang001.github.io";
 export const PULLS_URL = `${REPO_URL}/pulls`;
@@ -18,6 +19,25 @@ export type PullStatus = "auto_merge" | "manual_merge" | "overdue";
 
 export function listOpenPulls(token: string): Promise<OpenPull[]> {
   return adminRequest("/api/github/pulls", { token });
+}
+
+export interface ContentSync {
+  type: ContentType;
+  /** `pr_open` wins over `pending_changes`: the differences may already be in that PR. */
+  state: "in_sync" | "pending_changes" | "pr_open";
+  /** Slugs the next publish would add to, change on or remove from the site, compared with main. */
+  added: string[];
+  changed: string[];
+  removed: string[];
+  /** added + changed + removed. */
+  pendingCount: number;
+  /** Open PRs for this type, newest first. */
+  pulls: OpenPull[];
+}
+
+/** One entry per content type. A merge can take a minute to show: the backend caches main. */
+export function getContentSync(token: string): Promise<ContentSync[]> {
+  return adminRequest("/api/content/sync", { token });
 }
 
 // Which branches merge themselves is decided by the workflows; see

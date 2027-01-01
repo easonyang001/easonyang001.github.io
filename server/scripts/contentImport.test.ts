@@ -6,7 +6,7 @@ import {
   publicationsToTypeScript,
 } from "../src/contentConverters.js";
 import { TABLES, type Queryable } from "./contentDb.js";
-import { CONTENT_TYPES, type ContentItem, type ContentType, type DbRow } from "./contentDiff.js";
+import { CONTENT_TYPES, type ContentItem, type ContentType, type DbRow } from "../src/contentDiff.js";
 import { parseApply, planImport, runImport } from "./contentImport.js";
 
 type Repo = Record<ContentType, ContentItem[]>;

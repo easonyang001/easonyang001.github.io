@@ -119,6 +119,7 @@ PUT    /api/content/:type/drafts/:id          修改
 DELETE /api/content/:type/drafts/:id          刪除（僅草稿）
 PATCH  /api/content/:type/drafts/:id/publish  重新產生資料檔 → 開 PR
 PATCH  /api/content/:type/drafts/:id/archive  封存
+GET    /api/content/sync                      四個類型與 main 的同步狀態
 GET    /api/github/pulls                      列出待審 PR
 
 GET    /api/news/drafts                       週報草稿列表
@@ -129,6 +130,11 @@ PATCH  /api/news/drafts/:id/reject            退回
 ```
 
 全部需要有效 JWT。
+
+`GET /api/content/sync` 比對 main 上的 `src/data/<type>.ts` 與資料庫，每個類型回傳
+`state`（`pr_open` / `pending_changes` / `in_sync`）、`added` / `changed` / `removed` 的 slug
+與對應的 open PR。有 open PR 時一律是 `pr_open`；差異永遠相對於 main，所以包含 PR 裡已有的變更。
+main 的檔案快取 60 秒，PR 與資料庫不快取。
 
 `GET /api/news/drafts` 另外回傳 `qa_status`（由 `qa_report` 彙總：`pass` / `needs_review` / `none`）
 與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行

@@ -5,7 +5,7 @@ import {
   projectsToTypeScript,
   publicationsToTypeScript,
 } from "../src/contentConverters.js";
-import { CONTENT_TYPES, diffContent, formatDiff, isInSync, rowToItem, type ContentType, type DbRow } from "./contentDiff.js";
+import { CONTENT_TYPES, diffContent, formatDiff, isInSync, rowToItem, type ContentType, type DbRow } from "../src/contentDiff.js";
 
 const ROWS: Record<ContentType, DbRow> = {
   news: {

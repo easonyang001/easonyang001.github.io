@@ -1,5 +1,5 @@
-import type { NewsRow, PersonRow, ProjectRow, PublicationRow } from "../src/contentConverters.js";
-import { initialsOf } from "../src/contentConverters.js";
+import type { NewsRow, PersonRow, ProjectRow, PublicationRow } from "./contentConverters.js";
+import { initialsOf } from "./contentConverters.js";
 
 /**
  * Pure comparison between src/data/*.ts and the content_* tables. No I/O.

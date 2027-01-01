@@ -7,7 +7,7 @@ import {
   type ContentItem,
   type ContentType,
   type DbRow,
-} from "./contentDiff.js";
+} from "../src/contentDiff.js";
 
 /**
  * Makes the content_* tables hold what src/data/*.ts holds, so that the next

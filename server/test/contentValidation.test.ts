@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ContentType } from "../../src/lib/admin/content.ts";
 import { validateContent } from "../../src/lib/admin/validation.ts";
 import { REPO } from "../scripts/contentDb.js";
-import { CONTENT_TYPES } from "../scripts/contentDiff.js";
+import { CONTENT_TYPES } from "../src/contentDiff.js";
 import { itemToRow } from "../scripts/contentImport.js";
 
 // Runs the same bodies through the admin form's validator and the real POST

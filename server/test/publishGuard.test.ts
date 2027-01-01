@@ -5,7 +5,7 @@ import { people } from "../../src/data/people.js";
 import { projects } from "../../src/data/projects.js";
 import { publications } from "../../src/data/publications.js";
 import { projectsToTypeScript } from "../src/contentConverters.js";
-import { extractSlugs, findRemovedSlugs } from "../src/publishGuard.js";
+import { extractSlugs, findRemovedSlugs, parseEntries } from "../src/publishGuard.js";
 
 const file = (body: string) => `import type { X } from "../types/index.ts";\n\nexport const x: X[] = [${body}];\n`;
 
@@ -53,5 +53,33 @@ describe("findRemovedSlugs", () => {
     const current = file(`{ slug: "a" }, { slug: "b" }, { slug: "c" }`);
     expect(findRemovedSlugs(current, file(`{ slug: "new" }, { slug: "b" }`))).toEqual(["a", "c"]);
     expect(findRemovedSlugs(current, current)).toEqual([]);
+  });
+});
+
+describe("parseEntries", () => {
+  it.each(Object.entries({ news, people, projects, publications }))("reads the real %s file", (name, items) => {
+    const source = readFileSync(new URL(`../../src/data/${name}.ts`, import.meta.url), "utf8");
+    expect(parseEntries(source)).toEqual(items);
+  });
+
+  it("reads every kind of literal", () => {
+    const source = file(
+      String.raw`{ "slug": 'it\'s', a: "\\n\n\u0041\x41\u{1F600}", n: 1.5, t: true, z: null, o: { l: [[], "x",] } },`
+    );
+    expect(parseEntries(source)).toEqual([
+      { slug: "it's", a: "\\n\nAA\u{1F600}", n: 1.5, t: true, z: null, o: { l: [[], "x"] } },
+    ]);
+  });
+
+  it.each([
+    ["a variable", file(`{ slug: "a", year: YEAR }`)],
+    ["an expression", file(`{ slug: "a", title: "x" + "y" }`)],
+    ["a template", file('{ slug: "a", title: `${x}` }')],
+    ["a spread", file(`{ slug: "a", ...rest }`)],
+    ["a missing slug", file(`{ title: "a" }`)],
+    ["an unclosed array", `export const x = [{ slug: "a" }`],
+    ["empty content", ""],
+  ])("throws on %s", (_name, source) => {
+    expect(() => parseEntries(source)).toThrow();
   });
 });

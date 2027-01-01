@@ -1,7 +1,7 @@
 import "dotenv/config";
 import pg from "pg";
 import { readRows, REPO } from "./contentDb.js";
-import { CONTENT_TYPES, diffContent, formatDiff, isInSync } from "./contentDiff.js";
+import { CONTENT_TYPES, diffContent, formatDiff, isInSync } from "../src/contentDiff.js";
 
 // Read-only: compares src/data/*.ts with the content_* tables and prints the
 // result. Uses its own connection instead of src/db.ts so everything runs in a

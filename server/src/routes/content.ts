@@ -61,7 +61,7 @@ interface ContentTypeSpec {
   toTypeScript: (rows: unknown[]) => string;
 }
 
-const SPECS: Record<string, ContentTypeSpec> = {
+export const SPECS: Record<string, ContentTypeSpec> = {
   news: {
     table: "content_news",
     idColumn: "news_id",

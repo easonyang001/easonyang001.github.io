@@ -5,6 +5,7 @@ import { authRouter } from "./auth.js";
 import { githubRouter } from "./routes/github.js";
 import { imagesRouter } from "./routes/images.js";
 import { contentRouter } from "./routes/content.js";
+import { publishingRouter } from "./routes/publishing.js";
 import { newsAutomationRouter } from "./routes/newsAutomation.js";
 
 const app = express();
@@ -44,6 +45,7 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", authRouter);
 app.use("/api/github", githubRouter);
 app.use("/api/images", imagesRouter);
+app.use("/api/content", publishingRouter);
 app.use("/api/content", contentRouter);
 app.use("/api/news", newsAutomationRouter);
 

@@ -2,7 +2,7 @@ import { news } from "../../src/data/news.js";
 import { people } from "../../src/data/people.js";
 import { projects } from "../../src/data/projects.js";
 import { publications } from "../../src/data/publications.js";
-import type { ContentItem, ContentType, DbRow } from "./contentDiff.js";
+import type { ContentItem, ContentType, DbRow } from "../src/contentDiff.js";
 
 /** What diff-content.ts and import-content.ts both read: the repo data files and the content_* tables. */
 
