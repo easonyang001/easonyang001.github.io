@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Flame,
   Gauge,
@@ -14,9 +16,18 @@ import {
   Sparkles,
   Waves,
 } from "lucide-react";
-import PageShell from "../../components/PageShell.tsx";
+import { Link } from "react-router-dom";
+import LabNextStep from "../../components/lab/LabNextStep.tsx";
+import { getLabStation } from "../../data/labPath.ts";
+import { labTools } from "../../data/labTools.ts";
+import { completeLab } from "../../lib/lab/progress.ts";
+import { useSeo } from "../../lib/seo/useSeo.ts";
 import { simulate } from "../../lib/quantum/simulator.ts";
 import { emptyCircuit, type Circuit } from "../../lib/quantum/circuit.ts";
+
+const SLUG = "system-recovery";
+const tool = labTools.find((item) => item.slug === SLUG);
+const station = getLabStation(SLUG);
 
 type IonId = "Q1" | "Q3";
 type NodeId = "sL1" | "sL2" | "gA" | "jTop" | "gB" | "sR1" | "sR2" | "jBottom" | "gC";
@@ -168,47 +179,75 @@ function BitBar({ label, value, total }: { label: string; value: number; total: 
   );
 }
 
+/** One level. Phones fold the body behind the title; wider screens always show it. */
 function MissionCard({
   title,
   icon: Icon,
   stage,
-  active,
   online,
+  open,
+  onToggle,
   children,
 }: {
   title: string;
   icon: typeof Shield;
   stage: number;
-  active?: boolean;
   online?: boolean;
+  open: boolean;
+  onToggle: (stage: number) => void;
   children: ReactNode;
 }) {
+  const bodyId = `recovery-level-${stage}`;
   return (
     <article
-      className={`rounded-[28px] border p-5 transition ${
+      className={`rounded-lg border p-5 transition ${
         online ? "border-cyan-300/22 bg-cyan-300/[0.08]" : "border-white/10 bg-[#0b1018]"
-      } ${active ? "shadow-[0_0_0_1px_rgba(103,232,249,0.14),0_24px_80px_rgba(0,0,0,0.35)]" : ""}`}
+      }`}
     >
       <div className="flex items-center gap-2 text-sm text-white/60">
         <Icon size={15} className={online ? "text-cyan-200/80" : "text-white/50"} />
         Level {stage}
+        {online && (
+          <span className="ml-auto">
+            <CheckCircle2 size={15} className="text-cyan-200" aria-hidden="true" />
+            <span className="sr-only">Online</span>
+          </span>
+        )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <h3 className="text-2xl font-medium text-white">{title}</h3>
-        {online && <CheckCircle2 size={15} className="text-cyan-200" />}
-      </div>
-      <div className="mt-4">{children}</div>
+      <h3 className="text-2xl font-medium text-white md:mt-2">
+        <span className="max-md:hidden">{title}</span>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => onToggle(stage)}
+          className="flex w-full items-center justify-between gap-3 rounded-md text-left md:hidden"
+        >
+          {title}
+          <ChevronDown
+            size={18}
+            aria-hidden="true"
+            className={`shrink-0 text-white/60 motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </h3>
+      <div id={bodyId} className={`mt-4 ${open ? "" : "max-md:hidden"}`}>{children}</div>
     </article>
   );
 }
 
 export default function SystemRecoveryPage() {
+  useSeo({ title: tool?.name ?? SLUG, description: tool?.description, path: `/lab/${SLUG}` });
   const reduceMotion = useReducedMotion();
   const captureRef = useRef<HTMLDivElement | null>(null);
   const routeRef = useRef<HTMLDivElement | null>(null);
   const readoutRef = useRef<HTMLDivElement | null>(null);
   const bossRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
+  // Separate from the routing timers: routing clears its own, and must not stop the job.
+  const jobTimersRef = useRef<number[]>([]);
+
+  const [openLevels, setOpenLevels] = useState<ReadonlySet<number>>(() => new Set([1]));
 
   const [openProgress, setOpenProgress] = useState(0);
   const [captureField, setCaptureField] = useState(62);
@@ -246,6 +285,7 @@ export default function SystemRecoveryPage() {
 
   useEffect(() => () => {
     timersRef.current.forEach(window.clearTimeout);
+    jobTimersRef.current.forEach(window.clearTimeout);
   }, []);
 
   const clearTimers = () => {
@@ -253,7 +293,18 @@ export default function SystemRecoveryPage() {
     timersRef.current = [];
   };
 
+  const toggleLevel = (stage: number) => {
+    setOpenLevels((current) => {
+      const next = new Set(current);
+      if (!next.delete(stage)) next.add(stage);
+      return next;
+    });
+  };
+  const level = (stage: number) => ({ stage, open: openLevels.has(stage), onToggle: toggleLevel });
+  const showLevel = (stage: number) => setOpenLevels((current) => new Set(current).add(stage));
+
   const openMachine = () => {
+    showLevel(1);
     setOpenProgress(100);
     captureRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   };
@@ -263,12 +314,17 @@ export default function SystemRecoveryPage() {
   const isPulseReady = gateLocked && gateFired;
   const isReadoutReady = shots >= 32 || Object.keys(histogram).length > 0;
   const completedCount = [openProgress >= 100, captureSuccess, coolSuccess, isRouteReady, isPulseReady, isReadoutReady, diagnosticSolved || bossDone].filter(Boolean).length;
+  const recovered = completedCount === 7;
   const readiness = Math.round((completedCount / 7) * 100);
 
   const missionState = useMemo(() => missionLabels.map((label, index) => ({
     label,
     done: [openProgress >= 100, captureSuccess, coolSuccess, isRouteReady, isPulseReady, isReadoutReady, diagnosticSolved || bossDone][index],
   })), [captureSuccess, coolSuccess, diagnosticSolved, isPulseReady, isReadoutReady, isRouteReady, openProgress, bossDone]);
+
+  useEffect(() => {
+    if (recovered) completeLab(SLUG);
+  }, [recovered]);
 
   const animatePath = (ionId: IonId, path: NodeId[]) => {
     clearTimers();
@@ -311,7 +367,7 @@ export default function SystemRecoveryPage() {
     timersRef.current.push(
       window.setTimeout(() => {
         animatePath("Q3", q3Path);
-      }, (reduceMotion ? 0 : 240) * Math.max(q1Path.length - 1, 1) + 240)
+      }, (reduceMotion ? 0 : 360) * (q1Path.length - 1) + 120)
     );
   };
 
@@ -381,6 +437,7 @@ export default function SystemRecoveryPage() {
   const bossRun = () => {
     if (bossBusy) return;
     clearTimers();
+    setMovingIon(null);
     setBossBusy(true);
     setBossDone(false);
     setBossLog(["JOB ACCEPTED"]);
@@ -392,6 +449,7 @@ export default function SystemRecoveryPage() {
       "READOUT",
       "CLASSICAL RESULT",
     ];
+    jobTimersRef.current = [];
     steps.forEach((step, index) => {
       const timer = window.setTimeout(() => {
         setBossLog((current) => [...current, step]);
@@ -429,7 +487,7 @@ export default function SystemRecoveryPage() {
           setBossBusy(false);
         }
       }, (reduceMotion ? 0 : 520) * (index + 1));
-      timersRef.current.push(timer);
+      jobTimersRef.current.push(timer);
     });
   };
 
@@ -438,14 +496,32 @@ export default function SystemRecoveryPage() {
   };
 
   return (
-    <PageShell
-      eyebrow="Playable hardware recovery"
-      title="QUANTUM//LAB: System Recovery"
-      description="Recover the trapped-ion machine one subsystem at a time. Open the hardware, stabilize the ion, route the pair, fire the gate, and read the result."
-      path="/lab/system-recovery"
-    >
+    <div className="section-container section-container--page">
+      <header className="flex flex-col items-start gap-x-12 md:flex-row md:justify-between">
+        <div className="order-last max-w-prose md:order-first">
+          {station && (
+            <p className="font-mono text-mono-label uppercase text-text-secondary">
+              {station.number} / {station.title}
+            </p>
+          )}
+          <h1 className="mt-2 text-h2 text-text-primary">{tool?.name}</h1>
+          <p className="mt-2 text-small text-text-primary">
+            Concept exercise. The hardware controls are simplified; the readout circuit is simulated.
+          </p>
+          <p className="mt-2 text-small text-text-secondary">{tool?.description}</p>
+        </div>
+        <Link
+          to="/lab"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-small text-text-secondary transition-colors duration-150 hover:text-text-primary"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          All stations
+        </Link>
+      </header>
+
+      <div className="mt-6 max-md:[&_button:not([aria-label])]:min-h-11">
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-[30px] border border-white/10 bg-[radial-gradient(circle_at_20%_20%,rgba(103,232,249,0.15),transparent_28%),radial-gradient(circle_at_80%_0%,rgba(168,85,247,0.16),transparent_24%),linear-gradient(180deg,#070c13_0%,#04060b_100%)] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.42)] md:p-8">
+        <div className="rounded-lg border border-white/10 bg-[radial-gradient(circle_at_20%_20%,rgba(103,232,249,0.15),transparent_28%),radial-gradient(circle_at_80%_0%,rgba(168,85,247,0.16),transparent_24%),linear-gradient(180deg,#070c13_0%,#04060b_100%)] p-5 md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.42em] text-cyan-200/70">Start here</p>
@@ -458,54 +534,54 @@ export default function SystemRecoveryPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={openMachine} className="rounded-full border border-cyan-300/24 bg-cyan-300/12 px-4 py-2 text-sm text-cyan-50 transition hover:bg-cyan-300/18">
+              <button type="button" onClick={openMachine} className="rounded-md border border-cyan-300/24 bg-cyan-300/12 px-4 py-2 text-sm text-cyan-50 transition hover:bg-cyan-300/18">
                 Open machine
               </button>
-              <button type="button" onClick={() => goTo(routeRef)} className="rounded-full border border-white/12 bg-white/5 px-4 py-2 text-sm text-white/84 transition hover:border-white/20 hover:bg-white/10">
+              <button type="button" onClick={() => { showLevel(3); goTo(routeRef); }} className="rounded-md border border-white/12 bg-white/5 px-4 py-2 text-sm text-white/84 transition hover:border-white/20 hover:bg-white/10">
                 Skip to transport
               </button>
-              <button type="button" onClick={bossRun} className="rounded-full border border-amber-300/24 bg-amber-300/12 px-4 py-2 text-sm text-amber-50 transition hover:bg-amber-300/18">
+              <button type="button" onClick={bossRun} className="rounded-md border border-amber-300/24 bg-amber-300/12 px-4 py-2 text-sm text-amber-50 transition hover:bg-amber-300/18">
                 Run full recovery
               </button>
             </div>
           </div>
 
-          <div className="mt-6 grid gap-3 md:grid-cols-4">
+          <div className="mt-6 hidden gap-3 md:grid md:grid-cols-4">
             {missionState.map((mission) => (
-              <div key={mission.label} className={`rounded-[22px] border p-4 backdrop-blur ${mission.done ? "border-cyan-300/18 bg-cyan-300/[0.08]" : "border-white/10 bg-white/5"}`}>
+              <div key={mission.label} className={`rounded-lg border p-4 ${mission.done ? "border-cyan-300/18 bg-cyan-300/[0.08]" : "border-white/10 bg-white/5"}`}>
                 <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-white/42">{mission.label}</p>
                 <p className="mt-2 text-sm font-medium text-white">{mission.done ? "ONLINE" : "OFFLINE"}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 rounded-[26px] border border-white/10 bg-black/22 p-5">
+          <div className="mt-6 rounded-lg border border-white/10 bg-black/22 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm text-white/60">
                 <Sparkles size={15} className="text-cyan-200/80" />
                 QPU readiness
               </div>
-              <span className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-white/46">
+              <span className="rounded-md border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-white/46">
                 {readiness}%
               </span>
             </div>
             <div className="mt-3 h-3 overflow-hidden rounded-full border border-white/10 bg-white/5">
               <div className="h-full rounded-full bg-[linear-gradient(90deg,#67e8f9,#a855f7,#fbbf24)] transition-all duration-500" style={{ width: `${readiness}%` }} />
             </div>
-            <p className="mt-4 text-sm leading-6 text-white/64">
+            <p className="mt-4 text-sm leading-6 text-white/64 max-md:hidden">
               Recovery is paced as a chain: capture, freeze, route, fire, readout, diagnose, recover.
             </p>
           </div>
         </div>
 
-        <div className="rounded-[30px] border border-white/10 bg-[#0b1018] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.38)] md:p-8">
+        <div className="rounded-lg border border-white/10 bg-[#0b1018] p-5 md:p-8">
           <div className="flex items-center gap-2 text-sm text-white/60">
             <Cpu size={15} className="text-cyan-200/80" />
             System board
           </div>
-          <div className="mt-4 grid gap-2">
+          <div className="mt-4 grid gap-1 md:gap-2">
             {missionState.map((mission) => (
-              <div key={mission.label} className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${mission.done ? "border-cyan-300/20 bg-cyan-300/10" : "border-white/10 bg-white/5"}`}>
+              <div key={mission.label} className={`flex items-center justify-between rounded-lg border px-4 py-2 md:py-3 ${mission.done ? "border-cyan-300/20 bg-cyan-300/10" : "border-white/10 bg-white/5"}`}>
                 <span className="text-sm text-white">{mission.label}</span>
                 {mission.done ? <CheckCircle2 size={14} className="text-cyan-200" /> : <span className="text-xs uppercase tracking-[0.28em] text-white/40">Waiting</span>}
               </div>
@@ -514,13 +590,13 @@ export default function SystemRecoveryPage() {
         </div>
       </div>
 
-      <section ref={captureRef} className="mt-8 grid gap-6 lg:grid-cols-2">
-        <MissionCard title="Capture the ion" icon={Shield} stage={1} active online={openProgress >= 100}>
+      <section ref={captureRef} className="scroll-mt-28 mt-8 grid gap-6 lg:grid-cols-2">
+        <MissionCard title="Capture the ion" icon={Shield} {...level(1)} online={captureSuccess}>
           <p className="text-sm leading-6 text-white/66">
             The ion is escaping. Balance the field and center it until the motion trail collapses.
           </p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
-            <div className="relative mx-auto h-44 overflow-hidden rounded-[22px] border border-white/8 bg-[radial-gradient(circle_at_50%_50%,rgba(110,206,255,0.22),transparent_34%),linear-gradient(180deg,#060a11_0%,#03050a_100%)]">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
+            <div className="relative mx-auto h-44 overflow-hidden rounded-lg border border-white/8 bg-[radial-gradient(circle_at_50%_50%,rgba(110,206,255,0.22),transparent_34%),linear-gradient(180deg,#060a11_0%,#03050a_100%)]">
               <div className="absolute inset-x-5 top-6 h-px bg-white/10" />
               <div className="absolute inset-x-6 bottom-8 h-px bg-white/10" />
               <motion.div
@@ -530,7 +606,7 @@ export default function SystemRecoveryPage() {
               />
               <motion.div className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/10" animate={{ opacity: clamp((captureField - 40) / 60, 0.1, 1), scale: captureSuccess ? 1.1 : 1 }} />
               <div className="absolute inset-x-0 bottom-3 flex justify-center">
-                <div className="rounded-full border border-white/8 bg-black/50 px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/48">
+                <div className="rounded-md border border-white/8 bg-black/50 px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/48">
                   field {captureField} / focus {captureFocus}
                 </div>
               </div>
@@ -547,26 +623,26 @@ export default function SystemRecoveryPage() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={stabilizeCapture} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Stabilize ion</button>
-            <button onClick={autoCapture} className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Show me once</button>
+            <button onClick={stabilizeCapture} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Stabilize ion</button>
+            <button onClick={autoCapture} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Show me once</button>
           </div>
           <p className="mt-3 text-sm text-white/66">{captureSuccess ? "ION LOCKED. The carrier is stable enough to work with." : "Hold the field steady and center the ion."}</p>
         </MissionCard>
 
-        <MissionCard title="Cool the chain" icon={Waves} stage={2} active online={coolSuccess}>
+        <MissionCard title="Cool the chain" icon={Waves} {...level(2)} online={coolSuccess}>
           <p className="text-sm leading-6 text-white/66">
             Motion is too high for precision work. Aim the beam, keep the power in range, and reduce the shared motion.
           </p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
             <div className="flex items-end justify-between gap-3">
               <div className="flex gap-2">
                 {["Yb+", "Ba+", "Yb+"].map((label, index) => (
-                  <div key={label} className={`flex h-16 w-12 items-center justify-center rounded-2xl border text-xs ${index === 1 ? "border-amber-200/24 bg-amber-100/10 text-amber-50" : "border-white/10 bg-white/5 text-white/76"}`}>
+                  <div key={label} className={`flex h-16 w-12 items-center justify-center rounded-lg border text-xs ${index === 1 ? "border-amber-200/24 bg-amber-100/10 text-amber-50" : "border-white/10 bg-white/5 text-white/76"}`}>
                     {label}
                   </div>
                 ))}
               </div>
-              <div className="rounded-full border border-white/10 px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/48">
+              <div className="rounded-md border border-white/10 px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-white/48">
                 motion {Math.round(motionEnergy * 100)}%
               </div>
             </div>
@@ -582,25 +658,25 @@ export default function SystemRecoveryPage() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={coolPulse} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Pulse cooling</button>
-            <button onClick={autoCool} className="rounded-full border border-amber-300/20 bg-amber-300/10 px-4 py-2 text-sm text-amber-50">Auto cool</button>
+            <button onClick={coolPulse} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Pulse cooling</button>
+            <button onClick={autoCool} className="rounded-md border border-amber-300/20 bg-amber-300/10 px-4 py-2 text-sm text-amber-50">Auto cool</button>
           </div>
           <p className="mt-3 text-sm text-white/66">{coolSuccess ? "MOTION STABILIZED. The chain is calm enough for transport." : "Aim matters. Overdrive is not better."}</p>
         </MissionCard>
       </section>
 
-      <section ref={routeRef} className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <MissionCard title="Route the pair" icon={Move} stage={3} active online={isRouteReady}>
+      <section ref={routeRef} className="scroll-mt-28 mt-6 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        <MissionCard title="Route the pair" icon={Move} {...level(3)} online={isRouteReady}>
           <p className="text-sm leading-6 text-white/66">Select one ion or let the board route both for you. The pair has to arrive at Gate A.</p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(94,140,255,0.16),transparent_32%),linear-gradient(180deg,#111826_0%,#070b12_100%)] p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-[radial-gradient(circle_at_top,rgba(94,140,255,0.16),transparent_32%),linear-gradient(180deg,#111826_0%,#070b12_100%)] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Move size={15} className="text-cyan-200/80" />
                 <span className="text-sm text-white/72">Bring Q1 and Q3 to Gate A.</span>
               </div>
-              <span className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-white/50">guided route</span>
+              <span className="rounded-md border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-white/50">guided route</span>
             </div>
-            <div className="relative aspect-[16/9] overflow-hidden rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(4,8,14,0.42),rgba(6,10,16,0.96))]">
+            <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-white/10 bg-[linear-gradient(180deg,rgba(4,8,14,0.42),rgba(6,10,16,0.96))]">
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
                 {trapEdges.map((edge) => {
                   const from = nodeMap[edge.from];
@@ -629,10 +705,10 @@ export default function SystemRecoveryPage() {
                 );
               })}
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-[84%] rounded-[24px] border border-white/8 bg-black/20 px-5 py-4 backdrop-blur-sm">
+                <div className="w-[84%] rounded-lg border border-white/8 bg-black/20 px-5 py-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-mono text-[10px] uppercase tracking-[0.42em] text-white/42">Transport board</p>
-                    <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-white/72">
+                    <span className="rounded-md border border-white/10 px-3 py-1 text-[11px] text-white/72">
                       {movingIon ? `Moving ${movingIon}` : routeMessage}
                     </span>
                   </div>
@@ -647,26 +723,26 @@ export default function SystemRecoveryPage() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => setSelectedIon("Q1")} className={`rounded-full border px-4 py-2 text-sm ${selectedIon === "Q1" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-50" : "border-white/10 bg-white/5 text-white/82"}`}>Select Q1</button>
-              <button onClick={() => setSelectedIon("Q3")} className={`rounded-full border px-4 py-2 text-sm ${selectedIon === "Q3" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-50" : "border-white/10 bg-white/5 text-white/82"}`}>Select Q3</button>
-              <button onClick={() => routeIonToGateA("Q1")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Route Q1 to Gate A</button>
-              <button onClick={() => routeIonToGateA("Q3")} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Route Q3 to Gate A</button>
-              <button onClick={routeBoth} className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Do both for me</button>
+              <button onClick={() => setSelectedIon("Q1")} className={`rounded-md border px-4 py-2 text-sm ${selectedIon === "Q1" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-50" : "border-white/10 bg-white/5 text-white/82"}`}>Select Q1</button>
+              <button onClick={() => setSelectedIon("Q3")} className={`rounded-md border px-4 py-2 text-sm ${selectedIon === "Q3" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-50" : "border-white/10 bg-white/5 text-white/82"}`}>Select Q3</button>
+              <button onClick={() => routeIonToGateA("Q1")} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Route Q1 to Gate A</button>
+              <button onClick={() => routeIonToGateA("Q3")} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Route Q3 to Gate A</button>
+              <button onClick={routeBoth} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Do both for me</button>
             </div>
           </div>
           <p className="mt-3 text-sm text-white/66">{isRouteReady ? "PAIR LOCKED. Both ions are ready in the same zone." : "Bring both targets to Gate A before firing the gate."}</p>
         </MissionCard>
 
-        <MissionCard title="Fire the gate" icon={Flame} stage={4} active online={isPulseReady}>
+        <MissionCard title="Fire the gate" icon={Flame} {...level(4)} online={isPulseReady}>
           <p className="text-sm leading-6 text-white/66">Match the conceptual pulse settings, then execute the physical operation.</p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
             <div className="grid grid-cols-3 gap-3">
               {[
                 { label: "Q1", ready: isRouteReady },
                 { label: "Q3", ready: isRouteReady },
                 { label: "Gate A", ready: true },
               ].map((item) => (
-                <div key={item.label} className={`rounded-2xl border px-3 py-4 text-center text-sm ${item.ready ? "border-cyan-300/20 bg-cyan-300/10 text-white" : "border-white/10 bg-white/5 text-white/70"}`}>
+                <div key={item.label} className={`rounded-lg border px-3 py-4 text-center text-sm ${item.ready ? "border-cyan-300/20 bg-cyan-300/10 text-white" : "border-white/10 bg-white/5 text-white/70"}`}>
                   {item.label}
                 </div>
               ))}
@@ -681,33 +757,33 @@ export default function SystemRecoveryPage() {
                 <input type="range" min={0} max={100} value={pulseDuration} onChange={(event) => setPulseDuration(Number(event.currentTarget.value))} className="mt-2 w-full accent-cyan-300" />
               </label>
             </div>
-            <div className="mt-4 rounded-2xl border border-white/8 bg-white/5 p-3 text-sm text-white/68">
+            <div className="mt-4 rounded-lg border border-white/8 bg-white/5 p-3 text-sm text-white/68">
               {gateFired ? "GATE EXECUTED. The software request became a physical hardware action." : "Align the control pulse, then press execute."}
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={lockPulse} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Lock pulse</button>
-            <button onClick={executeGate} className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Execute gate</button>
+            <button onClick={lockPulse} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/82">Lock pulse</button>
+            <button onClick={executeGate} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">Execute gate</button>
           </div>
           <p className="mt-3 text-sm text-white/66">{isPulseReady ? "PULSE LOCKED. The gate can now fire cleanly." : "Keep the pair ready, then match the pulse."}</p>
         </MissionCard>
       </section>
 
       <section ref={readoutRef} className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <MissionCard title="Read the state" icon={Microscope} stage={5} active online={isReadoutReady}>
+        <MissionCard title="Read the state" icon={Microscope} {...level(5)} online={isReadoutReady}>
           <p className="text-sm leading-6 text-white/66">Prepare a tiny 2-qubit circuit, then take repeated shots and inspect the histogram.</p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={resetCircuit} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Reset |00⟩</button>
-              <button onClick={() => applyGate("H")} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Apply H</button>
-              <button onClick={() => applyGate("X")} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Apply X</button>
-              <button onClick={() => applyGate("CNOT")} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Entangle</button>
+              <button onClick={resetCircuit} className="rounded-md border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Reset |00⟩</button>
+              <button onClick={() => applyGate("H")} className="rounded-md border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Apply H</button>
+              <button onClick={() => applyGate("X")} className="rounded-md border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Apply X</button>
+              <button onClick={() => applyGate("CNOT")} className="rounded-md border border-white/10 bg-white/5 px-3 py-3 text-sm text-white/80">Entangle</button>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => runShots(32)} className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">
+              <button onClick={() => runShots(32)} className="inline-flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-50">
                 Run 32 shots
               </button>
-              <div className="rounded-full border border-white/10 px-4 py-2 text-sm text-white/72">Shots: {shots}</div>
+              <div className="rounded-md border border-white/10 px-4 py-2 text-sm text-white/72">Shots: {shots}</div>
             </div>
             <div className="mt-4 grid gap-2">
               {Object.keys(histogram).length > 0 ? (
@@ -716,16 +792,16 @@ export default function SystemRecoveryPage() {
                 <p className="text-sm text-white/56">Run shots to build the classical result histogram.</p>
               )}
             </div>
-            <div className="mt-4 rounded-2xl border border-white/8 bg-white/5 p-3 text-sm text-white/70">
+            <div className="mt-4 rounded-lg border border-white/8 bg-white/5 p-3 text-sm text-white/70">
               Current state: {simulate(circuit).statevector.map((amp, index) => `${index.toString(2).padStart(2, "0")} ${amp.re.toFixed(2)}`).join("   ")}
             </div>
           </div>
         </MissionCard>
 
-        <MissionCard title="Diagnose the fault" icon={AlertTriangle} stage={6} active online={diagnosticSolved}>
+        <MissionCard title="Diagnose the fault" icon={AlertTriangle} {...level(6)} online={diagnosticSolved}>
           <p className="text-sm leading-6 text-white/66">No tutorial arrows here. Read the symptom and choose the fix.</p>
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
-            <div className="rounded-2xl border border-amber-300/18 bg-amber-300/8 p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
+            <div className="rounded-lg border border-amber-300/18 bg-amber-300/8 p-4">
               <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-amber-100/80">Symptom</p>
               <p className="mt-2 text-sm leading-6 text-white">{faultDeck[diagnosticFault].symptom}</p>
               <p className="mt-2 text-sm leading-6 text-white/66">{faultDeck[diagnosticFault].hint}</p>
@@ -743,7 +819,7 @@ export default function SystemRecoveryPage() {
                   key={choice}
                   type="button"
                   onClick={() => diagnose(choice)}
-                  className={`rounded-2xl border px-4 py-3 text-left text-sm transition ${
+                  className={`rounded-md border px-4 py-3 text-left text-sm transition ${
                     diagnosticSolved && choice === diagnosticFault
                       ? "border-cyan-300/24 bg-cyan-300/10 text-white"
                       : "border-white/10 bg-white/5 text-white/80 hover:border-white/18 hover:bg-white/8"
@@ -753,7 +829,7 @@ export default function SystemRecoveryPage() {
                 </button>
               ))}
             </div>
-            <div className="mt-4 rounded-2xl border border-white/8 bg-white/5 p-3 text-sm text-white/70">
+            <div className="mt-4 rounded-lg border border-white/8 bg-white/5 p-3 text-sm text-white/70">
               {diagnosticSolved ? "FAULT CLEARED. The repair logic is correct." : faultDeck[diagnosticFault].fix}
             </div>
           </div>
@@ -761,7 +837,7 @@ export default function SystemRecoveryPage() {
       </section>
 
       <section ref={bossRef} className="mt-6">
-        <div className="rounded-[30px] border border-white/10 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.14),transparent_24%),linear-gradient(180deg,#090d14_0%,#05070b_100%)] p-6 shadow-[0_30px_100px_rgba(0,0,0,0.42)] md:p-8">
+        <div className="rounded-lg border border-white/10 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.14),transparent_24%),linear-gradient(180deg,#090d14_0%,#05070b_100%)] p-5 md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-sm text-white/60">
@@ -771,29 +847,29 @@ export default function SystemRecoveryPage() {
               <h3 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-medium tracking-[-0.05em] text-white">Run the full machine</h3>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-white/66">This final step strings the whole loop together and turns the recovery into a single executable job.</p>
             </div>
-            <button onClick={bossRun} className="inline-flex items-center gap-2 rounded-full border border-amber-300/24 bg-amber-300/12 px-4 py-2 text-sm text-amber-50">
+            <button onClick={bossRun} className="inline-flex items-center gap-2 rounded-md border border-amber-300/24 bg-amber-300/12 px-4 py-2 text-sm text-amber-50">
               <PlayCircle size={14} />
               Run quantum job
             </button>
           </div>
 
-          <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
             {["Prepare Q1 + Q3", "Interact Q1 + Q3", "Measure Q1 + Q3", "Return 100 shots"].map((step, index) => (
-              <div key={step} className={`rounded-2xl border px-4 py-4 ${bossDone ? "border-cyan-300/24 bg-cyan-300/10" : index === 0 || bossBusy ? "border-white/10 bg-white/5" : "border-white/6 bg-white/4"}`}>
+              <div key={step} className={`rounded-lg border px-4 py-4 ${bossDone ? "border-cyan-300/24 bg-cyan-300/10" : index === 0 || bossBusy ? "border-white/10 bg-white/5" : "border-white/6 bg-white/4"}`}>
                 <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-white/42">0{index + 1}</p>
                 <p className="mt-2 text-sm font-medium text-white">{step}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 rounded-[24px] border border-white/10 bg-black/20 p-4">
+          <div className="mt-5 rounded-lg border border-white/10 bg-black/20 p-4">
             <div className="flex flex-wrap items-center gap-2 text-sm text-white/60">
               <Sparkles size={15} className="text-cyan-200/80" />
               Recovery log
             </div>
             <div className="mt-4 space-y-2">
               {bossLog.length > 0 ? bossLog.map((line) => (
-                <div key={line} className="rounded-2xl border border-white/8 bg-white/5 px-4 py-3 text-sm text-white/80">{line}</div>
+                <div key={line} className="rounded-lg border border-white/8 bg-white/5 px-4 py-3 text-sm text-white/80">{line}</div>
               )) : (
                 <p className="text-sm text-white/58">Press the button to run the machine from schedule to classical result.</p>
               )}
@@ -802,17 +878,24 @@ export default function SystemRecoveryPage() {
         </div>
       </section>
 
-      <div className="mt-6 rounded-[26px] border border-white/10 bg-white/5 p-5 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-white/60">
-            <ArrowRight size={15} className="text-cyan-200/80" />
-            You now have a working recovery loop
-          </div>
-          <button type="button" onClick={openMachine} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/84">
-            Replay from machine open
-          </button>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 p-5">
+        <div role="status" className="flex items-center gap-2 text-sm text-white/70">
+          {recovered ? (
+            <CheckCircle2 size={15} className="shrink-0 text-cyan-200" aria-hidden="true" />
+          ) : (
+            <ArrowRight size={15} className="shrink-0 text-cyan-200/80" aria-hidden="true" />
+          )}
+          {recovered
+            ? "Processor recovered. This challenge is marked complete on your path."
+            : "Bring all seven subsystems online to complete this challenge."}
         </div>
+        <button type="button" onClick={openMachine} className="rounded-md border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/84">
+          Back to level 1
+        </button>
       </div>
-    </PageShell>
+      </div>
+
+      <LabNextStep slug={SLUG} />
+    </div>
   );
 }
