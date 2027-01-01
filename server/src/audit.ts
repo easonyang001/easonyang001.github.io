@@ -4,16 +4,18 @@ import { isSlug } from "./contentRules.js";
 import type { AuthedRequest } from "./middleware/requireAuth.js";
 import { supabase } from "./supabase.js";
 
-export type AuditAction =
-  | "login"
-  | "create"
-  | "update"
-  | "publish"
-  | "submit"
-  | "archive"
-  | "delete"
-  | "approve"
-  | "reject";
+export const AUDIT_ACTIONS = [
+  "login",
+  "create",
+  "update",
+  "publish",
+  "submit",
+  "archive",
+  "delete",
+  "approve",
+  "reject",
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 /**
  * What a handler may add to its entry. Names and numbers only: never a field's

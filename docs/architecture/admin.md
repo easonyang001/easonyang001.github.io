@@ -128,6 +128,8 @@ GET    /api/news/drafts/:id                   讀取
 PATCH  /api/news/drafts/:id                   修改
 PATCH  /api/news/drafts/:id/approve           核准 → 開 PR
 PATCH  /api/news/drafts/:id/reject            退回
+
+GET    /api/audit?page=&action=&type=         活動紀錄（唯讀，新到舊，每頁 30 筆）
 ```
 
 全部需要有效 JWT。
@@ -162,6 +164,7 @@ main 的檔案快取 60 秒，PR 與資料庫不快取。
   （HTTP 狀態碼、slug、變更的欄位名稱、PR 編號）。
 - **不記內文、不記憑證**；登入失敗不記輸入的帳號（可能是誤填的密碼）。metadata 只收白名單欄位。
 - 在回應送出後才寫入；寫入失敗只記 log，不影響原本的操作。
+- `/admin/activity` 以 `GET /api/audit` 讀取；讀取時 metadata 再過一次同一份白名單。
 - request id 同時放在回應標頭 `X-Request-Id`。
 - 後端只能新增與讀取，不能改或刪；要清理舊紀錄請在 Supabase SQL Editor 執行。
 

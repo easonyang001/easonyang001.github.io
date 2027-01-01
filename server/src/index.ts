@@ -7,6 +7,7 @@ import { imagesRouter } from "./routes/images.js";
 import { contentRouter } from "./routes/content.js";
 import { publishingRouter } from "./routes/publishing.js";
 import { newsAutomationRouter } from "./routes/newsAutomation.js";
+import { auditRouter } from "./routes/audit.js";
 
 const app = express();
 const port = process.env.PORT ?? 3001;
@@ -48,6 +49,7 @@ app.use("/api/images", imagesRouter);
 app.use("/api/content", publishingRouter);
 app.use("/api/content", contentRouter);
 app.use("/api/news", newsAutomationRouter);
+app.use("/api/audit", auditRouter);
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Error && err.message === "Not allowed by CORS") {

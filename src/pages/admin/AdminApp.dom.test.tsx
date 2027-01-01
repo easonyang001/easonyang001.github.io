@@ -30,6 +30,7 @@ beforeEach(() => {
     let body: unknown = {};
     if (path === "/api/login") body = { token: "test-token" };
     else if (path.endsWith("/drafts") || path === "/api/content/sync" || path === "/api/github/pulls") body = [];
+    else if (path.startsWith("/api/audit")) body = { entries: [], page: 1, hasMore: false };
     else if (path.startsWith("/api/news/drafts/")) body = NEWS_DRAFT;
     return new Response(JSON.stringify(body));
   });

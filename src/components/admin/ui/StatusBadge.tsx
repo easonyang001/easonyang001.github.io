@@ -1,9 +1,10 @@
-import { Archive, Check, CircleDashed, Clock, GitPullRequest, Minus, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import { Archive, Check, CircleDashed, Clock, GitPullRequest, Minus, TriangleAlert, Undo2, X, type LucideIcon } from "lucide-react";
+import type { AuditResult } from "../../../lib/admin/audit.ts";
 import type { DraftStatus } from "../../../lib/admin/content.ts";
 import type { NewsDraftStatus, QaReport, QaStatus } from "../../../lib/admin/newsDrafts.ts";
 import type { ContentSync, PullStatus } from "../../../lib/admin/publishing.ts";
 
-type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | QaStatus | PullStatus | ContentSync["state"];
+type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | QaStatus | PullStatus | ContentSync["state"] | AuditResult;
 
 const NEUTRAL = "border-border text-text-secondary";
 const ACTIVE = "border-transparent bg-accent-subtle text-accent-hover";
@@ -23,6 +24,8 @@ const STATUSES: Record<Status, { label: string; Icon: LucideIcon; className: str
   in_sync: { label: "已同步", Icon: Check, className: NEUTRAL },
   pending_changes: { label: "尚未送出", Icon: CircleDashed, className: NEUTRAL },
   pr_open: { label: "PR 待合併", Icon: GitPullRequest, className: ACTIVE },
+  success: { label: "成功", Icon: Check, className: NEUTRAL },
+  failure: { label: "失敗", Icon: X, className: "border-danger text-danger" },
   none: { label: "無報告", Icon: Minus, className: NEUTRAL },
 };
 

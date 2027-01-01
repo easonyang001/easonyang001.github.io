@@ -7,6 +7,7 @@ import UnsavedGuard from "../../components/admin/ui/UnsavedGuard.tsx";
 import { adminPageTitle } from "../../lib/admin/routes.ts";
 import { useAuth } from "../../lib/auth/useAuth.ts";
 import { useSeo } from "../../lib/seo/useSeo.ts";
+import ActivityPage from "./ActivityPage.tsx";
 import AdminNotFoundPage from "./AdminNotFoundPage.tsx";
 import type { AdminAuth, AdminSession } from "./adminSession.ts";
 import ContentEditPage from "./ContentEditPage.tsx";
@@ -14,7 +15,7 @@ import ContentListPage from "./ContentListPage.tsx";
 import LoginPage from "./LoginPage.tsx";
 import NewsDraftReviewPage from "./NewsDraftReviewPage.tsx";
 import NewsDraftsListPage from "./NewsDraftsListPage.tsx";
-import { ActivityPage, OverviewPage } from "./PendingPages.tsx";
+import { OverviewPage } from "./PendingPages.tsx";
 import PublishingPage from "./PublishingPage.tsx";
 import Redirect from "./Redirect.tsx";
 

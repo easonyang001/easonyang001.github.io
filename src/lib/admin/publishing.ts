@@ -3,6 +3,7 @@ import type { ContentType } from "./content.ts";
 
 const REPO_URL = "https://github.com/easonyang001/easonyang001.github.io";
 export const PULLS_URL = `${REPO_URL}/pulls`;
+export const pullUrl = (number: number) => `${REPO_URL}/pull/${number}`;
 export const ACTIONS_URL = `${REPO_URL}/actions`;
 export const DEPLOY_RUNS_URL = `${ACTIONS_URL}/workflows/deploy.yml`;
 

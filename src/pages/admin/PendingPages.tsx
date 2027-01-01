@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
-import { ACTIVITY, CONTENT_NAV, NEWS_DRAFTS, OVERVIEW } from "../../lib/admin/routes.ts";
+import { CONTENT_NAV, NEWS_DRAFTS, OVERVIEW } from "../../lib/admin/routes.ts";
 
 // Routes whose screens are not built yet. Each is replaced by its own page
-// (backlog A26, A27).
+// (backlog A27).
 
 const LINK_CLASS = "font-medium text-accent-hover underline underline-offset-4";
 
@@ -37,8 +37,4 @@ export function OverviewPage() {
       </ul>
     </PendingPage>
   );
-}
-
-export function ActivityPage() {
-  return <PendingPage title={ACTIVITY.label}>後台目前還沒有記錄操作，因此沒有資料可以顯示。</PendingPage>;
 }
