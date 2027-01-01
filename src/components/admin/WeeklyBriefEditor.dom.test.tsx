@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from "react";
+import { act, useState, type FormEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parseWeeklyBrief, serializeWeeklyBrief, WEEKLY_BRIEF_FORMAT } from "../../lib/news/weeklyBrief.ts";
@@ -17,10 +17,16 @@ let host: HTMLDivElement;
 /** What the page would send on save. */
 let content: string;
 
+const submitted = vi.fn((event: FormEvent) => event.preventDefault());
+
 function Harness() {
   const [value, setValue] = useState(content);
   content = value;
-  return <WeeklyBriefEditor brief={parseWeeklyBrief(value)!} disabled={false} onChange={setValue} />;
+  return (
+    <form onSubmit={submitted}>
+      <WeeklyBriefEditor brief={parseWeeklyBrief(value)!} disabled={false} onChange={setValue} />
+    </form>
+  );
 }
 
 beforeEach(() => {
@@ -64,6 +70,12 @@ it("edits the selected language only", () => {
   expect(saved()["zh-TW"].deepDiveSummary).toBe("新的摘要");
   expect(saved().en.deepDiveSummary).toBe("English intro");
   expect(description()).toContain("4／300 字");
+});
+
+it("changes the language without submitting the form around it", () => {
+  act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "English")!.click());
+  expect(field().value).toBe("English intro");
+  expect(submitted).not.toHaveBeenCalled();
 });
 
 it("keeps the brief valid when the field is cleared", () => {

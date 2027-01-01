@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Segmented, SegmentedButton } from "../Segmented.tsx";
 import Field from "./ui/Field.tsx";
 import Textarea from "./ui/Textarea.tsx";
+import TextInput from "./ui/TextInput.tsx";
 import {
   countChars,
   DEEP_DIVE_SUMMARY_MAX_CHARS,
@@ -19,9 +20,9 @@ const LANGUAGES: Array<{ key: WeeklyBriefLanguage; label: string }> = [
 ];
 
 const SECTIONS: Array<{ key: WeeklyBriefSectionKey; label: string }> = [
-  { key: "weeklyNews", label: "Weekly News" },
-  { key: "selectedPapers", label: "Selected Papers" },
-  { key: "literatureDeepDive", label: "Literature Deep Dive" },
+  { key: "weeklyNews", label: "本週新聞" },
+  { key: "selectedPapers", label: "精選論文" },
+  { key: "literatureDeepDive", label: "論文文獻精讀" },
 ];
 
 function deepDiveSummaryError(value: string): string | undefined {
@@ -71,36 +72,33 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
   };
 
   return (
-    <div className="space-y-5">
-      <Segmented>
-        {LANGUAGES.map((item) => (
-          <SegmentedButton key={item.key} active={language === item.key} onClick={() => setLanguage(item.key)}>
-            {item.label}
-          </SegmentedButton>
-        ))}
-      </Segmented>
+    <div className="space-y-6">
+      <div role="group" aria-label="編輯的語言">
+        <Segmented>
+          {LANGUAGES.map((item) => (
+            <SegmentedButton key={item.key} active={language === item.key} onClick={() => setLanguage(item.key)}>
+              {item.label}
+            </SegmentedButton>
+          ))}
+        </Segmented>
+      </div>
 
-      <label className="block text-small text-text-secondary">
-        <span className="mb-1 block">Title</span>
-        <input
-          type="text"
+      <Field label="標題">
+        <TextInput
           value={translation.title}
           disabled={disabled}
           onChange={(event) => updateField("title", event.target.value)}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
         />
-      </label>
+      </Field>
 
-      <label className="block text-small text-text-secondary">
-        <span className="mb-1 block">Summary</span>
-        <textarea
+      <Field label="摘要">
+        <Textarea
           rows={3}
           value={translation.summary}
           disabled={disabled}
           onChange={(event) => updateField("summary", event.target.value)}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
         />
-      </label>
+      </Field>
 
       <Field
         label="論文精讀摘要"
@@ -116,28 +114,26 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
       </Field>
 
       {SECTIONS.map((section) => (
-        <label key={section.key} className="block text-small text-text-secondary">
-          <span className="mb-1 block">{section.label}</span>
-          <textarea
+        <Field key={section.key} label={section.label}>
+          <Textarea
             rows={10}
             value={translation.sections[section.key]}
             disabled={disabled}
             onChange={(event) => updateSection(section.key, event.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-4 py-2 font-mono text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
+            className="font-mono"
           />
-        </label>
+        </Field>
       ))}
 
-      <label className="block text-small text-text-secondary">
-        <span className="mb-1 block">Concept of the Week (optional)</span>
-        <textarea
+      <Field label="本週概念（選填）">
+        <Textarea
           rows={10}
           value={translation.conceptOfTheWeek ?? ""}
           disabled={disabled}
           onChange={(event) => updateConcept(event.target.value)}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2 font-mono text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
+          className="font-mono"
         />
-      </label>
+      </Field>
     </div>
   );
 }

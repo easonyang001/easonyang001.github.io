@@ -10,7 +10,12 @@ interface SaveBarProps {
   dirty: boolean;
   /** Epoch milliseconds of the last save. */
   savedAt: number | null;
-  onCancel: () => void;
+  /** Shows a cancel button. */
+  onCancel?: () => void;
+  /** Saving is not possible right now, for a reason other than `saving`. */
+  disabled?: boolean;
+  /** Buttons after the save button, which then is no longer the primary one. */
+  actions?: ReactNode;
   /** Error messages, shown here so they are visible from anywhere in a long form. */
   children?: ReactNode;
 }
@@ -25,7 +30,7 @@ function saveStatus({ saving, failed, dirty, savedAt }: SaveBarProps): { text: s
 
 /** Stays at the bottom of the screen. Goes last inside the form it submits. */
 export default function SaveBar(props: SaveBarProps) {
-  const { saving, onCancel, children } = props;
+  const { saving, onCancel, disabled = false, actions, children } = props;
   const submit = useRef<HTMLButtonElement>(null);
   const status = saveStatus(props);
 
@@ -49,18 +54,22 @@ export default function SaveBar(props: SaveBarProps) {
           {status.text}
         </p>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onCancel}>
-            取消
-          </Button>
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel}>
+              取消
+            </Button>
+          )}
           {/* Not `disabled` while saving: that would drop the keyboard focus. The form ignores a second submit. */}
           <Button
             ref={submit}
             type="submit"
-            aria-disabled={saving || undefined}
+            variant={actions ? "secondary" : "primary"}
+            aria-disabled={saving || disabled || undefined}
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40"
           >
             儲存草稿
           </Button>
+          {actions}
         </div>
       </div>
     </div>

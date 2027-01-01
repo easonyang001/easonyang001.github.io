@@ -192,9 +192,9 @@ describe("leaving with unsaved changes", () => {
     await click("繼續編輯");
 
     // Rejecting has its own confirmation, so it does not ask twice.
-    await click("Reject");
-    expect(dialog()!.textContent).toContain("未儲存的變更也會遺失");
     await click("退回");
+    expect(dialog()!.textContent).toContain("未儲存的變更也會遺失");
+    await click("退回", "dialog button");
     expect(path()).toBe("/admin/news-drafts");
     expect(dialog()).toBeNull();
   });

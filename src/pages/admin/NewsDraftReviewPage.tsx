@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { EvidencePanel, SourcesPanel } from "../../components/admin/DraftEvidence.tsx";
+import QaReportPanel from "../../components/admin/QaReportPanel.tsx";
 import Button from "../../components/admin/ui/Button.tsx";
 import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
+import Field from "../../components/admin/ui/Field.tsx";
+import { FOCUS_RING } from "../../components/admin/ui/fieldContext.ts";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
+import SaveBar from "../../components/admin/ui/SaveBar.tsx";
+import StatusBadge from "../../components/admin/ui/StatusBadge.tsx";
+import Textarea from "../../components/admin/ui/Textarea.tsx";
+import TextInput from "../../components/admin/ui/TextInput.tsx";
 import WeeklyBriefEditor from "../../components/admin/WeeklyBriefEditor.tsx";
 import {
   approveNewsDraft,
@@ -11,80 +19,27 @@ import {
   rejectNewsDraft,
   updateNewsDraft,
   type NewsDraftRecord,
-  type PaperIntelligence,
-  type QaReport,
 } from "../../lib/admin/newsDrafts.ts";
 import { useUnsavedGuard } from "../../lib/admin/useUnsavedGuard.ts";
 import { parseWeeklyBrief } from "../../lib/news/weeklyBrief.ts";
 import { useAdminSession } from "./adminSession.ts";
-import { NEWS_DRAFT_STATUS_CLASS } from "./newsDraftStatus.ts";
 
-function ListField({ label, items }: { label: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="mt-2">
-      <span className="text-text-muted">{label}:</span>
-      <ul className="list-disc pl-5">
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </div>
-  );
+// sv-SE formats as YYYY-MM-DD HH:mm.
+const TIME_FORMAT = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Taipei",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+interface ActionError {
+  title: string;
+  message: string;
 }
 
-// Shows the Paper Intelligence + Evidence Matrix scripts/research/paper_analyzer.py
-// already computes for the week's deep-dive candidate -- lets the reviewer
-// see the facts literatureDeepDive/the Research Walkthrough were grounded
-// in, instead of trusting the generated prose blind.
-function EvidencePanel({ paperIntelligence }: { paperIntelligence: PaperIntelligence }) {
-  const { method, experiments } = paperIntelligence;
-  return (
-    <div className="space-y-3 text-small text-text-secondary">
-      <p>
-        <span className="text-text-muted">Research question:</span> {paperIntelligence.research_question}
-      </p>
-      <p>
-        <span className="text-text-muted">Motivation:</span> {paperIntelligence.motivation}
-      </p>
-      <p>
-        <span className="text-text-muted">Core contribution:</span> {paperIntelligence.core_contribution}
-      </p>
-      <div>
-        <span className="text-text-muted">Method:</span> {method.core_idea}
-        <ul className="list-disc pl-5">
-          <li>Quantum component: {method.quantum_component}</li>
-          <li>Classical component: {method.classical_component}</li>
-        </ul>
-      </div>
-      <div>
-        <span className="text-text-muted">Experiments:</span>
-        <ul className="list-disc pl-5">
-          <li>Datasets: {experiments.datasets.join(", ") || "Not reported"}</li>
-          <li>Baselines: {experiments.baselines.join(", ") || "Not reported"}</li>
-          <li>Metrics: {experiments.metrics.join(", ") || "Not reported"}</li>
-          <li>Hardware/simulator: {experiments.hardware_or_simulator}</li>
-        </ul>
-      </div>
-      <ListField label="Key results" items={paperIntelligence.key_results} />
-      <ListField label="Limitations" items={paperIntelligence.limitations} />
-      <ListField label="Claims not well supported by evidence" items={paperIntelligence.unsupported_or_weak_claims} />
-      {paperIntelligence.evidence.length > 0 && (
-        <div>
-          <span className="text-text-muted">Evidence:</span>
-          <ul className="mt-1 space-y-1">
-            {paperIntelligence.evidence.map((item, index) => (
-              <li key={index}>
-                {item.claim} <span className="text-text-muted">→</span> {item.evidence}{" "}
-                <span className="font-mono text-mono-label uppercase text-text-muted">({item.strength})</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
+const actionError = (title: string, err: unknown): ActionError => ({
+  title,
+  message: err instanceof Error ? err.message : String(err),
+});
 
 export default function NewsDraftReviewPage() {
   const id = useParams().id!;
@@ -96,12 +51,14 @@ export default function NewsDraftReviewPage() {
   const [title, setTitle] = useState("");
   const [contentMd, setContentMd] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   // State only disables the button on the next render; this stops a second click before that.
   const approving = useRef(false);
   const [prUrl, setPrUrl] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [error, setError] = useState<ActionError | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
 
   useEffect(() => {
@@ -125,14 +82,27 @@ export default function NewsDraftReviewPage() {
   const dirty = editable && (title !== detail.title || contentMd !== detail.content_md);
   const allowLeaving = useUnsavedGuard(dirty);
 
-  const saveEdits = async () => {
+  const edit = (nextTitle: string, nextContent: string) => {
+    setTitle(nextTitle);
+    setContentMd(nextContent);
+    setSaveFailed(false);
+  };
+
+  /** Resolves to whether the edits are stored, so that approving can save first (backlog A21). */
+  const saveEdits = async (): Promise<boolean> => {
     setSaving(true);
-    setActionError(null);
+    setSaveFailed(false);
+    setError(null);
     try {
-      const updated = await updateNewsDraft(token, id, { title, content_md: contentMd });
-      setDetail(updated);
+      await updateNewsDraft(token, id, { title, content_md: contentMd });
+      // Not the response: it has no paper_intelligence, and the text may have been edited meanwhile.
+      setDetail((current) => current && { ...current, title, content_md: contentMd });
+      setSavedAt(Date.now());
+      return true;
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
+      setSaveFailed(true);
+      setError(actionError("無法儲存", err));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -141,195 +111,180 @@ export default function NewsDraftReviewPage() {
   const handleApprove = async () => {
     if (approving.current) return;
     approving.current = true;
-    setBusy(true);
-    setActionError(null);
+    setBusy("approve");
+    setError(null);
     setPrUrl(null);
     try {
       const result = await approveNewsDraft(token, id);
       setPrUrl(result.prUrl);
-      const record = await getNewsDraft(token, id);
-      setDetail(record);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
+      setError(actionError("無法核准", err));
+      approving.current = false;
+      setBusy(null);
+      return;
+    }
+    try {
+      setDetail(await getNewsDraft(token, id));
+    } catch (err) {
+      setError(actionError("已核准，但無法重新載入草稿", err));
     } finally {
       approving.current = false;
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const handleReject = async () => {
     setConfirmingReject(false);
-    setBusy(true);
-    setActionError(null);
+    setBusy("reject");
+    setError(null);
     try {
       await rejectNewsDraft(token, id);
       allowLeaving();
       navigate("/admin/news-drafts");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
+      setError(actionError("無法退回", err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const weeklyBrief = parseWeeklyBrief(contentMd);
+  // prUrl: the PR exists even if reloading the draft afterwards failed.
+  const locked = busy !== null || prUrl !== null;
+
+  const notices = (
+    <>
+      {error && <InlineAlert title={error.title}>{error.message}</InlineAlert>}
+      {prUrl && (
+        <InlineAlert tone="info" title="已核准">
+          已開啟{" "}
+          <a
+            href={prUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={`inline-flex min-h-11 items-center rounded-md font-medium text-accent-hover underline underline-offset-4 md:min-h-0 ${FOCUS_RING}`}
+          >
+            Pull Request
+          </a>
+          ，合併後才會出現在網站上。
+        </InlineAlert>
+      )}
+    </>
+  );
 
   return (
     <>
-      <PageHeader title="審核新聞草稿" back={{ to: "/admin/news-drafts", label: "返回新聞草稿列表" }} />
+      <PageHeader
+        title="審核新聞草稿"
+        description={
+          detail && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="font-mono">{detail.week_label}</span>
+              <StatusBadge status={detail.status} label={detail.status === "draft" ? "待審" : undefined} />
+              {detail.reviewed_at && (
+                <span>
+                  {detail.reviewed_by && `${detail.reviewed_by} `}審核於{" "}
+                  <time dateTime={detail.reviewed_at}>{TIME_FORMAT.format(new Date(detail.reviewed_at))}</time>
+                </span>
+              )}
+            </span>
+          )
+        }
+        back={{ to: "/admin/news-drafts", label: "返回新聞草稿列表" }}
+      />
 
       {loadError && (
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-prose">
           <InlineAlert title="無法開啟這份草稿">{loadError}</InlineAlert>
         </div>
       )}
-      {!detail && !loadError && <p className="mt-8 text-small text-text-secondary">載入中…</p>}
+      {!detail && !loadError && (
+        <p role="status" className="mt-8 text-small text-text-secondary">
+          載入中…
+        </p>
+      )}
 
       {detail && (
-        <div className="surface-card mt-8 max-w-2xl space-y-5 p-8">
-          <p className="font-mono text-mono-label uppercase text-text-muted">
-            {detail.week_label} · <span className={NEWS_DRAFT_STATUS_CLASS[detail.status]}>{detail.status}</span>
-          </p>
+        <form
+          noValidate
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            if (editable && !saving && !locked) void saveEdits();
+          }}
+          className="mt-8"
+        >
+          {/* The scroll margin keeps a focused field clear of the save bar. */}
+          <div className="space-y-12 pb-12 [&_*]:scroll-mb-32">
+            <QaReportPanel report={detail.qa_report} />
 
-          {weeklyBrief ? (
-            <WeeklyBriefEditor
-              brief={weeklyBrief}
-              disabled={!editable}
-              onChange={(serialized, primaryTitle) => {
-                setContentMd(serialized);
-                setTitle(primaryTitle);
-              }}
-            />
-          ) : (
-            <>
-              <div>
-                <label className="mb-1 block text-small text-text-secondary">Title</label>
-                <input
-                  type="text"
-                  value={title}
-                  disabled={!editable}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-small text-text-secondary">Content (Markdown)</label>
-                <textarea
-                  rows={16}
-                  value={contentMd}
-                  disabled={!editable}
-                  onChange={(e) => setContentMd(e.target.value)}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 font-mono text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 disabled:opacity-60"
-                />
-              </div>
-            </>
-          )}
-
-          {editable && (
-            <button
-              onClick={() => void saveEdits()}
-              disabled={saving}
-              className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {saving ? "Saving…" : "Save Changes"}
-            </button>
-          )}
-
-          <div className="border-t border-border pt-5">
-            <p className="mb-3 font-mono text-mono-label uppercase text-text-muted">
-              Sources ({detail.sources.length})
-            </p>
-            <ul className="space-y-2">
-              {detail.sources.map((source) => (
-                <li key={source.id} className="text-small text-text-secondary">
-                  <span className="font-mono text-mono-label uppercase text-text-muted">{source.type}</span>{" "}
-                  <a href={source.url} target="_blank" rel="noreferrer" className="text-accent hover:text-accent-hover">
-                    {source.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="border-t border-border pt-5">
-            <p className="mb-3 font-mono text-mono-label uppercase text-text-muted">Evidence</p>
-            {detail.paper_intelligence ? (
-              <EvidencePanel paperIntelligence={detail.paper_intelligence} />
-            ) : (
-              <p className="text-small text-text-secondary">
-                No full-text analysis this week (abstract-only).
-              </p>
-            )}
-          </div>
-
-          {detail.qa_report && Object.keys(detail.qa_report).length > 0 && (
-            <div className="border-t border-border pt-5">
-              <p className="mb-3 font-mono text-mono-label uppercase text-text-muted">QA Report</p>
-              <div className="space-y-4">
-                {(Object.entries(detail.qa_report) as [string, QaReport][]).map(([language, report]) => (
-                  <div key={language} className="text-small text-text-secondary">
-                    <p>
-                      <span className="font-mono text-mono-label uppercase text-text-muted">{language}</span>{" "}
-                      <span className={report.status === "pass" ? "text-text-muted" : "text-accent"}>
-                        {report.status}
-                      </span>{" "}
-                      <span className="text-text-muted">({report.score.toFixed(2)})</span>
-                    </p>
-                    <p className="mt-1">{report.summary}</p>
-                    {(
-                      [
-                        ["Unsupported claims", report.unsupported_claims],
-                        ["Numerical mismatches", report.numerical_mismatches],
-                        ["Missing caveats", report.missing_caveats],
-                        ["Overclaiming", report.overclaiming],
-                        ["Other issues", report.other_issues],
-                      ] as [string, string[]][]
-                    )
-                      .filter(([, items]) => items.length > 0)
-                      .map(([label, items]) => (
-                        <div key={label} className="mt-1">
-                          <span className="text-text-muted">{label}:</span>
-                          <ul className="list-disc pl-5">
-                            {items.map((item, index) => (
-                              <li key={index}>{item}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
+            <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_288px] xl:items-start xl:gap-8">
+              <section aria-labelledby="editor-heading" className="min-w-0">
+                <h2 id="editor-heading" className="mb-4 text-h4 text-text-primary">
+                  內容
+                </h2>
+                {weeklyBrief ? (
+                  <WeeklyBriefEditor
+                    brief={weeklyBrief}
+                    disabled={!editable}
+                    onChange={(serialized, primaryTitle) => edit(primaryTitle, serialized)}
+                  />
+                ) : (
+                  <div className="space-y-6">
+                    <Field label="標題">
+                      <TextInput
+                        value={title}
+                        disabled={!editable}
+                        onChange={(event) => edit(event.target.value, contentMd)}
+                      />
+                    </Field>
+                    <Field label="內文（Markdown）">
+                      <Textarea
+                        rows={16}
+                        value={contentMd}
+                        disabled={!editable}
+                        onChange={(event) => edit(title, event.target.value)}
+                        className="font-mono"
+                      />
+                    </Field>
                   </div>
-                ))}
+                )}
+              </section>
+
+              <div className="min-w-0 border-b border-border">
+                <EvidencePanel paper={detail.paper_intelligence} />
+                <SourcesPanel sources={detail.sources} />
               </div>
             </div>
-          )}
+          </div>
 
-          {actionError && <p className="text-small text-text-secondary">Error: {actionError}</p>}
-          {prUrl && (
-            <p className="text-small text-text-secondary">
-              Opened{" "}
-              <a href={prUrl} target="_blank" rel="noreferrer" className="font-medium text-accent hover:text-accent-hover">
-                pull request
-              </a>{" "}
-              — review and merge on GitHub.
-            </p>
+          {editable ? (
+            <SaveBar
+              saving={saving}
+              failed={saveFailed}
+              dirty={dirty}
+              savedAt={savedAt}
+              disabled={locked}
+              actions={
+                <>
+                  <Button variant="secondary" onClick={() => setConfirmingReject(true)} disabled={locked || saving}>
+                    退回
+                  </Button>
+                  <Button
+                    onClick={() => void handleApprove()}
+                    busy={busy === "approve"}
+                    disabled={locked || saving}
+                  >
+                    核准並發布
+                  </Button>
+                </>
+              }
+            >
+              {notices}
+            </SaveBar>
+          ) : (
+            (error || prUrl) && <div className="sticky bottom-4 z-10 space-y-4">{notices}</div>
           )}
-
-          {editable && (
-            <div className="flex gap-3 border-t border-border pt-5">
-              {/* prUrl: the PR exists even if reloading the draft afterwards failed. */}
-              <Button onClick={() => void handleApprove()} busy={busy} disabled={prUrl !== null}>
-                Approve & Publish
-              </Button>
-              <button
-                onClick={() => setConfirmingReject(true)}
-                disabled={busy}
-                className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Reject
-              </button>
-            </div>
-          )}
-        </div>
+        </form>
       )}
 
       {confirmingReject && (
