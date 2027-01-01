@@ -1,6 +1,6 @@
 import { useContext, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
-import { deleteImageFile, uploadImageFile, type UploadImageType } from "../../lib/admin/uploadImage.ts";
+import { uploadImageFile, type UploadImageType } from "../../lib/admin/uploadImage.ts";
 import Button from "./ui/Button.tsx";
 import { FieldContext } from "./ui/fieldContext.ts";
 
@@ -9,7 +9,7 @@ interface ImageUploadProps {
   token: string;
   currentUrl?: string;
   onUpload: (url: string, path: string) => void;
-  /** The image was taken off the form. */
+  /** The image was taken off the form. Its file stays until the form is saved (useImageCleanup). */
   onRemove: () => void;
 }
 
@@ -20,28 +20,18 @@ export default function ImageUpload({ type, token, currentUrl, onUpload, onRemov
   /** Upload percentage, or null when nothing is uploading. */
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Storage path of an image uploaded since the form was opened. */
-  const [path, setPath] = useState<string | null>(null);
 
   const upload = async (file: File) => {
     setError(null);
     setProgress(0);
     try {
       const uploaded = await uploadImageFile(token, type, file, setProgress);
-      setPath(uploaded.path);
       onUpload(uploaded.publicUrl, uploaded.path);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setProgress(null);
     }
-  };
-
-  const remove = () => {
-    onRemove();
-    setPath(null);
-    // Best effort: the form no longer refers to the file either way.
-    if (path) deleteImageFile(token, path).catch(() => {});
   };
 
   return (
@@ -70,7 +60,7 @@ export default function ImageUpload({ type, token, currentUrl, onUpload, onRemov
           aria-labelledby={field ? `${field.labelId} ${field.id}` : undefined}
           aria-describedby={field?.describedBy}
           aria-invalid={field?.invalid}
-          onClick={currentUrl ? remove : () => inputRef.current?.click()}
+          onClick={currentUrl ? onRemove : () => inputRef.current?.click()}
           busy={progress !== null}
           busyLabel={`上傳中… ${progress}%`}
         >

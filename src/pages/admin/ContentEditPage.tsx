@@ -8,6 +8,7 @@ import SaveBar from "../../components/admin/ui/SaveBar.tsx";
 import { AdminApiError } from "../../lib/admin/apiClient.ts";
 import { createDraft, getDraft, updateDraft } from "../../lib/admin/content.ts";
 import { CONTENT_TYPES, type ContentTypeConfig } from "../../lib/admin/contentFields.ts";
+import { useImageCleanup } from "../../lib/admin/useImageCleanup.ts";
 import { useUnsavedGuard } from "../../lib/admin/useUnsavedGuard.ts";
 import { validateContent, type FieldErrors } from "../../lib/admin/validation.ts";
 import { useAdminSession } from "./adminSession.ts";
@@ -28,6 +29,12 @@ interface SaveError {
 /** An empty field counts as the same value however it is stored. */
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
 
+/** Storage paths of the images an item refers to. */
+const imagePaths = (config: ContentTypeConfig, values: Record<string, unknown> | null) =>
+  config.fields
+    .map((field) => field.pathKey && values?.[field.pathKey])
+    .filter((path): path is string => typeof path === "string" && path !== "");
+
 function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string }) {
   const { token } = useAdminSession();
   const navigate = useNavigate();
@@ -46,6 +53,7 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
 
   const dirty = Object.entries(values ?? {}).some(([key, value]) => !sameValue(value, savedValues?.[key]));
   const allowLeaving = useUnsavedGuard(dirty);
+  const imageCleanup = useImageCleanup(token);
 
   const mounted = useRef(false);
   useEffect(() => {
@@ -110,11 +118,15 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
 
     setFailed(false);
     setSaving(true);
+    const images = imageCleanup.saving(imagePaths(config, savedValues), imagePaths(config, values));
     try {
       if (id) {
-        await updateDraft(token, config.key, id, values);
+        const { status } = await updateDraft(token, config.key, id, values);
+        // The website shows a published item's old image until the change is merged.
+        images.saved(status === "draft");
       } else {
         const created = await createDraft(token, config.key, values);
+        images.saved(true);
         if (!mounted.current) return;
         allowLeaving();
         // Replaced, so Back does not reopen the empty form.
@@ -126,6 +138,8 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
       setSavedAt(Date.now());
       setSaving(false);
     } catch (err) {
+      // Without a clear refusal, the item may have been saved with its new images.
+      if (err instanceof AdminApiError && err.status >= 400 && err.status < 500) images.refused();
       // Rendered now, because an inert form cannot take the focus.
       flushSync(() => {
         setSaving(false);
@@ -175,6 +189,7 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
               isNew={!id}
               token={token}
               onChange={changeValues}
+              onImageUploaded={imageCleanup.uploaded}
             />
           </div>
 

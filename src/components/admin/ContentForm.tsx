@@ -22,6 +22,8 @@ interface ContentFormProps {
   token: string;
   /** Receives only the keys that changed. */
   onChange: (patch: Values) => void;
+  /** An image field's file is in storage, at this path. */
+  onImageUploaded: (path: string) => void;
 }
 
 /** The id of a field's control, for moving the focus to it. */
@@ -36,7 +38,7 @@ function slugify(value: string): string {
 }
 
 /** The fields of one content item, in three sections. Holds no state of its own. */
-export default function ContentForm({ config, values, errors, isNew, token, onChange }: ContentFormProps) {
+export default function ContentForm({ config, values, errors, isNew, token, onChange, onImageUploaded }: ContentFormProps) {
   return (
     <>
       {FIELD_GROUPS.map((group) => (
@@ -57,7 +59,14 @@ export default function ContentForm({ config, values, errors, isNew, token, onCh
                   hint={fieldHint(field, values[field.key], isNew, field.key === config.titleKey)}
                   nativeLabel={field.kind !== "richtext" && field.kind !== "image"}
                 >
-                  <Control field={field} value={values[field.key]} isNew={isNew} token={token} onChange={onChange} />
+                  <Control
+                    field={field}
+                    value={values[field.key]}
+                    isNew={isNew}
+                    token={token}
+                    onChange={onChange}
+                    onImageUploaded={onImageUploaded}
+                  />
                 </Field>
               ))}
           </div>
@@ -86,9 +95,10 @@ interface ControlProps {
   isNew: boolean;
   token: string;
   onChange: (patch: Values) => void;
+  onImageUploaded: (path: string) => void;
 }
 
-function Control({ field, value, isNew, token, onChange }: ControlProps) {
+function Control({ field, value, isNew, token, onChange, onImageUploaded }: ControlProps) {
   const set = (next: unknown) => onChange({ [field.key]: next });
   const text = String(value ?? "");
 
@@ -107,7 +117,10 @@ function Control({ field, value, isNew, token, onChange }: ControlProps) {
           type={field.imageType!}
           token={token}
           currentUrl={text || undefined}
-          onUpload={setImage}
+          onUpload={(url, path) => {
+            onImageUploaded(path);
+            setImage(url, path);
+          }}
           onRemove={() => setImage(null, null)}
         />
       );
