@@ -7,9 +7,13 @@ import { findRemovedSlugs } from "../publishGuard.js";
 import { sanitizeRichText } from "../sanitize.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
 import { briefToEntries, mergeEntries, newsEntry, weeklySlug, type NewsEntry } from "../newsEntries.js";
+import { summarizeQaReport } from "../newsQaStatus.js";
 import { parseWeeklyBrief } from "../weeklyBrief.js";
 
 const NEWS_FILE_PATH = "src/data/news.ts";
+const DRAFT_LIST_COLUMNS = "id, week_label, title, status, created_at, reviewed_at, published_at, qa_report";
+/** Postgres' undefined_column. */
+const UNDEFINED_COLUMN = "42703";
 const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
 
@@ -32,17 +36,32 @@ export const newsAutomationRouter = Router();
 newsAutomationRouter.use(requireAuth);
 
 newsAutomationRouter.get("/drafts", async (_req, res) => {
-  const { data, error } = await supabase
-    .from("news_drafts")
-    .select("id, week_label, title, status, created_at, reviewed_at")
-    .order("created_at", { ascending: false });
+  const list = (columns: string) =>
+    supabase
+      .from("news_drafts")
+      .select(columns)
+      .order("created_at", { ascending: false })
+      .returns<Record<string, unknown>[]>();
 
-  if (error) {
+  let { data, error } = await list(`${DRAFT_LIST_COLUMNS}, pr_number, pr_url`);
+  if (error?.code === UNDEFINED_COLUMN) {
+    // Migration 013 is applied by hand, so this can be deployed before it.
+    ({ data, error } = await list(DRAFT_LIST_COLUMNS));
+  }
+
+  if (error || !data) {
     console.error("News drafts list failed:", error);
     res.status(502).json({ error: "Failed to load news drafts" });
     return;
   }
-  res.json(data);
+  res.json(
+    data.map(({ qa_report, ...draft }) => ({
+      pr_number: null,
+      pr_url: null,
+      ...draft,
+      qa_status: summarizeQaReport(qa_report),
+    }))
+  );
 });
 
 newsAutomationRouter.get("/drafts/:id", async (req, res) => {
@@ -264,6 +283,13 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
         published_at: new Date().toISOString(),
       })
       .eq("id", req.params.id);
+
+    // On its own, so that a missing column (migration 013) cannot undo the update above.
+    const { error: prError } = await supabase
+      .from("news_drafts")
+      .update({ pr_number: result.prNumber, pr_url: result.prUrl })
+      .eq("id", req.params.id);
+    if (prError) console.error("News draft approve (saving the pull request) failed:", prError);
 
     res.json({ prUrl: result.prUrl });
   } catch (err) {

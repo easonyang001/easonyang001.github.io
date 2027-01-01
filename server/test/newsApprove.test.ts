@@ -36,6 +36,8 @@ let mainFile: string | null = null;
 let committed: string | null = null;
 let pulls = 0;
 let upserts = 0;
+/** Whether migration 013 has run. */
+let hasPrColumns = true;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -46,7 +48,11 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
 
   if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/news_drafts") {
     if (method === "GET") return json([draft]);
-    if (method === "PATCH") return json([Object.assign(draft, JSON.parse(String(init.body)))]);
+    if (method === "PATCH") {
+      const updates = JSON.parse(String(init.body));
+      if (!hasPrColumns && "pr_url" in updates) return json({ code: "PGRST204", message: "no such column" }, 400);
+      return json([Object.assign(draft, updates)]);
+    }
   }
   if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/content_news") {
     if (method === "GET") {
@@ -126,6 +132,7 @@ beforeEach(() => {
   committed = null;
   pulls = 0;
   upserts = 0;
+  hasPrColumns = true;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -167,7 +174,15 @@ describe("PATCH /drafts/:id/approve", () => {
     onMain("live");
     expect(await approve()).toEqual({ status: 200, body: { prUrl: "https://example.test/pr/1" } });
     expect(extractSlugs(committed ?? "")).toEqual([WEEKLY, "live"]);
+    expect(draft).toMatchObject({ status: "published", pr_number: 1, pr_url: "https://example.test/pr/1" });
+  });
+
+  it("still marks the draft published before migration 013", async () => {
+    onMain("live");
+    hasPrColumns = false;
+    expect((await approve()).status).toBe(200);
     expect(draft.status).toBe("published");
+    expect(draft).not.toHaveProperty("pr_url");
   });
 
   it("publishes the weekly brief and its deep dive, matching what is saved", async () => {

@@ -2,6 +2,9 @@ import { adminRequest } from "./apiClient.ts";
 
 export type NewsDraftStatus = "draft" | "approved" | "published" | "rejected";
 
+/** All languages' QA reports as one result. "none": the draft has no report. */
+export type QaStatus = QaReport["status"] | "none";
+
 export interface NewsDraftSummary {
   id: string;
   week_label: string;
@@ -9,6 +12,14 @@ export interface NewsDraftSummary {
   status: NewsDraftStatus;
   created_at: string;
   reviewed_at: string | null;
+  published_at: string | null;
+}
+
+export interface NewsDraftListItem extends NewsDraftSummary {
+  qa_status: QaStatus;
+  /** The pull request that approving the draft opened, if known. */
+  pr_number: number | null;
+  pr_url: string | null;
 }
 
 export interface NewsDraftSource {
@@ -65,7 +76,6 @@ export interface NewsDraftRecord extends NewsDraftSummary {
   model: string;
   prompt_hash: string;
   reviewed_by: string | null;
-  published_at: string | null;
   // Optional: predates this field (see supabase/migrations/010_qa_report.sql),
   // and even a fresh draft can be missing a language if that language's
   // critic call failed. Review aid only, never part of published output.
@@ -80,7 +90,7 @@ export interface NewsDraftRecord extends NewsDraftSummary {
   paper_intelligence: PaperIntelligence | null;
 }
 
-export function listNewsDrafts(token: string): Promise<NewsDraftSummary[]> {
+export function listNewsDrafts(token: string): Promise<NewsDraftListItem[]> {
   return adminRequest("/api/news/drafts", { token });
 }
 

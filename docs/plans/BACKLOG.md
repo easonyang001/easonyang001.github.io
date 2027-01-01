@@ -199,7 +199,7 @@
 - [x] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
 - [ ] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
 - [ ] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
-- [ ] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
+- [x] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
 - [ ] [admin] A20 新聞草稿審核頁重排 — QA 報告排在 Sources 與 Evidence 之後，最重要的資訊最難看到；沒有預覽 — `/admin/news-drafts/:id` 桌機兩欄、手機單欄；QA 在檢查資料最上方且 `needs_review` 預設展開；有經消毒的預覽切換；底部固定操作列（`NewsDraftReviewPage.tsx`；拆分 `NewsDraftsAdmin.tsx`）
 - [ ] [admin] A21 核准前先儲存並確認 — 有未儲存修改時按核准，發布的是資料庫裡的舊內容 — 核准時若有未儲存修改會先儲存；確認對話框列出將產生的條目；核准鈕沒有鍵盤快捷鍵（在 A20 之後）
 
@@ -208,7 +208,7 @@
 - [ ] [admin] A22 內容同步狀態端點 — 修改或封存已發布項目後不會產生 PR，也看不出落差 — `GET /api/content/sync` 回傳四個類型的 `in_sync / pending_changes / pr_open`、新增與移除的 slug、對應 PR；需 JWT；有單元測試（新檔 `server/src/routes/publishing.ts`、`server/src/index.ts`）
 - [ ] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
 - [ ] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
-- [ ] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `012_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
+- [ ] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `014_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
 - [ ] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
 - [ ] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
 - [ ] [admin][簡單] A28 發布與核准端點加限流 — 失控的重試會洗出大量分支與 PR — 兩個端點套用 `express-rate-limit`（15 分鐘 20 次）；超過回 429 與固定訊息（`server/src/routes/content.ts`、`newsAutomation.ts`；在 A23、A25 之後）

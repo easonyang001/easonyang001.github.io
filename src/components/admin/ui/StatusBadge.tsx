@@ -1,9 +1,9 @@
-import { Archive, Check, CircleDashed, Clock, GitPullRequest, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import { Archive, Check, CircleDashed, Clock, GitPullRequest, Minus, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
 import type { DraftStatus } from "../../../lib/admin/content.ts";
-import type { NewsDraftStatus, QaReport } from "../../../lib/admin/newsDrafts.ts";
+import type { NewsDraftStatus, QaReport, QaStatus } from "../../../lib/admin/newsDrafts.ts";
 import type { PullStatus } from "../../../lib/admin/publishing.ts";
 
-type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | PullStatus;
+type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | QaStatus | PullStatus;
 
 const NEUTRAL = "border-border text-text-secondary";
 const ACTIVE = "border-transparent bg-accent-subtle text-accent-hover";
@@ -20,6 +20,7 @@ const STATUSES: Record<Status, { label: string; Icon: LucideIcon; className: str
   auto_merge: { label: "等待自動合併", Icon: Clock, className: ACTIVE },
   manual_merge: { label: "需人工合併", Icon: GitPullRequest, className: NEUTRAL },
   overdue: { label: "未自動合併", Icon: TriangleAlert, className: WARNING },
+  none: { label: "無報告", Icon: Minus, className: NEUTRAL },
 };
 
 interface StatusBadgeProps {

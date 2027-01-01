@@ -130,6 +130,10 @@ PATCH  /api/news/drafts/:id/reject            退回
 
 全部需要有效 JWT。
 
+`GET /api/news/drafts` 另外回傳 `qa_status`（由 `qa_report` 彙總：`pass` / `needs_review` / `none`）
+與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行
+`supabase/migrations/013_news_drafts_pull_request.sql`；執行前列表照常運作，只是沒有 PR 連結。
+
 ## 寫入流程
 
 ```
