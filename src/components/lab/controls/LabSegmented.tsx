@@ -15,6 +15,7 @@ interface LabSegmentedProps<T extends string> {
 // Native radios give one tab stop, arrow keys, and "n of m" for free. Each
 // input covers its segment, so the touch target is the segment itself.
 // Overlapping -1px margins keep dividers single when options wrap to new rows.
+// The 45px minimum is a 44px target plus the 1px border outside the input.
 export function LabSegmented<T extends string>({ label, options, value, onChange }: LabSegmentedProps<T>) {
   const id = useId();
   return (
@@ -26,7 +27,7 @@ export function LabSegmented<T extends string>({ label, options, value, onChange
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative -mb-px -mr-px flex min-w-11 max-w-full flex-auto border-b border-r border-border-strong"
+            className="relative -mb-px -mr-px flex min-w-[45px] max-w-full flex-auto border-b border-r border-border-strong"
           >
             <input
               type="radio"
