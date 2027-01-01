@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { news } from "../../data/news.ts";
 import { sanitizeRichText } from "../sanitize.ts";
+import { parseDeepDive } from "./deepDiveDocument.ts";
 import { readDeepDivePapers } from "./deepDivePapers.ts";
 
 const text = (html: string) =>
@@ -55,7 +56,12 @@ describe("readDeepDivePapers", () => {
   });
 
   const published = news.filter((item) => item.slug.startsWith("weekly-quantum-paper-deep-dive-"));
-  it.each(published.map((item) => [item.slug, item.content ?? ""]))("keeps every word of %s", (_, content) => {
+  const contents = published.flatMap(({ slug, content }) => {
+    const translations = parseDeepDive(content);
+    if (!translations) return [[slug, content ?? ""]];
+    return Object.entries(translations).map(([language, translation]) => [`${slug} (${language})`, translation.content]);
+  });
+  it.each(contents)("keeps every word of %s", (_, content) => {
     const papers = readDeepDivePapers(sanitizeRichText(content));
     if (!papers) return;
     const shown = papers
@@ -64,6 +70,6 @@ describe("readDeepDivePapers", () => {
         return paper.titleHtml + points + paper.bodyHtml;
       })
       .join("");
-    expect(text(shown)).toBe(text(content).replace(/閱讀更多/g, ""));
+    expect(text(shown)).toBe(text(content).replace(/閱讀更多|readmore|lireplus|lirelasuite|ensavoirplus/gi, ""));
   });
 });

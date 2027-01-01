@@ -171,7 +171,7 @@ describe("approving a news draft", () => {
     expect([...dialog()!.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
       "週次2026-W01",
       "將發布的條目（2）[SAMPLE] Weekly論文精讀｜[SAMPLE] Weekly",
-      "語言中文、English、Français（論文精讀只有中文）",
+      "語言中文、English、Français",
       "QA 檢查中文 檢查通過English 需檢查Français 無報告",
     ]);
   });
@@ -364,7 +364,18 @@ describe("previewing a news draft", () => {
         },
       }),
     },
-    { title: "論文精讀｜[SAMPLE] published", summary: "[SAMPLE] deep dive lead", content: "<p>[SAMPLE] dive</p>" },
+    {
+      title: "論文精讀｜[SAMPLE] published",
+      summary: "[SAMPLE] deep dive lead",
+      content: JSON.stringify({
+        format: "mrama-deep-dive-v1",
+        contentType: "html",
+        translations: {
+          "zh-TW": { title: "論文精讀｜[SAMPLE] published", summary: "[SAMPLE] lead", content: "<p>[SAMPLE] dive</p>" },
+          en: { title: "Paper Deep Dive | [SAMPLE]", summary: "[SAMPLE] English lead", content: "<p>[SAMPLE] dive</p>" },
+        },
+      }),
+    },
   ];
 
   it("sends the unsaved text and shows the HTML of each language, with formulas", async () => {
@@ -386,6 +397,7 @@ describe("previewing a news draft", () => {
       host.querySelector('[aria-label="預覽的語言"]')!.querySelectorAll("button")[1].click(),
     );
     expect(preview()!.lang).toBe("en");
+    expect(host.textContent).toContain("Paper Deep Dive | [SAMPLE][SAMPLE] English lead");
     await act(async () => vi.waitFor(() => expect(preview()!.querySelector(".katex")).not.toBeNull(), 10_000));
     expect(preview()!.querySelector("[onerror]")).toBeNull();
 

@@ -272,6 +272,39 @@ describe("PATCH /drafts/:id/approve", () => {
     expect(saved(WEEKLY)?.content).not.toContain("deepDiveSummary");
   });
 
+  it("publishes the deep dive in every language, in one entry", async () => {
+    onMain("live");
+    const translation = (name: string, extra = {}) => ({
+      title: name,
+      summary: `${name} summary`,
+      sections: { weeklyNews: "News", selectedPapers: "Papers", literatureDeepDive: `**${name}** $x_i \\geq 2$` },
+      ...extra,
+    });
+    draft.content_md = JSON.stringify({
+      format: "mrama-weekly-brief-v1",
+      contentType: "markdown",
+      translations: {
+        "zh-TW": translation("zh", { deepDiveSummary: "zh lead" }),
+        en: translation("en", { deepDiveSummary: " en lead " }),
+        fr: translation("fr"),
+      },
+    });
+    expect((await approve()).status).toBe(200);
+
+    const saved = rows.find((r) => r.news_id === DEEP_DIVE);
+    expect(saved).toMatchObject({ title: "論文精讀｜zh", summary: "zh lead" });
+    const html = (name: string) => `<p><strong>${name}</strong> $x_i \\geq 2$</p>\n`;
+    expect(JSON.parse(saved?.content ?? "")).toEqual({
+      format: "mrama-deep-dive-v1",
+      contentType: "html",
+      translations: {
+        "zh-TW": { title: "論文精讀｜zh", summary: "zh lead", content: html("zh") },
+        en: { title: "Paper Deep Dive | en", summary: "en lead", content: html("en") },
+        fr: { title: "Analyse approfondie | fr", summary: "fr summary", content: html("fr") },
+      },
+    });
+  });
+
   it.each([
     ["empty", " "],
     ["too long", "x".repeat(501)],

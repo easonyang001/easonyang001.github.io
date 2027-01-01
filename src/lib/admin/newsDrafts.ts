@@ -119,7 +119,8 @@ export function updateNewsDraft(
   return adminRequest(`/api/news/drafts/${id}`, { method: "PATCH", token, json: body });
 }
 
-/** An entry as approving would publish it. A weekly brief's `content` is the JSON parseWeeklyBrief reads. */
+/** An entry as approving would publish it. A weekly brief's `content` is the JSON
+ * parseWeeklyBrief reads, its deep dive's the JSON parseDeepDive reads. */
 export interface PreviewEntry {
   title: string;
   summary: string;

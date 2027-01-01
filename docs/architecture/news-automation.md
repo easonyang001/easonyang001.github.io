@@ -108,6 +108,8 @@ commit／PR，也**不**檢查 gate 與 `NEWS_AUTOPUBLISH`。用法、拒絕發�
 
 轉換規則與後台核准共用（`server/src/newsEntries.ts`、
 `server/src/weeklyBrief.ts`）：一份草稿產生週報與「論文精讀」兩個條目；
+兩者的 `content` 都是含三種語言的 JSON（精讀的格式是 `mrama-deep-dive-v1`，
+前端由 `src/lib/news/deepDiveDocument.ts` 讀取；較早發布的精讀是單一中文 HTML，仍然有效）；
 TeX 先以佔位符保護再交給 `marked`，消毒前放回。`questionTitle` 留在週報條目的
 `content` JSON（不需要新的資料庫欄位），首頁由同一份草稿的週報條目讀取。
 

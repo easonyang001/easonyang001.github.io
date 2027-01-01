@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DRAFT_LANGUAGES, previewNewsDraft, type PreviewEntry } from "../../lib/admin/newsDrafts.ts";
+import { parseDeepDive } from "../../lib/news/deepDiveDocument.ts";
 import { leadRepeatsBody } from "../../lib/news/leadRepeatsBody.ts";
 import { parseWeeklyBrief, WEEKLY_BRIEF_SECTION_KEYS, type WeeklyBriefLanguage } from "../../lib/news/weeklyBrief.ts";
 import { toPlainText } from "../../lib/plainText.ts";
@@ -33,6 +34,7 @@ function PreviewEntries({ entries: [entry, deepDive] }: { entries: PreviewEntry[
   }
 
   const { title, summary, sections, conceptOfTheWeek } = brief.translations[language];
+  const deepDiveText = deepDive && (parseDeepDive(deepDive.content)?.[language] ?? deepDive);
   return (
     <div className="space-y-8">
       <div role="group" aria-label="預覽的語言">
@@ -59,12 +61,14 @@ function PreviewEntries({ entries: [entry, deepDive] }: { entries: PreviewEntry[
           </section>
         )}
       </article>
-      {deepDive && (
+      {deepDiveText && (
         <section>
-          <h3 className="text-h4 text-text-primary">另外發布的論文精讀（只有中文）</h3>
-          <p className="mt-3 text-body text-text-primary">{deepDive.title}</p>
-          <p className="mt-2 max-w-prose text-body text-text-secondary">{toPlainText(deepDive.summary)}</p>
-          <p className="mt-2 text-small text-text-secondary">內文與中文版的「{SECTION_LABELS["zh-TW"].literatureDeepDive}」相同。</p>
+          <h3 className="text-h4 text-text-primary">另外發布的論文精讀</h3>
+          <div lang={language}>
+            <p className="mt-3 text-body text-text-primary">{deepDiveText.title}</p>
+            <p className="mt-2 max-w-prose text-body text-text-secondary">{toPlainText(deepDiveText.summary)}</p>
+          </div>
+          <p className="mt-2 text-small text-text-secondary">內文與上方的「{SECTION_LABELS[language].literatureDeepDive}」相同。</p>
         </section>
       )}
     </div>
