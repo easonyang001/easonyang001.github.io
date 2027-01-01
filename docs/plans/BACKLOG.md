@@ -51,7 +51,7 @@
 
 - [x] [lab] L01 建立路徑資料與進度模組 — 工具頁 `main` 內量到 0 個連往其他 `/lab` 頁的連結，順序資訊不存在 — 新增 `src/data/labPath.ts`（五站、順序、上下一步、只含實際存在的研究連結）與 `src/lib/lab/progress.ts` + 測試；沿用 `mrama.lab.<slug>.progress` 鍵；測試涵蓋每個已發佈工具都有站別、上下一步不成環
 - [x] [lab][簡單] L02 建立 Lab 資料色別名 — `accent2` 在 7 個 Lab 檔案被當資料色，規範只允許全站一處 — 新增 `src/lib/viz/labPalette.ts`，匯出計畫 4.2 表列的五個語意色，值全部取自現有 token；檔內不出現 `#D946EF`
-- [ ] [lab] L03 把八份任務設定搬到 `src/data/labNarratives/` — `LabNarrative.tsx` 1136 行裡有 450 行是文案，違反「內容放 `src/data/`」，也讓八個工具項目會改到同一個檔案 — 每個工具一個檔；`LabNarrative.tsx` 保留同名 re-export，八個頁面檔不用動；`LabNarrative.test.ts` 通過；渲染文字不變
+- [x] [lab] L03 把八份任務設定搬到 `src/data/labNarratives/` — `LabNarrative.tsx` 1136 行裡有 450 行是文案，違反「內容放 `src/data/`」，也讓八個工具項目會改到同一個檔案 — 每個工具一個檔；`LabNarrative.tsx` 保留同名 re-export，八個頁面檔不用動；`LabNarrative.test.ts` 通過；渲染文字不變
 - [x] [lab] L04 建立 Stage 容器與時鐘 — 各工具各自處理尺寸、動畫與減少動態，行為不一致 — 新增 `src/components/lab/stage/` 的 `LabStage`、`useStageClock`、`WebGLGate`；單元測試涵蓋時鐘的播放 / 暫停 / 逐步，以及減少動態下不啟動 rAF
 - [x] [lab] L05 建立 Lab 控制元件 — 滑桿與分段選擇在手機被裁切、觸控高度不足、多處沒有可存取名稱 — 新增 `src/components/lab/controls/` 的 `LabSlider`、`LabSegmented`、`Readout`；320px 寬容器內選項換行不裁切；每個元件高度 ≥ 44px；都有可存取名稱與鍵盤操作（測試或 `evaluate` 驗證）
 - [x] [lab][簡單] L06 加入 bundle 預算檢查腳本 — 計畫第 7 節的預算需要可重複的檢查方式 — `node scripts/check-lab-budget.mjs` 在 `npm run build` 後列出主 chunk、three chunk、大廳外殼與場景 chunk、各 Lab chunk 大小，超出預算時以非零碼結束；尚不存在的 chunk 略過；目前的建置能通過
@@ -63,7 +63,7 @@
 - [x] [lab] L08 `/lab` 改成五站路徑清單（不靠 WebGL 的完整入口） — 390 寬時頁高 6652px，同一份清單出現兩次，「Learning modes 3」是湊數統計；3D 大廳也需要一個不含 WebGL 的首次繪製與後備 — 新增 `LabPathList`，依 `labPath` 渲染五站；移除四格統計、三張模式卡、重複的工具卡；第一個未完成的工具有明顯的「從這裡開始 / 繼續」；390 寬頁高 ≤ 3200px；連結觸控高度 ≥ 44px；只用鍵盤可到達每個已發佈工具；`/lab` 不請求 three chunk（依賴 L01；改 `LabPage.tsx`）
 - [ ] [lab] L09 路徑清單每站加上招牌畫面縮圖 — 純文字的清單看不出每個工具是什麼 — 每個工具一張靜態 SVG 縮圖（單色線稿 + `accent`），不動、不用 Canvas、`aria-hidden`；`/lab` 不請求 three chunk（依賴 L08）
 - [x] [lab] L27 `/lab` 掛上 3D 大廳（LobbyGate + 海報） — 負責人決定 3D 遊戲當大廳；但 878 KB 的 three 不能擋住首次繪製，也不能丟給沒有 WebGL、開啟減少動態或用手機的訪客 — 新增純函式 `lobbyCapability`（測試涵蓋 3.2 的五個條件）與 `LobbyGate`；首次繪製是海報 + 路徑清單；通過條件時在 `load` 後的閒置時間 lazy 載入 L26 的場景；檢視切換寫入 `mrama.lab.lobby.view`，`?view=path` 強制清單；playwright 驗證：預設桌機會在 `load` 之後請求 three；reducedMotion、停用 WebGL、390 寬觸控、`?view=path` 都不請求 three 且清單可用；擋掉 three 時沒有錯誤畫面；海報是場景實際擷取的 WebP ≤ 120 KB（依賴 L04、L09、L26；改 `LabPage.tsx`）
-- [ ] [lab] L23 大廳站點面板接上五站路徑與進度 — 3D 實驗室和 2D 工具是兩個世界；負責人要求五站學習路徑整合進 3D 大廳 — 站點面板依 3.2 的對應表從 `labPath` 取資料（場景內不寫死工具清單）；面板是 HTML，含站號、問題、工具連結與完成狀態；`console` 顯示五站總覽；03 站面板有「古典計算」標示；站點標記分已完成／下一站／其他（形狀 + 顏色，靜態）；面板連結可用鍵盤到達；測試涵蓋「每個已發佈工具都能從某個站點面板到達」（依賴 L01、L27；改 `lobby/*`）
+- [x] [lab] L23 大廳站點面板接上五站路徑與進度 — 3D 實驗室和 2D 工具是兩個世界；負責人要求五站學習路徑整合進 3D 大廳 — 站點面板依 3.2 的對應表從 `labPath` 取資料（場景內不寫死工具清單）；面板是 HTML，含站號、問題、工具連結與完成狀態；`console` 顯示五站總覽；03 站面板有「古典計算」標示；站點標記分已完成／下一站／其他（形狀 + 顏色，靜態）；面板連結可用鍵盤到達；測試涵蓋「每個已發佈工具都能從某個站點面板到達」（依賴 L01、L27；改 `lobby/*`）
 - [x] [lab] L28 （作廢：大廳改用原型 B）大廳外框與 HUD 對齊全站規範 — LAB01 外框是 `rounded-[28px]`、膠囊按鈕、`h-[78vh] min-h-[760px]`（矮螢幕會超出視窗） — 外框 8px、按鈕 6px；1440×900 下整個 Stage 在首屏內且不被 header 遮住；HUD 以外沒有 `backdrop-filter`；HUD 文字對比 ≥ 4.5:1（依賴 L23；改 `lobby/*`）
 - [x] [lab] L29 （作廢：大廳改用原型 B）大廳執行期效能保護 — 場景持續繪製，沒有 DPR 上限與暫停條件，低階裝置會卡 — DPR 上限 2；分頁隱藏或 Stage 離開視窗時停止繪製；連續 3 秒平均每格 > 50ms 時 DPR 降為 1，仍超過就顯示「改用路徑清單」提示；判斷邏輯是純函式並有測試（依賴 L28；改 `lobby/*`）
 
@@ -83,7 +83,7 @@
 
 ### 階段 3：遊戲
 
-- [ ] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px（依賴 L01、L07）
+- [x] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px（依賴 L01、L07）
 - [x] [lab] L22 （作廢：負責人決定 LAB01 保留原網址，之後依規格重做）舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
 
 ### 階段 4：收尾
@@ -156,7 +156,7 @@
 - 必須序列：`N05 → N06 → N09`（`brief.py`、`prompt.py`）；`N07 → N08 → N14`（`weeklyBrief.ts`）；`N10 → N11`、`N10 → N12`（`NewsDetailPage.tsx`、需要 KaTeX）；`N04 → N15 → N16`（`weekly_news.yml`；N15 另外要等 N13、N14）；`N19` 最後。
 - 跨區序列：`N07` 與 A19、A28、A29 都改 `server/src/routes/newsAutomation.ts`；`N18` 與 A10、A20 都改 `NewsDraftsAdmin.tsx`；`N19` 與 A06 都改 `docs/architecture/admin.md`。
 - 負責人或協調者：`N01`、`N20`、`N21`、`N22`。另需確認 `main` 的分支規則沒有「需要他人核准」，以及 workflow 的修改何時進 `main`（進了才生效）。
-- [ ] [news] N24 critic 也審 `summary` 與 `deepDiveSummary` — 目前 `critic.py` 不看這兩欄，「不得抄正文第一段」只寫在 prompt（N06 回報） — critic 檢查兩欄與正文的重複度、事實是否出自來源；不合格走現有重試；有測試
+- [x] [news] N24 critic 也審 `summary` 與 `deepDiveSummary` — 目前 `critic.py` 不看這兩欄，「不得抄正文第一段」只寫在 prompt（N06 回報） — critic 檢查兩欄與正文的重複度、事實是否出自來源；不合格走現有重試；有測試
 - [x] [news] N25 後台編輯器可以看到並修改 `deepDiveSummary` — `src/lib/news/weeklyBrief.ts` 型別沒宣告這欄，審稿者看不到也改不了（N07 回報） — 型別加入選用欄位；後台週報編輯畫面有對應的純文字欄位（≤ 300 字、繁中標籤）；有測試
 - [x] [news] N26 精讀也要有預印本警語 — `teacher.py` 的 prompt 沒要求「未經同行審查」說明，沒有 arXiv 連結時 gate 不擋（N13 回報） — teacher prompt 要求警語；`publish_gate` 對精讀一律檢查警語；有測試
 - [x] [news][簡單] N27 純文字檢查抓得到緊貼中文的網址 — `validate_plain_text` 抓不到「見https://…」（N13 實測） — 緊接在中文、標點後的 `http(s)://` 也被拒；有測試
@@ -164,7 +164,7 @@
 - [x] [news][簡單] N29 翻譯也遵守公式與金額規則 — `translator.py` 內文翻譯沒要求原樣保留公式、金額寫法與 JSON 反斜線（N09 回報） — 翻譯 prompt 引用 `style_rules.MATH_AND_CURRENCY_RULES`；有測試
 - [x] [news][簡單] N30 修好 W33 中文版損壞的公式 — 已發布資料的反斜線沒跳脫：`\text` 變成 Tab＋ext、`\rangle` 變成換行＋angle，KaTeX 無法解析（N10 回報） — `src/data/news.ts` 該筆的公式字串還原成正確 TeX；W33 中文版 `.katex` ≥ 2、殘留 `$` 原始碼 0
 - [x] [news][簡單] N31 發布檢查擋下公式裡的控制字元 — 同上，生成端沒發現 JSON 跳脫錯誤 — `publish_gate` 在公式內偵測 Tab／換頁／換行等控制字元就 hold；有測試
-- [ ] [news] N32 摘要不合格時自動重寫 — N24 的 critic 只會擋下（needs_review），重試只重問 critic，不會重寫文章（N24 回報） — `generate_news.py` 的生成／翻譯重試接上 `critic.find_repeated_summaries()`，重複時重新產生摘要；事實不符時重寫或交人工，依計畫設計；有測試
+- [x] [news] N32 摘要不合格時自動重寫 — N24 的 critic 只會擋下（needs_review），重試只重問 critic，不會重寫文章（N24 回報） — `generate_news.py` 的生成／翻譯重試接上 `critic.find_repeated_summaries()`，重複時重新產生摘要；事實不符時重寫或交人工，依計畫設計；有測試
 
 ## F. 後台介面
 
@@ -180,7 +180,7 @@
 - [x] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
 - [x] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
 - [x] [admin][簡單] A05 後台頁面加上 noindex — `/admin` 量到 `meta robots = index, follow` — 進入 `/admin` 時 `document.querySelector('meta[name=robots]').content` 為 `noindex, nofollow`，離開後還原；`document.title` 以「後台」開頭（`src/pages/AdminPage.tsx`）
-- [ ] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
+- [x] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
 
 ### 階段 1：外殼與基礎元件
 
@@ -198,7 +198,7 @@
 - [x] [admin] A15 內容編輯頁與欄位分組 — 所有欄位一長串，無欄位層級錯誤 — `/admin/content/:type/:id` 與 `/new` 依計畫 4.6 分三組；錯誤顯示在對應欄位下方並有 `aria-invalid`；儲存失敗時表單內容保留；介面不提供 DOI、venue 的任何自動填入或建議值（`ContentEditPage.tsx`、`ContentForm.tsx`）
 - [x] [admin] A16 前端驗證規則與後端一致 — 必填只在標籤加 `*`；URL 欄位可輸入 `None`、`file://` — 新增 `src/lib/admin/validation.ts`（slug、日期、年份、長度、`https://` URL、email），每條規則有單元測試；編輯既有項目時 slug 欄位唯讀
 - [x] [admin] A17 儲存列與未儲存變更保護 — 切換類型或按取消會直接丟棄修改 — 底部固定儲存列顯示「未儲存／儲存中／已儲存 時間」；有修改時離開路由或關閉分頁會先詢問；`Ctrl/Cmd+S` 觸發儲存（在 A15 之後）
-- [ ] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
+- [x] [admin] A18 圖片移除延後到儲存成功後 — 按移除立即刪除 storage 物件，取消編輯也救不回 — 移除只清除表單引用；儲存成功後才呼叫刪除；取消編輯時圖片仍在（以測試驗證刪除呼叫時機）（在 A17 之後，同檔 `ContentForm.tsx`）
 - [x] [admin] A19 新聞草稿列表顯示 QA 結果與篩選 — 列表看不出哪份草稿被 QA 標為需檢查 — `GET /api/news/drafts` 增加 `qa_status`、`published_at`；列表顯示 QA 欄與狀態篩選（預設待審）；空狀態有說明文字（`server/src/routes/newsAutomation.ts`、`NewsDraftsListPage.tsx`、`src/lib/admin/newsDrafts.ts`）
 - [x] [admin] A20 新聞草稿審核頁重排 — QA 報告排在 Sources 與 Evidence 之後，最重要的資訊最難看到；沒有預覽 — `/admin/news-drafts/:id` 桌機兩欄、手機單欄；QA 在檢查資料最上方且 `needs_review` 預設展開；有經消毒的預覽切換；底部固定操作列（`NewsDraftReviewPage.tsx`；拆分 `NewsDraftsAdmin.tsx`）
 - [x] [admin] A21 核准前先儲存並確認 — 有未儲存修改時按核准，發布的是資料庫裡的舊內容 — 核准時若有未儲存修改會先儲存；確認對話框列出將產生的條目；核准鈕沒有鍵盤快捷鍵（在 A20 之後）
@@ -210,12 +210,12 @@
 - [x] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
 - [x] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `014_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
 - [x] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
-- [ ] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
-- [ ] [admin][簡單] A28 發布與核准端點加限流 — 失控的重試會洗出大量分支與 PR — 兩個端點套用 `express-rate-limit`（15 分鐘 20 次）；超過回 429 與固定訊息（`server/src/routes/content.ts`、`newsAutomation.ts`；在 A23、A25 之後）
+- [x] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
+- [x] [admin][簡單] A28 發布與核准端點加限流 — 失控的重試會洗出大量分支與 PR — 兩個端點套用 `express-rate-limit`（15 分鐘 20 次）；超過回 429 與固定訊息（`server/src/routes/content.ts`、`newsAutomation.ts`；在 A23、A25 之後）
 
 ### 階段 4：流程整合與收尾
 
-- [ ] [admin] A29 草稿 `approved` 狀態與發布進度 — `approved` 從未使用，核准後只顯示一次 PR 連結 — 核准寫入 `approved` 並保存 PR 編號；`GET /api/news/drafts/:id/publish-state` 回傳 PR 狀態並在合併後改為 `published`；審核頁以 `PublishProgress` 顯示進度；另加「重新開啟已退回草稿」；自動合併（N17）上線後進度會自己走完，畫面不用另外改（在 N07、N17、A20、A28 之後）
+- [x] [admin] A29 草稿 `approved` 狀態與發布進度 — `approved` 從未使用，核准後只顯示一次 PR 連結 — 核准寫入 `approved` 並保存 PR 編號；`GET /api/news/drafts/:id/publish-state` 回傳 PR 狀態並在合併後改為 `published`；審核頁以 `PublishProgress` 顯示進度；另加「重新開啟已退回草稿」；自動合併（N17）上線後進度會自己走完，畫面不用另外改（在 N07、N17、A20、A28 之後）
 - [ ] [admin] A30 後台行動版與無障礙總檢 — 新畫面完成後需要一次實測 — 390 與 1440 下所有後台路由：無橫向捲動、未關聯 label 的輸入為 0、對比 < 4.5 的可見文字為 0、手機可點元素高度 < 44px 為 0、每頁恰好一個 `h1`、沒有殘留的英文介面文字（專有名詞與 slug 除外）；量測結果寫在 commit 訊息（只修量到的問題）
 
 **並行分組（F）**
@@ -268,7 +268,7 @@
 - [x] [news] N36 KaTeX 內嵌字型被 CSP 擋下 — W33 公式頁在 build 後的主控台出現 `data:` 字型被擋（N33 回報） — CSP 的 `font-src` 允許 KaTeX 需要的來源（或改用自架字型檔），W33 頁主控台無 CSP 錯誤，公式字型正確
 - [ ] [news] N37 新聞保存原始來源、發布者與類型 — 新聞連結全是 Google News 轉址，版面無法標「企業公告」與機構名（N33 回報） — 生成端解析並儲存原始網址、發布者、類型（企業公告／媒體報導等），不確定時留空；週報內頁據此標示；不得猜測
 - [x] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
-- [ ] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
+- [x] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
 - [x] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
 - [x] [admin][簡單] A35 瀏覽器上一頁的離開保護測試偶發失敗 — `src/pages/admin/unsavedChanges.dom.test.tsx`「asks before the browser's Back」在完整測試（--maxWorkers=1）時失敗一次，單獨跑 2 次都過 — 改用 `findBy*`／`waitFor` 等待，而不是固定時序；完整測試連跑 3 次都過
 - [ ] [admin] A36 後台富文本編輯器保留 h2 與表格 — `src/components/admin/RichTextEditor.tsx` 沒有表格擴充、標題只開 h3／h4，重新儲存精讀會丟掉表格、h2 降成段落（N40 回報，依程式碼判斷） — 編輯器支援 h2 與表格（TipTap table 擴充，若需新套件由協調者安裝），載入含表格的內容再儲存不變；有測試
@@ -281,3 +281,5 @@
 - [ ] [lab] L40 VQE 模型的「Exact」只涵蓋 |01⟩/|10⟩ 區塊 — 多數鍵長下 |00⟩ 能量更低（0.735 Å 約 −1.428 Ha vs Exact −1.137 Ha）；g1 = g2 使最佳 θ 永遠是 π/2；`VQE_NARRATIVE` 仍寫係數是「tabulated」（L16 回報） — 由負責人決定是否重新校準係數；至少把共用文案改成與實際模型一致
 - [x] [news] N41 精讀缺少預印本說明時由程式補上 — 2026-W53 三語精讀都缺「預印本、未經同行審查」說明，被 gate 擋下（issue #137） — 生成後、存檔前若精讀提到 arXiv 論文卻沒有說明，程式自動在第 1 節加上固定的三語說明句；gate 仍檢查；有測試
 - [x] [news] N42 解析模型 JSON 前修復公式裡的反斜線 — W53 英文「本週概念」的 `\text` 被 JSON 解成 Tab＋ext（gate 報 math_control_character） — 在 `json.loads` 之前，把公式分隔符內未跳脫的 `\t`、`\f`、`\b`、`\r`、`\n` 後接字母的情況改成雙反斜線；只動公式範圍；有測試（含 \text、\frac、\rangle、\nu）
+- [x] [lab] L41 System Recovery 第 3 關說明框與標籤錯位 — 「Transport board」說明框蓋住離子阱地圖和部分節點，390 寬被裁切；System board 亮的標籤比實際步驟錯開一格（捕捉離子後亮 MOTION CONTROL）（L21 回報） — 說明框不遮地圖，390 完整顯示；每一步亮對應的子系統；有測試
+- [x] [admin] A40 後台 News 內容編輯會弄壞週報與精讀（優先） — 週報與精讀的 `content` 是 JSON（weekly brief / `mrama-deep-dive-v1`），`server/src/routes/content.ts` 把整串當 HTML 消毒，連結 href 會消失；富文本編輯器也不認得這格式（N39 回報） — 這兩種條目在內容編輯頁改為唯讀並顯示「請從新聞草稿編輯」，或改用對應的結構化編輯器；伺服器對 JSON 內容不做 HTML 消毒而改做結構驗證；有測試確認存檔前後 JSON 不變

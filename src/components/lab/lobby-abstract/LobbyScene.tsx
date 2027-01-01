@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { labPath, type LabStation } from "../../../data/labPath.ts";
 import { labTools } from "../../../data/labTools.ts";
+import { subscribeLabProgress } from "../../../lib/lab/progress.ts";
 import SceneCanvas from "./SceneCanvas.tsx";
+import { readPathProgress, stationProgress, type StationProgress } from "./stationProgress.ts";
 
-/** The station's first tool, or its research link while it has no tool. */
-function destination(station: LabStation) {
-  const slug = station.tools[0]?.slug;
+/** The station's next tool, or its research link while it has no tool. */
+function destination(station: LabStation, slug: string | null) {
   const tool = labTools.find((item) => item.slug === slug);
   if (tool) return { href: `/lab/${tool.slug}`, label: tool.name };
   return station.researchLinks[0] ?? { href: "/lab", label: "Lab" };
 }
 
-const stations = labPath.map((station) => ({ station, target: destination(station) }));
+/** Progress line of a card: the count, and where to start or continue. */
+function CardProgress({ progress }: { progress: StationProgress }) {
+  if (!progress.label) return null;
+  return (
+    <span className="mt-3 flex items-center gap-2 text-[14px] leading-normal text-text-secondary">
+      {progress.done && <Check size={14} className="text-accent-hover" />}
+      {progress.label}
+      {progress.cue && <span className="font-medium text-accent-hover">{progress.cue}</span>}
+    </span>
+  );
+}
 
 // On large screens cards open towards empty space, clear of the other stations.
 // Under 1280 x 780 the nodes sit too close together: see the docked card.
@@ -44,6 +55,11 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
   const [visible, setVisible] = useState(true);
   const anchors = useRef<(HTMLElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
+  const [path, setPath] = useState(readPathProgress);
+  const stations = labPath.map((station) => {
+    const progress = stationProgress(station, path);
+    return { station, progress, target: destination(station, progress.slug) };
+  });
   const activeStation = active === null ? null : stations[active];
 
   useEffect(() => {
@@ -52,6 +68,7 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
     return () => observer.disconnect();
   }, []);
   useEffect(() => onGone, [onGone]);
+  useEffect(() => subscribeLabProgress(() => setPath(readPathProgress())), []);
 
   const release = (index: number) => setActive((current) => (current === index ? null : current));
 
@@ -69,7 +86,7 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
       />
 
       <ol aria-label="Learning stations" className={drawn ? "" : "hidden"}>
-        {stations.map(({ station, target }, index) => {
+        {stations.map(({ station, progress, target }, index) => {
           const isActive = active === index;
           return (
             <li
@@ -81,7 +98,15 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
             >
               <Link
                 to={target.href}
-                aria-label={`${station.number} ${station.title}. ${station.question} Opens ${target.label}.`}
+                aria-label={[
+                  `${station.number} ${station.title}.`,
+                  station.question,
+                  progress.spoken && `${progress.spoken}.`,
+                  progress.cue && `${progress.cue}.`,
+                  `Opens ${target.label}.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 onPointerEnter={() => setActive(index)}
                 onPointerLeave={() => release(index)}
                 onFocus={() => setActive(index)}
@@ -90,8 +115,18 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
               >
                 <span
                   aria-hidden
-                  className="absolute inset-1 rounded-full border border-transparent transition-colors duration-150 group-hover:border-accent-hover/70 group-focus-visible:border-2 group-focus-visible:border-accent-hover"
+                  className={`absolute inset-1 rounded-full border transition-colors duration-150 group-hover:border-accent-hover/70 group-focus-visible:border-2 group-focus-visible:border-accent-hover ${
+                    progress.cue ? "border-text-secondary/70" : "border-transparent"
+                  }`}
                 />
+                {progress.done && (
+                  <Check
+                    aria-hidden
+                    size={14}
+                    strokeWidth={3}
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-background"
+                  />
+                )}
                 <span
                   aria-hidden
                   className={`absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap [text-shadow:0_0_6px_#020617,0_0_3px_#020617] font-mono text-[12px] tracking-[0.08em] text-text-primary transition-opacity duration-150 ${
@@ -99,6 +134,11 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
                   }`}
                 >
                   <span className="text-accent-hover">{station.number}</span> {station.title}
+                  {progress.cue && (
+                    <span className="block text-center font-sans text-[14px] tracking-normal text-accent-hover">
+                      {progress.cue}
+                    </span>
+                  )}
                 </span>
                 <span
                   aria-hidden
@@ -111,6 +151,7 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
                     {station.title}
                   </span>
                   <span className="mt-2 block text-[14px] leading-normal text-text-secondary">{station.question}</span>
+                  <CardProgress progress={progress} />
                   <span className="mt-4 flex items-center gap-2 border-t border-border pt-4 text-[14px] text-text-primary">
                     {target.label}
                     <ArrowRight size={14} className="text-accent-hover" />
@@ -136,9 +177,12 @@ export default function LobbyScene({ paused, onReady, onGone }: LobbySceneProps)
               {activeStation.station.question}
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-2 text-[14px] text-text-primary">
-            {activeStation.target.label}
-            <ArrowRight size={14} className="text-accent-hover" />
+          <span className="shrink-0">
+            <span className="flex items-center gap-2 text-[14px] text-text-primary">
+              {activeStation.target.label}
+              <ArrowRight size={14} className="text-accent-hover" />
+            </span>
+            <CardProgress progress={activeStation.progress} />
           </span>
         </div>
       )}

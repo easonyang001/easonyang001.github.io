@@ -1,7 +1,7 @@
 import { marked } from "marked";
 import type { NewsRow } from "./contentConverters.js";
 import { sanitizeRichText } from "./sanitize.js";
-import { parseWeeklyBrief, renderWeeklyBrief, type WeeklyBrief } from "./weeklyBrief.js";
+import { LANGUAGES, parseWeeklyBrief, renderWeeklyBrief, type Language, type WeeklyBrief } from "./weeklyBrief.js";
 
 // Turns a news_drafts row into content_news entries. Shared by the admin
 // approve endpoint and scripts/publish-news.ts so both publish the same thing.
@@ -9,6 +9,14 @@ import { parseWeeklyBrief, renderWeeklyBrief, type WeeklyBrief } from "./weeklyB
 const NEWS_CATEGORY = "Research Update";
 const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
+
+// Read by src/lib/news/deepDiveDocument.ts on the site.
+export const DEEP_DIVE_FORMAT = "mrama-deep-dive-v1";
+const DEEP_DIVE_TITLE_PREFIX: Record<Language, string> = {
+  "zh-TW": "論文精讀｜",
+  en: "Paper Deep Dive | ",
+  fr: "Analyse approfondie | ",
+};
 
 export type NewsEntry = NewsRow & { status: "published" };
 
@@ -61,23 +69,34 @@ export function newsEntry(
 /**
  * literatureDeepDive is written to read as a complete, self-contained piece
  * (see the prompt), so a weekly brief also gets republished a second time as
- * its own standalone "Paper Deep Dive" News entry.
+ * its own standalone "Paper Deep Dive" News entry. Like the brief, its content
+ * is JSON with every language; the row's own title and summary are Chinese.
  */
 export async function briefToEntries(draft: DraftRef, brief: WeeklyBrief, date: string): Promise<NewsEntry[]> {
   const publishedBrief = await renderWeeklyBrief(brief);
   const primary = publishedBrief.translations["zh-TW"];
-  const summary = primary.summary.slice(0, SUMMARY_MAX_CHARS);
+  const deepDive = (language: Language) => {
+    const { title, summary, sections } = publishedBrief.translations[language];
+    return {
+      title: `${DEEP_DIVE_TITLE_PREFIX[language]}${title}`.slice(0, TITLE_MAX_CHARS),
+      // From the draft: renderWeeklyBrief doesn't carry this field over.
+      summary: brief.translations[language].deepDiveSummary?.trim() ?? summary.slice(0, SUMMARY_MAX_CHARS),
+      content: sections.literatureDeepDive,
+    };
+  };
   return [
     newsEntry(weeklySlug(draft), date, {
       title: primary.title.slice(0, TITLE_MAX_CHARS),
-      summary,
+      summary: primary.summary.slice(0, SUMMARY_MAX_CHARS),
       content: JSON.stringify(publishedBrief),
     }),
     newsEntry(deepDiveSlug(draft), date, {
-      title: `論文精讀｜${primary.title}`.slice(0, TITLE_MAX_CHARS),
-      // From the draft: renderWeeklyBrief doesn't carry this field over.
-      summary: brief.translations["zh-TW"].deepDiveSummary?.trim() ?? summary,
-      content: primary.sections.literatureDeepDive,
+      ...deepDive("zh-TW"),
+      content: JSON.stringify({
+        format: DEEP_DIVE_FORMAT,
+        contentType: "html",
+        translations: Object.fromEntries(LANGUAGES.map((language) => [language, deepDive(language)])),
+      }),
     }),
   ];
 }

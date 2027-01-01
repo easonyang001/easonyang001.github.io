@@ -2,10 +2,10 @@ import { marked } from "marked";
 import { sanitizeRichText } from "./sanitize.js";
 
 const FORMAT = "mrama-weekly-brief-v1" as const;
-const LANGUAGES = ["zh-TW", "en", "fr"] as const;
+export const LANGUAGES = ["zh-TW", "en", "fr"] as const;
 const SECTIONS = ["weeklyNews", "selectedPapers", "literatureDeepDive"] as const;
 
-type Language = (typeof LANGUAGES)[number];
+export type Language = (typeof LANGUAGES)[number];
 type Section = (typeof SECTIONS)[number];
 
 interface Translation {

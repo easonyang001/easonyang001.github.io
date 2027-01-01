@@ -15,7 +15,7 @@ import ContentListPage from "./ContentListPage.tsx";
 import LoginPage from "./LoginPage.tsx";
 import NewsDraftReviewPage from "./NewsDraftReviewPage.tsx";
 import NewsDraftsListPage from "./NewsDraftsListPage.tsx";
-import { OverviewPage } from "./PendingPages.tsx";
+import OverviewPage from "./OverviewPage.tsx";
 import PublishingPage from "./PublishingPage.tsx";
 import Redirect from "./Redirect.tsx";
 

@@ -40,7 +40,7 @@ const options = (labels: Record<string, string>) =>
     </option>
   ));
 
-function EntryRow({ entry }: { entry: AuditEntry }) {
+export function EntryRow({ entry }: { entry: AuditEntry }) {
   const entity = auditEntity(entry);
   const notes = auditNotes(entry);
   const { prNumber } = entry.metadata;

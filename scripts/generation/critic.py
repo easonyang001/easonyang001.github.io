@@ -2,8 +2,9 @@
 
 Runs as its own OpenAI call per language, same reasoning as teacher.py and
 concept.py -- a critic reviewing content in the same context it was written
-in would be a materially weaker check than a fresh pass. This does NOT
-auto-revise anything: the report is surfaced to the human reviewer in
+in would be a materially weaker check than a fresh pass. This module does NOT
+revise anything (generate_news.py may have summary_rewriter.py replace a
+rejected summary, then asks for a new review): the report is surfaced to the human reviewer in
 /admin (see NewsDraftReviewPage.tsx), who already gates every draft before
 publish. A failed critic call just means that language's report is absent,
 never a failed generation run.
@@ -125,7 +126,7 @@ def _tokens(text: str) -> list[str]:
     return _TOKEN.findall(unicodedata.normalize("NFKC", text).casefold())
 
 
-def _first_paragraph(markdown: str) -> str:
+def first_paragraph(markdown: str) -> str:
     body = re.sub(r"^ {0,3}#{1,6}\s.*$", "", markdown, flags=re.MULTILINE)
     for block in re.split(r"\n\s*\n", body):
         if len(_tokens(block)) >= MIN_PARAGRAPH_TOKENS:
@@ -143,7 +144,7 @@ def find_repeated_summaries(translation: dict) -> list[str]:
     """Return one reason per summary field that repeats its section's first paragraph."""
     reasons = []
     for field, section in SUMMARY_SECTIONS.items():
-        overlap = _overlap(translation.get(field) or "", _first_paragraph(translation["sections"][section]))
+        overlap = _overlap(translation.get(field) or "", first_paragraph(translation["sections"][section]))
         if overlap >= MAX_SUMMARY_OVERLAP:
             reasons.append(f"{field}: repeats the first paragraph of {section} ({overlap:.0%} overlap)")
     return reasons

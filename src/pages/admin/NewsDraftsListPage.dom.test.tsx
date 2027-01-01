@@ -38,11 +38,22 @@ const ROWS = [
 let root: Root;
 let host: HTMLDivElement;
 let respond: () => Response | Promise<Response>;
+/** Answers to /status, by draft id. */
+let statuses: Record<string, Partial<NewsDraftListItem>>;
+let checks: string[];
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   respond = () => Response.json(ROWS);
-  vi.stubGlobal("fetch", async (url: string) => (url.endsWith("/api/news/drafts") ? respond() : Response.json({})));
+  statuses = {};
+  checks = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/api/news/drafts")) return respond();
+    const id = /drafts\/(.+)\/status$/.exec(url)?.[1];
+    if (!id) return Response.json({});
+    checks.push(id);
+    return statuses[id] ? Response.json(statuses[id]) : Response.json({ error: "Internal error" }, { status: 500 });
+  });
   localStorage.setItem("mrama-admin-session-token", "test-token");
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -112,6 +123,49 @@ describe("news draft list", () => {
     expect([...links].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["PR #12", "https://example.test/pull/12"],
     ]);
+  });
+
+  it("checks the drafts being published, and shows what became of them", async () => {
+    const pull = (pr_number: number) => ({ pr_number, pr_url: `https://example.test/pull/${pr_number}` });
+    const approved = (id: string, number: number) => draft(id, { status: "approved", week_label: id, ...pull(number) });
+    respond = () => Response.json([...ROWS, approved("Merged", 1), approved("Closed", 2), approved("Open", 3)]);
+    statuses = {
+      Merged: { status: "published", ...pull(1) },
+      Closed: { status: "draft", ...pull(2) },
+      Open: { status: "approved", ...pull(3) },
+    };
+    await open();
+    await choose(selects()[0], "approved");
+    expect(titles()).toEqual(["Merged", "Closed", "Open"]);
+    expect(rows()[0].textContent).toContain("發布中");
+    expect(rows()[0].querySelector('a[target="_blank"]')!.textContent).toBe("PR #1");
+    expect(main().textContent).toContain("3 份草稿發布中");
+    expect(checks).toEqual([]);
+
+    await act(async () => button("重新檢查").click());
+    expect(checks).toEqual(["Merged", "Closed", "Open"]);
+    expect(main().textContent).toContain("檢查結果：1 份已發布、1 份的 PR 已關閉，回到待審、1 份尚未合併");
+    expect(titles()).toEqual(["Open"]);
+    await choose(selects()[0], "draft");
+    expect(rows().pop()!.textContent).toContain("PR #2已關閉，未合併");
+
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(checks.slice(3)).toEqual(["Open"]);
+  });
+
+  it("keeps a draft as it was when checking it fails, and checks nothing when none is being published", async () => {
+    await open();
+    expect(button("重新檢查")).toBeUndefined();
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(checks).toEqual([]);
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    respond = () => Response.json([draft("Stuck", { status: "approved" })]);
+    await open();
+    await act(async () => button("重新檢查").click());
+    expect(main().querySelector('[role="alert"]')!.textContent).toContain("無法檢查發布狀態");
+    expect(button("重新檢查").disabled).toBe(false);
   });
 
   it("explains an empty list, whether or not reviewed drafts exist", async () => {

@@ -44,7 +44,8 @@ beforeEach(() => {
     const token = (init.headers as Record<string, string>).Authorization?.replace("Bearer ", "");
     requests.push({ method, path, token, body });
     if (token !== validToken) return Response.json({ error: "Invalid or expired token" }, { status: 401 });
-    return Response.json(path.endsWith("/drafts") ? [] : DRAFT);
+    if (path.startsWith("/api/audit")) return Response.json({ entries: [], page: 1, hasMore: false });
+    return Response.json(/\/(drafts|sync|pulls)$/.test(path) ? [] : DRAFT);
   });
   localStorage.setItem(TOKEN_KEY, "old");
   host = document.body.appendChild(document.createElement("div"));

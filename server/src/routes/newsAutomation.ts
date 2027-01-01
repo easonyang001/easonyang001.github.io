@@ -1,21 +1,75 @@
 import { Router } from "express";
 import { audited, changedFields } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { publishLimiter } from "./publishLimiter.js";
 import { supabase } from "../supabase.js";
-import { getFile, publishFileChange } from "../github.js";
-import { findRemovedSlugs } from "../publishGuard.js";
+import { getFile, getPullState, publishFileChange, type PullState } from "../github.js";
+import { extractSlugs, findRemovedSlugs } from "../publishGuard.js";
 import { newsToTypeScript, type NewsRow } from "../contentConverters.js";
-import { draftToEntries, mergeEntries, type DraftRef, type NewsEntry } from "../newsEntries.js";
+import { deepDiveSlug, draftToEntries, mergeEntries, weeklySlug, type DraftRef, type NewsEntry } from "../newsEntries.js";
 import { summarizeQaReport } from "../newsQaStatus.js";
 
 const NEWS_FILE_PATH = "src/data/news.ts";
 const DRAFT_LIST_COLUMNS = "id, week_label, title, status, created_at, reviewed_at, published_at, qa_report";
 /** Postgres' undefined_column. */
 const UNDEFINED_COLUMN = "42703";
+/** PostgREST's answer when an update names a column the table lacks. */
+const UNKNOWN_COLUMN = "PGRST204";
 const TITLE_MAX_CHARS = 200;
 
 function isNonEmptyString(v: unknown, max?: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && (max === undefined || v.length <= max);
+}
+
+interface PublishedDraft extends DraftRef {
+  status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  published_at: string | null;
+  // Missing before migration 013.
+  pr_number?: number | null;
+  pr_url?: string | null;
+}
+
+async function readDraft(id: string): Promise<PublishedDraft | null> {
+  const { data, error } = await supabase.from("news_drafts").select("*").eq("id", id).maybeSingle<PublishedDraft>();
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Moves an approved draft on once its pull request has ended. Every update is
+ * conditional, so two tabs asking at once do no harm.
+ */
+async function settleDraft(draft: PublishedDraft, prNumber: number, pull: PullState): Promise<"merged" | "closed"> {
+  // Two News PRs can carry the same entries. When the newer one is merged, the
+  // workflow closes the older: unmerged, but its content is live.
+  const live =
+    pull.state === "merged" || extractSlugs((await getFile(NEWS_FILE_PATH)).content).includes(weeklySlug(draft));
+
+  if (!live) {
+    // Approving stored these as published. Left so, the next News publish would put them on the site.
+    const { error } = await supabase
+      .from("content_news")
+      .update({ status: "draft" })
+      .in("news_id", [weeklySlug(draft), deepDiveSlug(draft)])
+      .eq("status", "published");
+    if (error) throw error;
+  }
+
+  // The pull request stays on a returned draft: it is how the admin pages know why it came back.
+  const { error } = await supabase
+    .from("news_drafts")
+    .update(
+      live
+        ? { status: "published", published_at: pull.endedAt ?? new Date().toISOString() }
+        : { status: "draft", reviewed_by: null, reviewed_at: null }
+    )
+    .eq("id", draft.id)
+    .eq("status", "approved")
+    .eq("pr_number", prNumber);
+  if (error) throw error;
+  return live ? "merged" : "closed";
 }
 
 export const newsAutomationRouter = Router();
@@ -202,7 +256,59 @@ newsAutomationRouter.patch("/drafts/:id/reject", audited("reject", "news_draft",
   res.json(data);
 }));
 
-newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft", async (req, res, audit) => {
+newsAutomationRouter.patch("/drafts/:id/reopen", audited("reopen", "news_draft", async (req, res) => {
+  const { data, error } = await supabase
+    .from("news_drafts")
+    .update({ status: "draft", reviewed_by: null, reviewed_at: null })
+    .eq("id", req.params.id)
+    .eq("status", "rejected")
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    console.error("News draft reopen failed:", error);
+    res.status(502).json({ error: "Failed to reopen news draft" });
+    return;
+  }
+  if (!data) {
+    res.status(404).json({ error: "Not found, or not rejected" });
+    return;
+  }
+  res.json(data);
+}));
+
+// A GET that may update the draft: it only records what already happened on GitHub.
+newsAutomationRouter.get("/drafts/:id/status", audited("refresh", "news_draft", async (req, res, audit) => {
+  audit.skip = true;
+  try {
+    let draft = await readDraft(req.params.id);
+    if (!draft) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+
+    let prState: PullState["state"] | null = null;
+    if (draft.status === "approved" && draft.pr_number) {
+      const prNumber = draft.pr_number;
+      const pull = await getPullState(prNumber);
+      prState = pull.state;
+      if (pull.state !== "open") {
+        audit.outcome = await settleDraft(draft, prNumber, pull);
+        audit.prNumber = prNumber;
+        audit.skip = false;
+        draft = (await readDraft(req.params.id)) ?? draft;
+      }
+    }
+
+    const { status, reviewed_by, reviewed_at, published_at, pr_number = null, pr_url = null } = draft;
+    res.json({ status, reviewed_by, reviewed_at, published_at, pr_number, pr_url, pr_state: prState });
+  } catch (err) {
+    console.error("News draft status check failed:", err);
+    res.status(502).json({ error: "無法檢查發布狀態，請稍後再試。" });
+  }
+}));
+
+newsAutomationRouter.patch("/drafts/:id/approve", publishLimiter, audited("approve", "news_draft", async (req, res, audit) => {
   const { data: draft, error: readError } = await supabase
     .from("news_drafts")
     .select("*")
@@ -291,24 +397,20 @@ newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft
 
     audit.prNumber = result.prNumber;
 
-    await supabase
-      .from("news_drafts")
-      .update({
-        status: "published",
-        reviewed_by: req.user?.username,
-        reviewed_at: new Date().toISOString(),
-        published_at: new Date().toISOString(),
-      })
-      .eq("id", req.params.id);
+    const review = { reviewed_by: req.user?.username, reviewed_at: new Date().toISOString() };
+    const save = (updates: Record<string, unknown>) =>
+      supabase.from("news_drafts").update({ ...review, ...updates }).eq("id", req.params.id);
 
-    // On its own, so that a missing column (migration 013) cannot undo the update above.
-    const { error: prError } = await supabase
-      .from("news_drafts")
-      .update({ pr_number: result.prNumber, pr_url: result.prUrl })
-      .eq("id", req.params.id);
-    if (prError) console.error("News draft approve (saving the pull request) failed:", prError);
+    let { error } = await save({ status: "approved", pr_number: result.prNumber, pr_url: result.prUrl });
+    if (error?.code === UNKNOWN_COLUMN || error?.code === UNDEFINED_COLUMN) {
+      // Before migration 013 the pull request can't be stored, so nothing could ever
+      // move the draft on from "approved".
+      ({ error } = await save({ status: "published", published_at: review.reviewed_at }));
+    }
+    // The pull request is open either way, and a failure here would invite a second one.
+    if (error) console.error("News draft approve (saving the status) failed:", error);
 
-    res.json({ prUrl: result.prUrl });
+    res.json({ prUrl: result.prUrl, prNumber: result.prNumber });
   } catch (err) {
     // The content_news row already exists and is marked published -- retry
     // from Content -> News (its Publish button re-runs the same regenerate
