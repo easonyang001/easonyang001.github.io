@@ -1,111 +1,87 @@
-import { useRef, useState } from "react";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { useContext, useRef, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { deleteImageFile, uploadImageFile, type UploadImageType } from "../../lib/admin/uploadImage.ts";
-
-export type { UploadImageType as ImageUploadType };
+import Button from "./ui/Button.tsx";
+import { FieldContext } from "./ui/fieldContext.ts";
 
 interface ImageUploadProps {
   type: UploadImageType;
   token: string;
-  onUpload: (url: string, path: string) => void;
-  onDelete?: (path: string) => void;
   currentUrl?: string;
-  accept?: string;
+  onUpload: (url: string, path: string) => void;
+  /** The image was taken off the form. */
+  onRemove: () => void;
 }
 
-export default function ImageUpload({ type, token, onUpload, onDelete, currentUrl, accept = "image/*" }: ImageUploadProps) {
+/** Goes inside a Field with `nativeLabel={false}`: clicking a label must not remove the image. */
+export default function ImageUpload({ type, token, currentUrl, onUpload, onRemove }: ImageUploadProps) {
+  const field = useContext(FieldContext);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<"idle" | "uploading" | "error">("idle");
-  const [progress, setProgress] = useState(0);
+  /** Upload percentage, or null when nothing is uploading. */
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<string | null>(currentUrl ?? null);
+  /** Storage path of an image uploaded since the form was opened. */
   const [path, setPath] = useState<string | null>(null);
 
   const upload = async (file: File) => {
     setError(null);
-    setStatus("uploading");
     setProgress(0);
     try {
-      const { publicUrl, path: objectPath } = await uploadImageFile(token, type, file, setProgress);
-      setPreview(publicUrl);
-      setPath(objectPath);
-      setStatus("idle");
-      onUpload(publicUrl, objectPath);
+      const uploaded = await uploadImageFile(token, type, file, setProgress);
+      setPath(uploaded.path);
+      onUpload(uploaded.publicUrl, uploaded.path);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setStatus("error");
+    } finally {
+      setProgress(null);
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) void upload(file);
-  };
-
-  const handleDelete = async () => {
-    const deletingPath = path;
-    setPreview(null);
+  const remove = () => {
+    onRemove();
     setPath(null);
-    setStatus("idle");
-    setError(null);
-    if (inputRef.current) inputRef.current.value = "";
-
-    if (deletingPath) {
-      try {
-        await deleteImageFile(token, deletingPath);
-      } catch {
-        // Best-effort -- the admin can retry the delete from the storage
-        // dashboard if this fails; the reference is already cleared locally.
-      }
-      onDelete?.(deletingPath);
-    }
+    // Best effort: the form no longer refers to the file either way.
+    if (path) deleteImageFile(token, path).catch(() => {});
   };
 
   return (
     <div>
-      <input ref={inputRef} type="file" accept={accept} onChange={handleFileChange} className="hidden" />
-
-      {preview ? (
-        <div className="flex items-center gap-4">
-          <img src={preview} alt="" className="h-20 w-20 rounded-md border border-border object-cover" />
-          <button
-            type="button"
-            onClick={handleDelete}
-            className="flex items-center gap-1 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-text-primary"
-          >
-            <X size={14} /> Remove
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={status === "uploading"}
-          className="flex items-center gap-2 rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        aria-label="選擇圖片檔案"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          // Cleared so that choosing the same file again still counts as a change.
+          e.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      <div className="flex items-center gap-4">
+        {currentUrl && (
+          <img src={currentUrl} alt="" className="h-20 w-20 rounded-md border border-border object-cover" />
+        )}
+        {/* One button for both actions, so the focus survives the switch. */}
+        <Button
+          variant="secondary"
+          id={field?.id}
+          aria-labelledby={field ? `${field.labelId} ${field.id}` : undefined}
+          aria-describedby={field?.describedBy}
+          aria-invalid={field?.invalid}
+          onClick={currentUrl ? remove : () => inputRef.current?.click()}
+          busy={progress !== null}
+          busyLabel={`上傳中… ${progress}%`}
         >
-          {status === "uploading" ? (
-            <>
-              <Loader2 size={14} className="animate-spin" /> Uploading… {progress}%
-            </>
-          ) : (
-            <>
-              <ImagePlus size={14} /> Upload image
-            </>
-          )}
-        </button>
-      )}
-
-      {status === "error" && error && (
-        <div className="mt-2 flex items-center gap-3">
-          <p className="text-small text-text-secondary">Error: {error}</p>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="text-small font-medium text-accent hover:text-accent-hover"
-          >
-            Retry
-          </button>
-        </div>
+          {currentUrl ? <X size={14} aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />}
+          {currentUrl ? "移除圖片" : "上傳圖片"}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-small text-danger">
+          {error}
+        </p>
       )}
     </div>
   );

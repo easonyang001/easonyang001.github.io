@@ -95,7 +95,7 @@ async function saveAfterExpiry() {
   await open(EDIT_PATH);
   await type(nameInput(), "[SAMPLE] edited");
   validToken = "none";
-  await click("Save Draft");
+  await click("儲存草稿");
 }
 
 describe("a session that ends while editing", () => {
@@ -161,7 +161,7 @@ describe("a session that ends while editing", () => {
     expect(nameInput().value).toBe("[SAMPLE] edited");
     expect(host.querySelector("#admin-main")!.contains(document.activeElement)).toBe(true);
     // The next attempt asks again.
-    await click("Save Draft");
+    await click("儲存草稿");
     expect(dialog()!.open).toBe(true);
   });
 

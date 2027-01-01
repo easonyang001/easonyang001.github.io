@@ -1,45 +1,44 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
-import ImageUpload from "../../components/admin/ImageUpload.tsx";
-import TagInput from "../../components/admin/TagInput.tsx";
+import ContentForm, { contentFieldId } from "../../components/admin/ContentForm.tsx";
+import Button from "../../components/admin/ui/Button.tsx";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
+import { AdminApiError } from "../../lib/admin/apiClient.ts";
 import { createDraft, getDraft, updateDraft } from "../../lib/admin/content.ts";
 import { CONTENT_TYPES, type ContentTypeConfig } from "../../lib/admin/contentFields.ts";
+import { validateContent, type FieldErrors } from "../../lib/admin/validation.ts";
 import { useAdminSession } from "./adminSession.ts";
 import AdminNotFoundPage from "./AdminNotFoundPage.tsx";
-
-// The editor is most of the admin bundle and only this page needs it.
-const RichTextEditor = lazy(() => import("../../components/admin/RichTextEditor.tsx"));
-
-/** Normalizes free typing into the ^[a-z0-9-]+$ shape the backend requires. */
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[\s_]+/g, "-")
-    .replace(/[^a-z0-9-]/g, "");
-}
 
 /** Serves both `content/:type/new` (no id) and `content/:type/:id`. */
 export default function ContentEditPage() {
   const { type, id } = useParams();
   const config = CONTENT_TYPES.find((c) => c.key === type);
-  return config ? <ContentEdit config={config} id={id} /> : <AdminNotFoundPage />;
+  return config ? <ContentEdit key={`${type}/${id ?? ""}`} config={config} id={id} /> : <AdminNotFoundPage />;
+}
+
+interface SaveError {
+  summary: string;
+  details: string[];
 }
 
 function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string }) {
   const { token } = useAdminSession();
   const navigate = useNavigate();
-  const [formValues, setFormValues] = useState<Record<string, unknown> | null>(() => (id ? null : config.emptyItem()));
+  const [values, setValues] = useState<Record<string, unknown> | null>(() => (id ? null : config.emptyItem()));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  /** A failure that belongs to no single field. */
+  const [saveError, setSaveError] = useState<SaveError | null>(null);
 
   useEffect(() => {
     if (!id) return;
     let current = true;
     getDraft(token, config.key, id).then(
-      (draft) => current && setFormValues(draft),
+      (draft) => current && setValues(draft),
       (err) => current && setLoadError(err instanceof Error ? err.message : String(err)),
     );
     return () => {
@@ -51,23 +50,53 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
   const listPath = `/admin/content/${config.key}`;
   const backToList = () => navigate(listPath);
 
-  const saveForm = async () => {
-    if (!formValues) return;
-    setSaving(true);
+  // Every edit passes through here, so this is where unsaved changes can be tracked (A17).
+  const changeValues = (patch: Record<string, unknown>) => {
+    setValues((current) => ({ ...current, ...patch }));
+    setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !(key in patch))));
+  };
+
+  const showFieldErrors = (errors: FieldErrors) => {
+    // Rendered before the focus moves, so a screen reader reads the message with the field.
+    flushSync(() => setFieldErrors(errors));
+    const first = config.fields.find((field) => errors[field.key]);
+    if (first) document.getElementById(contentFieldId(first.key))?.focus();
+  };
+
+  const showSaveFailure = (err: unknown) => {
+    if (!(err instanceof AdminApiError)) {
+      setSaveError({ summary: err instanceof Error ? err.message : String(err), details: [] });
+      return;
+    }
+    const known = Object.entries(err.fieldErrors).filter(([key]) => config.fields.some((field) => field.key === key));
+    const details = err.details.filter((detail) => !known.some(([key]) => detail.startsWith(`${key} `)));
+    if (known.length === 0 || details.length > 0) setSaveError({ summary: err.summary, details });
+    if (known.length > 0) showFieldErrors(Object.fromEntries(known));
+  };
+
+  const save = async () => {
+    if (!values || saving) return;
     setSaveError(null);
+    const errors = validateContent(config.key, values);
+    showFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setSaving(true);
     try {
       if (id) {
-        await updateDraft(token, config.key, id, formValues);
+        await updateDraft(token, config.key, id, values);
       } else {
-        await createDraft(token, config.key, formValues);
+        await createDraft(token, config.key, values);
       }
       backToList();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      showSaveFailure(err);
     } finally {
       setSaving(false);
     }
   };
+
+  const errorCount = Object.keys(fieldErrors).length;
 
   return (
     <>
@@ -77,126 +106,58 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
       />
 
       {loadError && (
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8 max-w-prose">
           <InlineAlert title="無法開啟這筆內容">{loadError}</InlineAlert>
         </div>
       )}
-      {!formValues && !loadError && <p className="mt-8 text-small text-text-secondary">載入中…</p>}
+      {!values && !loadError && (
+        <p role="status" className="mt-8 text-small text-text-secondary">
+          載入中…
+        </p>
+      )}
 
-      {formValues && (
-        <div className="surface-card mt-8 max-w-2xl space-y-5 p-8">
-          {config.fields.map((field) => (
-            <div key={field.key}>
-              <label className="mb-1 block text-small text-text-secondary">
-                {field.label}
-                {field.required && " *"}
-              </label>
+      {values && (
+        <form
+          // The browser's own messages would hide ours.
+          noValidate
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            void save();
+          }}
+          className="mt-8 max-w-prose space-y-8"
+        >
+          <ContentForm
+            config={config}
+            values={values}
+            errors={fieldErrors}
+            isNew={!id}
+            token={token}
+            onChange={changeValues}
+          />
 
-              {field.kind === "richtext" ? (
-                <Suspense fallback={<p className="text-small text-text-secondary">載入編輯器…</p>}>
-                  <RichTextEditor
-                    value={String(formValues[field.key] ?? "")}
-                    onChange={(html) => setFormValues({ ...formValues, [field.key]: html })}
-                    token={token}
-                    imageType={field.imageType!}
-                  />
-                </Suspense>
-              ) : field.kind === "image" ? (
-                <ImageUpload
-                  type={field.imageType!}
-                  token={token}
-                  currentUrl={(formValues[field.key] as string | null) ?? undefined}
-                  onUpload={(url, path) =>
-                    setFormValues({ ...formValues, [field.key]: url, ...(field.pathKey ? { [field.pathKey]: path } : {}) })
-                  }
-                  onDelete={() =>
-                    setFormValues({ ...formValues, [field.key]: null, ...(field.pathKey ? { [field.pathKey]: null } : {}) })
-                  }
-                />
-              ) : field.kind === "tags" ? (
-                <TagInput
-                  value={(formValues[field.key] as string[]) ?? []}
-                  onChange={(tags) => setFormValues({ ...formValues, [field.key]: tags })}
-                />
-              ) : field.kind === "select" ? (
-                <select
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-                >
-                  {(field.options ?? []).map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              ) : field.kind === "textarea" ? (
-                <textarea
-                  rows={4}
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-                />
-              ) : field.kind === "code" ? (
-                <textarea
-                  rows={6}
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 font-mono text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-                />
-              ) : field.kind === "number" ? (
-                <input
-                  type="number"
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value === "" ? null : Number(e.target.value) })}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-                />
-              ) : field.kind === "date" ? (
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="YYYY-MM-DD"
-                  pattern="\d{4}-\d{2}-\d{2}"
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) => setFormValues({ ...formValues, [field.key]: e.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 font-mono text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-                />
-              ) : (
-                <input
-                  type="text"
-                  // Changing the slug of an existing item would break its public URL.
-                  readOnly={Boolean(id) && field.slugify}
-                  value={String(formValues[field.key] ?? "")}
-                  onChange={(e) =>
-                    setFormValues({
-                      ...formValues,
-                      [field.key]: field.slugify ? slugify(e.target.value) : e.target.value,
-                    })
-                  }
-                  className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50 read-only:text-text-secondary"
-                />
-              )}
+          <div className="space-y-4 border-t border-border pt-8">
+            {errorCount > 0 && <InlineAlert title={`有 ${errorCount} 個欄位需要修正，尚未儲存`} />}
+            {saveError && (
+              <InlineAlert title={saveError.summary}>
+                {saveError.details.length > 0 && (
+                  <ul>
+                    {saveError.details.map((detail) => (
+                      <li key={detail}>{detail}</li>
+                    ))}
+                  </ul>
+                )}
+              </InlineAlert>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit" busy={saving} busyLabel="儲存中…">
+                儲存草稿
+              </Button>
+              <Button variant="secondary" onClick={backToList}>
+                取消
+              </Button>
             </div>
-          ))}
-
-          {saveError && <p className="text-small text-text-secondary">Error: {saveError}</p>}
-
-          <div className="flex gap-2 pt-2">
-            <button
-              onClick={() => void saveForm()}
-              disabled={saving}
-              className="rounded-md bg-accent-strong px-4 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {saving ? "Saving…" : "Save Draft"}
-            </button>
-            <button
-              onClick={backToList}
-              className="rounded-md border border-border px-4 py-2 text-small font-medium text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary"
-            >
-              Cancel
-            </button>
           </div>
-        </div>
+        </form>
       )}
     </>
   );

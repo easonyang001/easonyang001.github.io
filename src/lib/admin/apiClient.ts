@@ -116,6 +116,10 @@ const KNOWN_ERRORS = new Map<string, string>([
 const FIELD_RULES: [RegExp, string][] = [
   [/^must be a lowercase-hyphen slug$/, "只能使用小寫英文、數字和連字號"],
   [/^must be YYYY-MM-DD$/, "日期格式必須是 YYYY-MM-DD"],
+  [/^must be a real date in YYYY-MM-DD format$/, "必須是實際存在的日期，格式為 YYYY-MM-DD"],
+  [/^must be an https:\/\/ URL or a path starting with \/$/, "必須是 https:// 開頭的網址，或以 / 開頭的站內路徑"],
+  [/^must be an email address$/, "必須是有效的電子郵件地址"],
+  [/^must be an integer from (\d+) to (\d+)$/, "必須是 $1 到 $2 之間的整數"],
   [/^must be (\d+)-(\d+) characters$/, "長度必須是 $1 到 $2 個字元"],
   [/^must be a non-empty string$/, "不能空白"],
   [/^must be a string$/, "必須是文字"],

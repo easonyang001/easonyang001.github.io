@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import { Bold, Italic, Underline, Link2, List, ListOrdered, Heading3, Heading4, Quote, Code, ImagePlus, Loader2 } from "lucide-react";
+import { FieldContext, FOCUS_RING } from "./ui/fieldContext.ts";
 import { uploadImageFile, type UploadImageType } from "../../lib/admin/uploadImage.ts";
 
 interface RichTextEditorProps {
@@ -13,10 +14,10 @@ interface RichTextEditorProps {
   imageType: UploadImageType;
 }
 
-const toolbarButtonClass =
-  "rounded-md border border-border p-2 text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary data-[active=true]:border-accent data-[active=true]:text-accent disabled:cursor-not-allowed disabled:opacity-40";
+const toolbarButtonClass = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border text-text-secondary hover:border-border-strong hover:text-text-primary data-[active=true]:border-accent data-[active=true]:text-accent disabled:cursor-not-allowed disabled:opacity-40 md:h-8 md:w-8 ${FOCUS_RING}`;
 
 export default function RichTextEditor({ value, onChange, token, imageType }: RichTextEditorProps) {
+  const field = useContext(FieldContext);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -36,8 +37,12 @@ export default function RichTextEditor({ value, onChange, token, imageType }: Ri
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
     editorProps: {
       attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        ...(field && { id: field.id, "aria-labelledby": field.labelId, "aria-invalid": String(field.invalid) }),
+        ...(field?.describedBy && { "aria-describedby": field.describedBy }),
         class:
-          "min-h-[120px] w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border-strong [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-surface-raised [&_code]:px-1 [&_h3]:text-h4 [&_h4]:text-body [&_h4]:font-medium [&_img]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5",
+          "min-h-[240px] w-full break-words rounded-md border border-border bg-surface px-4 py-2 text-body text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-[invalid=true]:border-danger md:text-small [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border-strong [&_blockquote]:pl-4 [&_code]:rounded [&_code]:bg-surface-raised [&_code]:px-1 [&_h3]:text-h4 [&_h4]:text-body [&_h4]:font-medium [&_img]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5",
       },
     },
   });
@@ -74,7 +79,8 @@ export default function RichTextEditor({ value, onChange, token, imageType }: Ri
   return (
     <div>
       <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
-      <div className="mb-2 flex flex-wrap gap-1">
+      {/* One scrolling row on a phone. The padding keeps focus rings from being clipped. */}
+      <div className="-mx-1 mb-1 flex gap-1 overflow-x-auto p-1 md:flex-wrap">
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleBold().run()}
@@ -172,7 +178,7 @@ export default function RichTextEditor({ value, onChange, token, imageType }: Ri
           className={toolbarButtonClass}
           aria-label="Insert image"
         >
-          {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
+          {uploading ? <Loader2 size={14} /> : <ImagePlus size={14} />}
         </button>
       </div>
       <EditorContent editor={editor} />

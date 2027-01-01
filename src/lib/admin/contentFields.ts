@@ -3,9 +3,19 @@ import type { UploadImageType } from "./uploadImage.ts";
 
 export type FieldKind = "text" | "textarea" | "code" | "number" | "date" | "select" | "tags" | "richtext" | "image";
 
+/** The editor's sections, in display order. */
+export const FIELD_GROUPS = [
+  { key: "basic", label: "基本" },
+  { key: "body", label: "內文" },
+  { key: "links", label: "關聯與連結" },
+] as const;
+
 export interface FieldSpec {
   key: string;
   label: string;
+  group: (typeof FIELD_GROUPS)[number]["key"];
+  /** Shown under the field. */
+  hint?: string;
   kind: FieldKind;
   required?: boolean;
   options?: readonly string[];
@@ -42,16 +52,16 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
     idKey: "news_id",
     titleKey: "title",
     fields: [
-      { key: "news_id", label: "Slug", kind: "text", required: true, slugify: true },
-      { key: "date", label: "Date", kind: "date", required: true },
-      { key: "category", label: "Category", kind: "select", required: true, options: NEWS_CATEGORIES },
-      { key: "title", label: "Title", kind: "text", required: true, maxLength: 200 },
-      { key: "summary", label: "Summary (max 500 characters)", kind: "textarea", required: true, maxLength: 500 },
-      { key: "content", label: "Content", kind: "richtext", imageType: "news" },
-      { key: "cover_image_url", label: "Cover Image", kind: "image", imageType: "news", pathKey: "cover_image_path" },
-      { key: "related_project_id", label: "Related Project Slug", kind: "text" },
-      { key: "related_publication_id", label: "Related Publication Slug", kind: "text" },
-      { key: "external_url", label: "External URL", kind: "text", format: "url" },
+      { key: "news_id", label: "網址代稱（slug）", group: "basic", kind: "text", required: true, slugify: true },
+      { key: "date", label: "日期", group: "basic", kind: "date", required: true },
+      { key: "category", label: "分類", group: "basic", kind: "select", required: true, options: NEWS_CATEGORIES },
+      { key: "title", label: "標題", group: "basic", kind: "text", required: true, maxLength: 200 },
+      { key: "summary", label: "摘要", group: "basic", kind: "textarea", required: true, maxLength: 500 },
+      { key: "content", label: "內文", group: "body", kind: "richtext", imageType: "news" },
+      { key: "cover_image_url", label: "封面圖", group: "body", kind: "image", imageType: "news", pathKey: "cover_image_path" },
+      { key: "related_project_id", label: "相關專案的 slug", group: "links", kind: "text" },
+      { key: "related_publication_id", label: "相關論文的 slug", group: "links", kind: "text" },
+      { key: "external_url", label: "外部連結", group: "links", kind: "text", format: "url" },
     ],
     emptyItem: () => ({
       news_id: "",
@@ -73,14 +83,14 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
     idKey: "project_id",
     titleKey: "title",
     fields: [
-      { key: "project_id", label: "Slug", kind: "text", required: true, slugify: true },
-      { key: "title", label: "Title", kind: "text", required: true },
-      { key: "year", label: "Year", kind: "number", required: true },
-      { key: "project_status", label: "Status", kind: "select", required: true, options: PROJECT_STATUSES },
-      { key: "summary", label: "Summary", kind: "textarea", required: true },
-      { key: "cover_image_url", label: "Cover Image", kind: "image", imageType: "projects", pathKey: "cover_image_path" },
-      { key: "technologies", label: "Technologies", kind: "tags" },
-      { key: "research_areas", label: "Research Areas", kind: "tags" },
+      { key: "project_id", label: "網址代稱（slug）", group: "basic", kind: "text", required: true, slugify: true },
+      { key: "title", label: "標題", group: "basic", kind: "text", required: true },
+      { key: "year", label: "年份", group: "basic", kind: "number", required: true },
+      { key: "project_status", label: "狀態", group: "basic", kind: "select", required: true, options: PROJECT_STATUSES },
+      { key: "summary", label: "摘要", group: "body", kind: "textarea", required: true },
+      { key: "cover_image_url", label: "封面圖", group: "body", kind: "image", imageType: "projects", pathKey: "cover_image_path" },
+      { key: "technologies", label: "技術", group: "links", kind: "tags" },
+      { key: "research_areas", label: "研究領域", group: "links", kind: "tags" },
     ],
     emptyItem: () => ({
       project_id: "",
@@ -100,19 +110,19 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
     idKey: "person_id",
     titleKey: "name",
     fields: [
-      { key: "person_id", label: "Slug", kind: "text", required: true, slugify: true },
-      { key: "name", label: "Name", kind: "text", required: true },
-      { key: "roles", label: "Roles", kind: "tags" },
-      { key: "biography", label: "Biography", kind: "textarea" },
-      { key: "research_interests", label: "Research Interests", kind: "tags" },
-      { key: "avatar_url", label: "Avatar (square photo recommended)", kind: "image", imageType: "people", pathKey: "avatar_path" },
-      { key: "email", label: "Email", kind: "text", format: "email" },
-      { key: "github_url", label: "GitHub URL", kind: "text", format: "url" },
-      { key: "scholar_url", label: "Google Scholar URL", kind: "text", format: "url" },
-      { key: "linkedin_url", label: "LinkedIn URL", kind: "text", format: "url" },
-      { key: "orcid", label: "ORCID", kind: "text" },
-      { key: "location_country", label: "Country (for the About page's network map)", kind: "text" },
-      { key: "location_city", label: "City", kind: "text" },
+      { key: "person_id", label: "網址代稱（slug）", group: "basic", kind: "text", required: true, slugify: true },
+      { key: "name", label: "姓名", group: "basic", kind: "text", required: true },
+      { key: "roles", label: "角色", group: "basic", kind: "tags" },
+      { key: "biography", label: "簡介", group: "body", kind: "textarea" },
+      { key: "research_interests", label: "研究興趣", group: "body", kind: "tags" },
+      { key: "avatar_url", label: "頭像", group: "body", hint: "建議使用正方形照片", kind: "image", imageType: "people", pathKey: "avatar_path" },
+      { key: "email", label: "Email", group: "links", kind: "text", format: "email" },
+      { key: "github_url", label: "GitHub 網址", group: "links", kind: "text", format: "url" },
+      { key: "scholar_url", label: "Google Scholar 網址", group: "links", kind: "text", format: "url" },
+      { key: "linkedin_url", label: "LinkedIn 網址", group: "links", kind: "text", format: "url" },
+      { key: "orcid", label: "ORCID", group: "links", kind: "text" },
+      { key: "location_country", label: "所在國家", group: "links", hint: "用於 About 頁的研究網絡地圖", kind: "text" },
+      { key: "location_city", label: "所在城市", group: "links", kind: "text" },
     ],
     emptyItem: () => ({
       person_id: "",
@@ -137,20 +147,20 @@ export const CONTENT_TYPES: ContentTypeConfig[] = [
     idKey: "pub_id",
     titleKey: "title",
     fields: [
-      { key: "pub_id", label: "Slug", kind: "text", required: true, slugify: true },
-      { key: "title", label: "Title", kind: "text", required: true },
-      { key: "authors", label: "Authors", kind: "tags" },
-      { key: "year", label: "Year", kind: "number", required: true },
-      { key: "venue", label: "Venue", kind: "text" },
-      { key: "pub_type", label: "Type", kind: "select", required: true, options: PUB_TYPES },
-      { key: "pub_status", label: "Status", kind: "select", options: PUB_STATUSES },
-      { key: "abstract", label: "Abstract", kind: "textarea" },
-      { key: "keywords", label: "Keywords", kind: "tags" },
-      { key: "research_areas", label: "Research Areas", kind: "tags" },
-      { key: "pdf_url", label: "PDF URL", kind: "text", format: "url" },
-      { key: "doi", label: "DOI URL", kind: "text", format: "url" },
-      { key: "code_url", label: "Code URL", kind: "text", format: "url" },
-      { key: "bibtex", label: "BibTeX", kind: "code" },
+      { key: "pub_id", label: "網址代稱（slug）", group: "basic", kind: "text", required: true, slugify: true },
+      { key: "title", label: "標題", group: "basic", kind: "text", required: true },
+      { key: "authors", label: "作者", group: "basic", kind: "tags" },
+      { key: "year", label: "年份", group: "basic", kind: "number", required: true },
+      { key: "venue", label: "發表處（venue）", group: "basic", kind: "text" },
+      { key: "pub_type", label: "類型", group: "basic", kind: "select", required: true, options: PUB_TYPES },
+      { key: "pub_status", label: "狀態", group: "basic", kind: "select", options: PUB_STATUSES },
+      { key: "abstract", label: "摘要", group: "body", kind: "textarea" },
+      { key: "keywords", label: "關鍵字", group: "body", kind: "tags" },
+      { key: "research_areas", label: "研究領域", group: "body", kind: "tags" },
+      { key: "pdf_url", label: "PDF 網址", group: "links", kind: "text", format: "url" },
+      { key: "doi", label: "DOI 網址", group: "links", kind: "text", format: "url" },
+      { key: "code_url", label: "程式碼網址", group: "links", kind: "text", format: "url" },
+      { key: "bibtex", label: "BibTeX", group: "links", kind: "code" },
     ],
     emptyItem: () => ({
       pub_id: "",

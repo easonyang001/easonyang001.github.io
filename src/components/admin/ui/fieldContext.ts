@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 
 export interface FieldContextValue {
   id: string;
+  labelId: string;
   describedBy?: string;
   invalid: boolean;
   required: boolean;
