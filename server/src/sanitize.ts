@@ -1,6 +1,6 @@
 import DOMPurify from "isomorphic-dompurify";
 
-const ALLOWED_TAGS = ["p", "br", "strong", "em", "u", "a", "ul", "ol", "li", "h3", "h4", "blockquote", "code", "img"];
+const ALLOWED_TAGS = ["p", "br", "strong", "em", "u", "a", "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "code", "img", "table", "thead", "tbody", "tr", "th", "td"];
 const ALLOWED_ATTR = ["href", "title", "target", "rel", "src", "alt"];
 
 /** Path Supabase Storage always uses for public objects in the content-images bucket. */

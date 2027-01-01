@@ -38,8 +38,7 @@ describe("renderWeeklyBrief TeX", () => {
 
   it("keeps a pipe inside a formula in one table cell", async () => {
     const html = await render("| a | b |\n|---|---|\n| $|\\psi_1\\rangle$ | c |");
-    // The sanitizer strips table tags, so cells end up on separate lines.
-    expect(html.split("\n")).toContain("$|\\psi_1\\rangle$");
+    expect(html).toContain("<td>$|\\psi_1\\rangle$</td>");
   });
 
   it.each([
