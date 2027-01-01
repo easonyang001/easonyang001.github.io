@@ -33,3 +33,7 @@ export function h2Hamiltonian(bondLengthAngstrom: number): MolecularHamiltonian 
   const g5 = g4;
   return { bondLength: bondLengthAngstrom, g0, g1, g2, g3, g4, g5 };
 }
+
+/** Bond lengths the tool offers, in angstrom. The model is not used outside them. */
+export const MIN_BOND_LENGTH_ANGSTROM = 0.3;
+export const MAX_BOND_LENGTH_ANGSTROM = 2.5;
