@@ -3,7 +3,8 @@ import { ArrowRight, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { labPath, labPathSlugs, type LabStation } from "../../data/labPath.ts";
 import { labTools } from "../../data/labTools.ts";
-import { nextIncompleteLab, readCompletedLabs, readLabProgress, subscribeLabProgress } from "../../lib/lab/progress.ts";
+import { subscribeLabProgress } from "../../lib/lab/progress.ts";
+import { readPathProgress, type PathProgress } from "./lobby-abstract/stationProgress.ts";
 
 // The five-station path as plain HTML. This is the complete way into the Lab
 // without WebGL, so every station, tool and research link must be reachable
@@ -11,17 +12,6 @@ import { nextIncompleteLab, readCompletedLabs, readLabProgress, subscribeLabProg
 
 /** Target for in-page links such as the lobby's "skip to path list". */
 export const LAB_PATH_LIST_ID = "lab-path";
-
-function readPathProgress() {
-  const completed = readCompletedLabs(labPathSlugs);
-  return {
-    completed,
-    next: nextIncompleteLab(labPathSlugs, completed),
-    started: labPathSlugs.some((slug) => readLabProgress(slug) !== null),
-  };
-}
-
-type PathProgress = ReturnType<typeof readPathProgress>;
 
 function Station({ station, progress }: { station: LabStation; progress: PathProgress }) {
   const { completed, next, started } = progress;
@@ -65,6 +55,9 @@ function Station({ station, progress }: { station: LabStation; progress: PathPro
                       <span className="sr-only">: </span>
                       <ArrowRight size={16} aria-hidden="true" />
                     </span>
+                  )}
+                  {slug === "bloch-sphere" && (
+                    <img src="/visuals/10-bloch-768.webp" alt="" width={768} height={432} loading="lazy" className="mb-3 h-auto w-full rounded-md" />
                   )}
                   <span className="flex items-start justify-between gap-2 font-medium text-text-primary">
                     {tool.name}

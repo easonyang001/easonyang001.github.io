@@ -260,6 +260,30 @@ describe("ContentEditPage", () => {
     expect(writes[0].body).toMatchObject({ avatar_url: null, avatar_path: null });
   });
 
+  it.each(["mrama-weekly-brief-v1", "mrama-deep-dive-v1"])("keeps the content of a %s entry read-only", async (format) => {
+    const content = JSON.stringify({ format, contentType: "html", translations: {} });
+    record = {
+      id: "abc",
+      status: "published",
+      news_id: "sample",
+      date: "2026-01-01",
+      category: "Research Update",
+      title: "[SAMPLE]",
+      summary: "[SAMPLE]",
+      content,
+    };
+    await open("news/abc");
+    expect(control("content").tagName).toBe("TEXTAREA");
+    expect(control("content").readOnly).toBe(true);
+    expect(control("content").value).toBe(content);
+    expect(describedBy("content")).toBe("此條目由新聞草稿產生，請到新聞草稿頁編輯");
+    expect(document.querySelector("#content-content-hint a")!.getAttribute("href")).toBe("/admin/news-drafts");
+
+    await type("title", "[SAMPLE] edited");
+    await click("儲存草稿");
+    expect(writes[0].body).toEqual({ ...record, title: "[SAMPLE] edited" });
+  });
+
   it("links the rich text editor to its label and error", async () => {
     await open("news/new");
     await act(() => vi.waitFor(() => expect(control("content")).not.toBeNull()));

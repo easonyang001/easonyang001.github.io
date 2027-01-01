@@ -27,6 +27,21 @@ export default function ResearchDetailPage() {
       <Icon size={28} className="text-accent" />
       <p className="mt-6 text-body-lg text-text-secondary">{area.description}</p>
 
+      {area.slug === "hybrid-quantum-classical-computing" && (
+        <figure className="mt-6">
+          <img src="/visuals/01-cryostat-1600.webp" alt="Cooling stages of a superconducting quantum computer." width={1600} height={900} className="h-auto w-full rounded-md" />
+          <figcaption className="mt-2 text-small text-text-secondary">Cryostat illustration for superconducting quantum hardware</figcaption>
+        </figure>
+      )}
+      {area.slug === "quantum-machine-learning" && (
+        <figure className="mt-6">
+          <a href="/visuals/16-method-torque.webp">
+            <img src="/visuals/16-method-torque.webp" alt="TORQUE diagram showing a five-qubit circuit generating low-rank updates, followed by GRU-only inference for satellite telemetry." width={1672} height={941} className="h-auto w-full rounded-md" />
+          </a>
+          <figcaption className="mt-2 text-small text-text-secondary">TORQUE method illustration for satellite telemetry anomaly detection</figcaption>
+        </figure>
+      )}
+
       {relatedTools.length > 0 && (
         <div className="mt-8 flex flex-wrap gap-3">
           {relatedTools.map((tool) => (

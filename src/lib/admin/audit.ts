@@ -14,6 +14,8 @@ export const ACTION_LABELS = {
   delete: "刪除",
   approve: "核准",
   reject: "退回",
+  reopen: "重新開啟",
+  refresh: "更新發布狀態",
 };
 export type AuditAction = keyof typeof ACTION_LABELS;
 
@@ -47,7 +49,7 @@ export interface AuditEntry {
     /** Column names of what changed. */
     fields?: string[];
     prNumber?: number;
-    outcome?: "in_sync" | "opened" | "updated";
+    outcome?: "in_sync" | "opened" | "updated" | "merged" | "closed";
     confirmedRemovals?: boolean;
   };
 }
@@ -92,7 +94,13 @@ export function auditEntity(entry: AuditEntry): { label: string; to?: string } |
 }
 
 const DRAFT_FIELDS: Record<string, string> = { title: "標題", content_md: "內文" };
-const OUTCOMES = { in_sync: "沒有需要送出的變更", opened: "開啟新的 PR", updated: "更新既有的 PR" };
+const OUTCOMES = {
+  in_sync: "沒有需要送出的變更",
+  opened: "開啟新的 PR",
+  updated: "更新既有的 PR",
+  merged: "已上線",
+  closed: "PR 已關閉，回到待審",
+};
 
 /** Extra facts about the entry, each a short phrase. */
 export function auditNotes({ entityType, result, metadata }: AuditEntry): string[] {

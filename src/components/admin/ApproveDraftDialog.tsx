@@ -43,7 +43,7 @@ export default function ApproveDraftDialog({ draft, brief, onConfirm, onCancel }
             <div>
               <dt>語言</dt>
               <dd>
-                {brief ? `${DRAFT_LANGUAGES.map(({ label }) => label).join("、")}（論文精讀只有中文）` : "單一版本，不分語言"}
+                {brief ? DRAFT_LANGUAGES.map(({ label }) => label).join("、") : "單一版本，不分語言"}
               </dd>
             </div>
             <div>

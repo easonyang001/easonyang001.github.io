@@ -155,6 +155,19 @@ export async function updatePullFile(
   });
 }
 
+export interface PullState {
+  state: "open" | "merged" | "closed";
+  /** When it was merged or closed; null while open. */
+  endedAt: string | null;
+}
+
+export async function getPullState(number: number): Promise<PullState> {
+  const res = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/pulls/${number}`);
+  const pr = (await res.json()) as { state: "open" | "closed"; merged_at: string | null; closed_at: string | null };
+  if (pr.merged_at) return { state: "merged", endedAt: pr.merged_at };
+  return { state: pr.state, endedAt: pr.closed_at };
+}
+
 interface RawPull {
   number: number;
   title: string;

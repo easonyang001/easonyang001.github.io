@@ -26,6 +26,7 @@ export default function SolutionsPage() {
   return (
     <ListPageLayout
       title="Solutions"
+      titleBackground="/visuals/13-contours-768.webp"
       description="Solved optimization cases -- problem, approach, and measured improvement."
       path="/solutions"
       resultCount={filtered.length}
@@ -56,6 +57,9 @@ export default function SolutionsPage() {
                 to={`/solutions/${c.meta.slug}`}
                 className="block py-6 transition-colors duration-150 hover:text-accent"
               >
+                {c.meta.slug === "cga-co2rr-qubo-hard-n100" && (
+                  <img src="/visuals/14-catalyst-768.webp" alt="" width={768} height={432} className="mb-4 h-auto w-full rounded-md" />
+                )}
                 <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
                   <time>{c.meta.date}</time>
                   <span>&middot;</span>

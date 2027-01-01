@@ -645,3 +645,9 @@ h4 {
     scroll-behavior: auto !important;
   }
 }
+
+/* The Journal Club handout sits on paper within the site's dark reading view. */
+.journal-handout > div :is(h2, h3, h4, th, thead) { color: #172033; }
+.journal-handout > div .text-text-secondary { color: #394457; }
+.journal-handout > div a { color: #57469b; }
+.journal-handout > div :is(section, .border-t, td, th) { border-color: #cbd0da; }

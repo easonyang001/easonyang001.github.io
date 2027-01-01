@@ -93,7 +93,7 @@ export default function WeeklyBriefLayout({
   }, []);
 
   return (
-    <div lang={language} className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div lang={language} className="lg:grid lg:grid-cols-[minmax(12rem,1fr)_minmax(0,4fr)]">
       <aside className="hidden py-10 pr-6 lg:block">
         <nav aria-label={text.contents} className="sticky top-40">
           {range && <p className="mb-4 text-small tabular-nums text-text-secondary">{range}</p>}
@@ -117,7 +117,7 @@ export default function WeeklyBriefLayout({
         </nav>
       </details>
 
-      <article className="min-w-0 lg:border-l lg:border-border lg:pl-12">
+      <article className="min-w-0 max-w-[88ch] lg:border-l lg:border-border lg:pl-12">
         {intro && <div className="border-b border-border pb-10 pt-5">{intro}</div>}
         {sections.map((section) => (
           <section

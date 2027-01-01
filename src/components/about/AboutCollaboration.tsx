@@ -14,21 +14,6 @@ export default function AboutCollaboration() {
     <section id="collaboration" className="section-container border-t border-border scroll-mt-24">
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
         <div>
-          <p className="section-kicker">Collaboration</p>
-          <h2 className="mt-4 text-h2 text-text-primary">Who we work with</h2>
-          <div className="mt-6 space-y-5">
-            {AUDIENCES.map((audience) => (
-              <div key={audience.name}>
-                <h3 className="text-h3 text-text-primary">{audience.name}</h3>
-                <p className="mt-1 text-small text-text-secondary">
-                  {audience.opportunities.join(" · ")}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
           <p className="section-kicker">Join Mrama</p>
           <p className="mt-4 max-w-prose text-body-lg text-text-secondary">
             Reach out if you'd like to collaborate on research, contribute code, or discuss a project.
@@ -48,6 +33,21 @@ export default function AboutCollaboration() {
                 GitHub
               </a>
             )}
+          </div>
+        </div>
+
+        <div>
+          <p className="section-kicker">Collaboration</p>
+          <h2 className="mt-4 text-h2 text-text-primary">Who we work with</h2>
+          <div className="mt-6 space-y-5">
+            {AUDIENCES.map((audience) => (
+              <div key={audience.name}>
+                <h3 className="text-h3 text-text-primary">{audience.name}</h3>
+                <p className="mt-1 text-small text-text-secondary">
+                  {audience.opportunities.join(" · ")}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       </div>

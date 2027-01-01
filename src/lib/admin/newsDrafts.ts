@@ -15,12 +15,19 @@ export interface NewsDraftSummary {
   published_at: string | null;
 }
 
-export interface NewsDraftListItem extends NewsDraftSummary {
-  qa_status: QaStatus;
-  /** The pull request that approving the draft opened, if known. */
+export interface NewsDraftPull {
+  /** The pull request that approving the draft opened, if known. Kept when it was closed unmerged. */
   pr_number: number | null;
   pr_url: string | null;
 }
+
+export interface NewsDraftListItem extends NewsDraftSummary, NewsDraftPull {
+  qa_status: QaStatus;
+}
+
+/** The fields of a draft that checking its pull request can change. */
+export type PublishStatus = Pick<NewsDraftRecord, "status" | "reviewed_by" | "reviewed_at" | "published_at"> &
+  NewsDraftPull;
 
 export interface NewsDraftSource {
   type: "arxiv" | "news";
@@ -83,7 +90,8 @@ export interface PaperIntelligence {
   evidence: PaperIntelligenceEvidence[];
 }
 
-export interface NewsDraftRecord extends NewsDraftSummary {
+// Without the pull request before migration 013.
+export interface NewsDraftRecord extends NewsDraftSummary, Partial<NewsDraftPull> {
   content_md: string;
   sources: NewsDraftSource[];
   model: string;
@@ -119,7 +127,8 @@ export function updateNewsDraft(
   return adminRequest(`/api/news/drafts/${id}`, { method: "PATCH", token, json: body });
 }
 
-/** An entry as approving would publish it. A weekly brief's `content` is the JSON parseWeeklyBrief reads. */
+/** An entry as approving would publish it. A weekly brief's `content` is the JSON
+ * parseWeeklyBrief reads, its deep dive's the JSON parseDeepDive reads. */
 export interface PreviewEntry {
   title: string;
   summary: string;
@@ -137,6 +146,15 @@ export function previewNewsDraft(
 
 export function approveNewsDraft(token: string, id: string): Promise<{ prUrl: string }> {
   return adminRequest(`/api/news/drafts/${id}/approve`, { method: "PATCH", token });
+}
+
+/** Asks GitHub about the draft's pull request, and moves the draft on when it was merged or closed. */
+export function checkPublishStatus(token: string, id: string): Promise<PublishStatus> {
+  return adminRequest(`/api/news/drafts/${id}/status`, { token });
+}
+
+export function reopenNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {
+  return adminRequest(`/api/news/drafts/${id}/reopen`, { method: "PATCH", token });
 }
 
 export function rejectNewsDraft(token: string, id: string): Promise<NewsDraftRecord> {

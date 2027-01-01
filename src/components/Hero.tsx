@@ -259,8 +259,8 @@ export default function Hero() {
         initial={false}
         className="relative z-10 w-full px-6 md:px-12"
       >
-        <div className="mx-auto max-w-content md:flex md:justify-end">
-          <div className="w-full max-w-[1040px] overflow-visible md:translate-x-36">
+        <div className="mx-auto max-w-[1480px]">
+          <div className="w-full overflow-visible md:ml-auto md:w-[72%]">
             <div className="flex flex-col gap-4 md:gap-5">
               <motion.h1
                 initial={false}
@@ -273,7 +273,7 @@ export default function Hero() {
                   duration: HERO_CONTENT_DURATION_MS / 1000,
                   ease: [0.25, 1, 0.5, 1],
                 }}
-                className="whitespace-normal overflow-visible text-[clamp(3rem,8.2vw,7rem)] font-medium leading-[0.9] tracking-[-0.05em] text-text-primary md:whitespace-nowrap"
+                className="whitespace-normal overflow-visible text-[clamp(3rem,9vw,8.75rem)] font-medium leading-[0.9] tracking-[-0.05em] text-text-primary md:whitespace-nowrap"
               >
                 {site.name}
               </motion.h1>
@@ -313,7 +313,7 @@ export default function Hero() {
               {site.description}
             </motion.p>
 
-            <div className="mt-12 flex flex-col items-start gap-6">
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
               <motion.div
                 initial={false}
                 animate={
@@ -328,7 +328,7 @@ export default function Hero() {
                 }}
               >
                 <Link
-                  to="/solutions"
+                  to="/news"
                   className="hero-nav-link group inline-flex w-fit items-center gap-2 text-body-lg font-medium text-text-primary transition-colors duration-200 ease-out hover:text-white"
                   style={{
                     ["--nav-grad-from" as string]: "#FDBA74",
@@ -336,7 +336,7 @@ export default function Hero() {
                   }}
                 >
                   <span className="relative inline-block pb-1">
-                    Solutions
+                    Weekly news
                     <span className="hero-nav-underline-base pointer-events-none absolute inset-x-0 bottom-0 block h-[1.5px]" />
                     <span className="hero-nav-underline-fill pointer-events-none absolute inset-x-0 bottom-0 block h-[1.5px] origin-left scale-x-0 transition-transform duration-300 ease-out group-hover:scale-x-100" />
                   </span>

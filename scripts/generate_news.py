@@ -62,8 +62,9 @@ try:
     from scripts.processing.filter import select_top_items
     from scripts.processing.score import score_item
     from scripts.generation.concept import write_concept_of_the_week
-    from scripts.generation.critic import review_translation
+    from scripts.generation.critic import find_repeated_summaries, review_translation
     from scripts.generation.disclaimer import add_preprint_disclaimer
+    from scripts.generation.summary_rewriter import rewrite_summary, unsupported_summary_claims
     from scripts.generation.teacher import write_deep_dive
     from scripts.generation.translator import translate_brief_translation, translate_markdown
     from scripts.research.paper_analyzer import ANALYSIS_MODEL, analyze_paper, compute_analysis_prompt_hash
@@ -85,6 +86,7 @@ except Exception as error:  # noqa: BLE001 -- a broken dependency must say so in
 
 GENERATION_MODEL = "gpt-4o-mini"
 MAX_BRIEF_ATTEMPTS = 3
+MAX_SUMMARY_REWRITES = 2
 # Generate once in this language, then translate -- see
 # scripts/generation/translator.py for why (independent per-language
 # generation let selection/wording diverge across languages).
@@ -256,8 +258,64 @@ def _write_concept_of_the_week(brief: dict, papers: list[dict], news: list[dict]
             print(f"Concept of the Week 翻譯失敗（{language}），本週該語言略過此欄位：{error}")
 
 
+def _rewrite_repeated_summaries(brief: dict, papers: list[dict], news: list[dict], deep_dive: dict | None) -> None:
+    """Replace summaries that copy their section's opening paragraph, in place.
+
+    Runs on the final sections, because the walkthrough replaces the deep dive
+    after the brief itself is generated. Never raises -- a field that still
+    repeats after MAX_SUMMARY_REWRITES keeps its text, and review_translation
+    then marks the language "needs_review" for a human.
+    """
+    for language, translation in brief["translations"].items():
+        for reason in find_repeated_summaries(translation):
+            field = reason.split(":")[0]
+            print(f"{language} 摘要與正文開頭重複，重新撰寫：{reason}")
+            for attempt in range(1, MAX_SUMMARY_REWRITES + 1):
+                try:
+                    text = rewrite_summary(translation, field, papers, news, deep_dive, language)
+                except Exception as error:  # noqa: BLE001 -- the gate holds a bad summary, never fail the run
+                    print(f"{language}.{field} 重寫失敗（第 {attempt} 次嘗試）：{error}")
+                    continue
+                repeats = find_repeated_summaries({**translation, field: text})
+                if not any(item.startswith(f"{field}:") for item in repeats):
+                    translation[field] = text
+                    break
+                print(f"{language}.{field} 重寫後仍與正文重複（第 {attempt} 次嘗試）")
+
+
+def _review_and_fix_summaries(
+    translation: dict, papers: list[dict], news: list[dict], deep_dive: dict | None, language: str
+) -> dict:
+    """Review one language, rewriting once each summary with unsupported claims.
+
+    The new text is only kept together with a review of that text, so the
+    report always describes what is saved.
+    """
+    report = review_translation(translation, papers, news, deep_dive, language)
+    rewritten = {}
+    for field, claims in unsupported_summary_claims(report).items():
+        print(f"{language}.{field} 含有來源不支持的說法，重新撰寫")
+        try:
+            rewritten[field] = rewrite_summary(translation, field, papers, news, deep_dive, language, claims)
+        except Exception as error:  # noqa: BLE001 -- the gate holds a bad summary, never fail the run
+            print(f"{language}.{field} 重寫失敗，交由人工處理：{error}")
+
+    if rewritten:
+        try:
+            report = review_translation({**translation, **rewritten}, papers, news, deep_dive, language)
+            translation.update(rewritten)
+        except Exception as error:  # noqa: BLE001 -- keep the reviewed text and its report
+            print(f"{language} 重寫後的審查失敗，保留原摘要並交由人工處理：{error}")
+
+    if unsupported_summary_claims(report):
+        report["status"] = "needs_review"
+    return report
+
+
 def _build_qa_report(brief: dict, papers: list[dict], news: list[dict], deep_dive: dict | None) -> dict:
     """Return {language: report}, best-effort per language.
+
+    May replace a summary the critic rejects, in place.
 
     A missing language entry (critic call failed after retries) is a valid
     outcome -- the QA report is a review aid for /admin, not a publish gate,
@@ -266,7 +324,7 @@ def _build_qa_report(brief: dict, papers: list[dict], news: list[dict], deep_div
     qa_report: dict[str, dict] = {}
     for language, translation in brief["translations"].items():
         try:
-            qa_report[language] = review_translation(translation, papers, news, deep_dive, language)
+            qa_report[language] = _review_and_fix_summaries(translation, papers, news, deep_dive, language)
         except Exception as error:  # noqa: BLE001 -- QA review is optional, never fail the run
             print(f"QA report 產生失敗（{language}），本週該語言略過：{error}")
     return qa_report
@@ -340,6 +398,7 @@ def main() -> int:
 
     _write_concept_of_the_week(brief, selected["papers"], selected["news"])
 
+    _rewrite_repeated_summaries(brief, selected["papers"], selected["news"], deep_dive)
     qa_report = _build_qa_report(brief, selected["papers"], selected["news"], deep_dive)
 
     title = brief["translations"]["zh-TW"]["title"]
