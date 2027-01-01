@@ -155,6 +155,10 @@ main 的檔案快取 60 秒，PR 與資料庫不快取。
 與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行
 `supabase/migrations/013_news_drafts_pull_request.sql`；執行前列表照常運作，只是沒有 PR 連結。
 
+週報與精讀在 `content_news.content` 存的是 JSON（`mrama-weekly-brief-v1`／`mrama-deep-dive-v1`）。
+`POST`／`PUT` 驗證它的結構，只消毒其中的 HTML 欄位（`server/src/structuredNews.ts`），格式錯誤回 400；
+內容編輯頁把這個欄位顯示為唯讀。
+
 ## 稽核紀錄
 
 登入（成功與失敗）、內容的新增／修改／發布／送出／封存／刪除、週報草稿的修改／核准／退回、

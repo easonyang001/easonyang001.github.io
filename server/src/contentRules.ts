@@ -54,3 +54,11 @@ export function safeLinkHref(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * Whether a News entry's content is JSON (a weekly brief or a deep dive) and
+ * not HTML. Also true for broken JSON, which must not be treated as HTML.
+ */
+export function isStructuredContent(content: unknown): content is string {
+  return typeof content === "string" && content.trimStart().startsWith("{");
+}

@@ -1,9 +1,13 @@
 import { lazy, Suspense, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { isStructuredContent } from "../../../server/src/contentRules.ts";
 import { FIELD_GROUPS, type ContentTypeConfig, type FieldSpec } from "../../lib/admin/contentFields.ts";
 import type { FieldErrors } from "../../lib/admin/validation.ts";
+import { NEWS_DRAFTS } from "../../lib/admin/routes.ts";
 import ImageUpload from "./ImageUpload.tsx";
 import TagInput from "./TagInput.tsx";
 import Field from "./ui/Field.tsx";
+import { FOCUS_RING } from "./ui/fieldContext.ts";
 import Select from "./ui/Select.tsx";
 import Textarea from "./ui/Textarea.tsx";
 import TextInput from "./ui/TextInput.tsx";
@@ -57,7 +61,7 @@ export default function ContentForm({ config, values, errors, isNew, token, onCh
                   required={field.required}
                   error={errors[field.key]}
                   hint={fieldHint(field, values[field.key], isNew, field.key === config.titleKey)}
-                  nativeLabel={field.kind !== "richtext" && field.kind !== "image"}
+                  nativeLabel={(field.kind !== "richtext" || isStructuredContent(values[field.key])) && field.kind !== "image"}
                 >
                   <Control
                     field={field}
@@ -79,6 +83,20 @@ export default function ContentForm({ config, values, errors, isNew, token, onCh
 function fieldHint(field: FieldSpec, value: unknown, isNew: boolean, isTitle: boolean): ReactNode {
   if (isTitle && typeof value === "string" && value.startsWith("[SAMPLE]")) {
     return <span className="text-warning">範例內容，發布前請確認</span>;
+  }
+  if (field.kind === "richtext" && isStructuredContent(value)) {
+    return (
+      <>
+        此條目由新聞草稿產生，請到
+        <Link
+          to={NEWS_DRAFTS.to}
+          className={`inline-flex min-h-11 items-center rounded-md font-medium text-accent-hover underline underline-offset-4 md:min-h-0 ${FOCUS_RING}`}
+        >
+          新聞草稿頁
+        </Link>
+        編輯
+      </>
+    );
   }
   if (field.slugify) {
     return isNew ? "小寫英文字母、數字與連字號（-）；建立後不能修改" : "建立後不能修改，否則公開網址會失效";
@@ -104,6 +122,10 @@ function Control({ field, value, isNew, token, onChange, onImageUploaded }: Cont
 
   switch (field.kind) {
     case "richtext":
+      // A weekly brief or deep dive is JSON, which the editor would rewrite as HTML.
+      if (isStructuredContent(value)) {
+        return <Textarea readOnly rows={6} spellCheck={false} className="font-mono text-text-secondary" value={value} />;
+      }
       return (
         <Suspense fallback={<p className="text-small text-text-secondary">載入編輯器…</p>}>
           <RichTextEditor value={text} onChange={set} token={token} imageType={field.imageType!} />

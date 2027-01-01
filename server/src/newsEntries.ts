@@ -11,7 +11,7 @@ const SUMMARY_MAX_CHARS = 500;
 const TITLE_MAX_CHARS = 200;
 
 // Read by src/lib/news/deepDiveDocument.ts on the site.
-const DEEP_DIVE_FORMAT = "mrama-deep-dive-v1";
+export const DEEP_DIVE_FORMAT = "mrama-deep-dive-v1";
 const DEEP_DIVE_TITLE_PREFIX: Record<Language, string> = {
   "zh-TW": "論文精讀｜",
   en: "Paper Deep Dive | ",

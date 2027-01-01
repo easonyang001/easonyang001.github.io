@@ -6,7 +6,7 @@ import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
 import { isCalendarDate, isEmail, isSlug, isYear, MAX_YEAR, MIN_YEAR, safeLinkHref } from "../contentRules.js";
 import { findRemovedSlugs } from "../publishGuard.js";
-import { sanitizeRichText } from "../sanitize.js";
+import { sanitizeNewsContent } from "../structuredNews.js";
 import {
   newsToTypeScript,
   peopleToTypeScript,
@@ -33,6 +33,15 @@ function isOptional(v: unknown, isValid: (text: string) => boolean): boolean {
 }
 function isOptionalUrl(v: unknown): boolean {
   return isOptional(v, (text) => safeLinkHref(text) !== null);
+}
+/** False for a weekly brief or deep dive whose JSON is broken or incomplete. */
+function isStorableNewsContent(content: string): boolean {
+  try {
+    sanitizeNewsContent(content);
+    return true;
+  } catch {
+    return false;
+  }
 }
 function isOneOf<T extends string>(v: unknown, options: readonly T[]): v is T {
   return typeof v === "string" && (options as readonly string[]).includes(v);
@@ -90,13 +99,16 @@ export const SPECS: Record<string, ContentTypeSpec> = {
       if (!isNonEmptyString(b.title, 200)) errors.push("title must be 1-200 characters");
       if (!isNonEmptyString(b.summary, 500)) errors.push("summary must be 1-500 characters");
       if (!isOptionalString(b.content)) errors.push("content must be a string");
+      if (typeof b.content === "string" && !isStorableNewsContent(b.content)) {
+        errors.push("內文的週報或精讀 JSON 格式不正確或缺少欄位，請到新聞草稿頁編輯");
+      }
       if (!isOptionalUrl(b.cover_image_url)) errors.push("cover_image_url must be an https:// URL or a path starting with /");
       if (!isOptionalString(b.related_project_id)) errors.push("related_project_id must be a string");
       if (!isOptionalString(b.related_publication_id)) errors.push("related_publication_id must be a string");
       if (!isOptionalUrl(b.external_url)) errors.push("external_url must be an https:// URL or a path starting with /");
       return errors;
     },
-    sanitize: (b) => ({ ...b, content: typeof b.content === "string" ? sanitizeRichText(b.content) : b.content }),
+    sanitize: (b) => ({ ...b, content: typeof b.content === "string" ? sanitizeNewsContent(b.content) : b.content }),
     toTypeScript: (rows) => newsToTypeScript(rows as NewsRow[]),
   },
   projects: {
