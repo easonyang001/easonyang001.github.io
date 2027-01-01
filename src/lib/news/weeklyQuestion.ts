@@ -25,8 +25,8 @@ const withoutLabel = (text: string) => text.replace(/^[^：:。]{1,12}[：:]\s*/
 
 /**
  * The newest paper deep dive, as a headline and one line. Every word comes from
- * the entry: a question is used as the headline if the entry has one,
- * otherwise the entry's own title.
+ * the entry: its `questionTitle` if set, else a question found in the title or
+ * summary, else the entry's own title.
  */
 export function getWeeklyQuestion(items: readonly NewsItem[]): WeeklyQuestion | null {
   const latest = items
@@ -35,11 +35,12 @@ export function getWeeklyQuestion(items: readonly NewsItem[]): WeeklyQuestion | 
   if (!latest) return null;
 
   const title = toPlainText(latest.title);
+  const questionTitle = toPlainText(latest.questionTitle ?? "").trim();
   const summary = sentences(latest.summary);
-  const question = isQuestion(title) ? undefined : summary.find(isQuestion);
+  const question = !questionTitle && isQuestion(title) ? undefined : summary.find(isQuestion);
 
   return {
-    headline: question ? withoutLabel(question) : title,
+    headline: questionTitle || (question ? withoutLabel(question) : title),
     line: summary.find((sentence) => sentence !== question) ?? null,
     href: `/news/${latest.slug}`,
   };

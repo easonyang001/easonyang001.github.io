@@ -58,6 +58,15 @@ describe("getWeeklyQuestion", () => {
     ).toMatchObject({ headline: "A shorter circuit?", line: "Error falls to 0.5 in simulation." });
   });
 
+  it("uses questionTitle first, and does not restate the question below it", () => {
+    const summary = "研究問題：如何有效路由？方法：建立管道。";
+    expect(getWeeklyQuestion([entry({ summary, questionTitle: "更短的電路？" })])).toMatchObject({
+      headline: "更短的電路？",
+      line: "方法：建立管道。",
+    });
+    expect(getWeeklyQuestion([entry({ summary, questionTitle: " " })])?.headline).toBe("如何有效路由？");
+  });
+
   it("omits the line when the summary has no complete sentence", () => {
     expect(getWeeklyQuestion([entry({ summary: "量子週報" })])?.line).toBeNull();
   });

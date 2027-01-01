@@ -100,6 +100,8 @@ export interface NewsItem {
   relatedProjectSlug: string | null;
   relatedPublicationSlug: string | null;
   externalUrl: string | null;
+  /** Short question for the homepage block. Not generated yet (backlog N35). */
+  questionTitle?: string | null;
 }
 
 export interface EducationLesson {
