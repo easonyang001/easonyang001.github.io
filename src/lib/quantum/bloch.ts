@@ -116,3 +116,31 @@ export function gateAxisAngle(gate: GateName, param: number): { axis: [number, n
       return { axis: [0, 0, 1], angle: param };
   }
 }
+
+/** A point on (or direction in) the Bloch sphere, in physical (x, y, z). */
+export type BlochVector = readonly [number, number, number];
+
+export function anglesToVector({ theta, phi }: BlochAngles): BlochVector {
+  return [Math.sin(theta) * Math.cos(phi), Math.sin(theta) * Math.sin(phi), Math.cos(theta)];
+}
+
+/** Right-handed rotation of `v` by `angle` about the unit `axis` (Rodrigues' formula). */
+export function rotateBlochVector(v: BlochVector, axis: BlochVector, angle: number): BlochVector {
+  const [x, y, z] = v;
+  const [nx, ny, nz] = axis;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const along = (nx * x + ny * y + nz * z) * (1 - cos);
+  return [
+    x * cos + (ny * z - nz * y) * sin + nx * along,
+    y * cos + (nz * x - nx * z) * sin + ny * along,
+    z * cos + (nx * y - ny * x) * sin + nz * along,
+  ];
+}
+
+/** Angle between two unit Bloch vectors, 0..pi. Accurate at both ends, unlike acos of the dot product. */
+export function blochDistance(a: BlochVector, b: BlochVector): number {
+  const gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const sum = Math.hypot(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
+  return 2 * Math.atan2(gap, sum);
+}
