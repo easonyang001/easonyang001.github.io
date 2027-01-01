@@ -107,9 +107,12 @@ const realFetch = globalThis.fetch;
 const token = jwt.sign({ sub: "1", username: "tester" }, env.JWT_SECRET);
 let server: Server;
 let base: string;
+let resetLimit: () => void;
 
 beforeAll(async () => {
   const { newsAutomationRouter } = await import("../src/routes/newsAutomation.js");
+  const { publishLimiter } = await import("../src/routes/publishLimiter.js");
+  resetLimit = () => publishLimiter.resetKey("1");
   const app = express().use(express.json()).use("/api/news", newsAutomationRouter);
   await new Promise<void>((resolve) => {
     server = app.listen(0, "127.0.0.1", resolve);
@@ -121,6 +124,8 @@ afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => {
   vi.stubGlobal("fetch", fakeFetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // One user approves far more often here than the rate limit allows.
+  resetLimit();
   draftExists = true;
   draft = {
     id: DRAFT_ID,

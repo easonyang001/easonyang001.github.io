@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { audited, changedFields, type AuditAction } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { publishLimiter } from "./publishLimiter.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
 import { isCalendarDate, isEmail, isSlug, isYear, MAX_YEAR, MIN_YEAR, safeLinkHref } from "../contentRules.js";
@@ -364,7 +365,7 @@ contentRouter.delete("/:type/drafts/:id", auditedContent("delete", async (req, r
   res.status(204).end();
 }));
 
-contentRouter.patch("/:type/drafts/:id/publish", auditedContent("publish", async (req, res, audit) => {
+contentRouter.patch("/:type/drafts/:id/publish", publishLimiter, auditedContent("publish", async (req, res, audit) => {
   const type = req.params.type;
   const spec = SPECS[type];
   const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;

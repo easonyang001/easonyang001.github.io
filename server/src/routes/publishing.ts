@@ -4,6 +4,7 @@ import { CONTENT_TYPES, diffContent, type ContentItem, type ContentType, type Db
 import { getFile, listOpenPulls, publishFileChange, updatePullFile, type OpenPull } from "../github.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { findRemovedSlugs, parseEntries } from "../publishGuard.js";
+import { publishLimiter } from "./publishLimiter.js";
 import { supabase } from "../supabase.js";
 import { SPECS } from "./content.js";
 
@@ -86,7 +87,7 @@ const knownType = (value: string) => CONTENT_TYPES.find((type) => type === value
 const auditedType = (req: Request) => knownType(req.params.type) ?? null;
 
 /** Rebuilds the type's data file from every published row, and opens a PR or updates the one already open. */
-publishingRouter.post("/:type/submit", requireAuth, audited("submit", auditedType, async (req, res, audit) => {
+publishingRouter.post("/:type/submit", requireAuth, publishLimiter, audited("submit", auditedType, async (req, res, audit) => {
   const type = knownType(req.params.type);
   if (!type) {
     res.status(400).json({ error: "Unknown content type" });

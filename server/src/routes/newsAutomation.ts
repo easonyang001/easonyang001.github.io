@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { audited, changedFields } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { publishLimiter } from "./publishLimiter.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
 import { findRemovedSlugs } from "../publishGuard.js";
@@ -202,7 +203,7 @@ newsAutomationRouter.patch("/drafts/:id/reject", audited("reject", "news_draft",
   res.json(data);
 }));
 
-newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft", async (req, res, audit) => {
+newsAutomationRouter.patch("/drafts/:id/approve", publishLimiter, audited("approve", "news_draft", async (req, res, audit) => {
   const { data: draft, error: readError } = await supabase
     .from("news_drafts")
     .select("*")
