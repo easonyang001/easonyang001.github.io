@@ -41,7 +41,7 @@ beforeEach(() => {
       writes.push(`${init.method} ${path}`);
       return answerSave();
     }
-    if (path.endsWith("/drafts")) return Response.json([]);
+    if (path.endsWith("/drafts") || path.endsWith("/sync")) return Response.json([]);
     return Response.json(path.startsWith("/api/news/") ? NEWS_DRAFT : PERSON);
   });
   localStorage.setItem("mrama-admin-session-token", "test-token");

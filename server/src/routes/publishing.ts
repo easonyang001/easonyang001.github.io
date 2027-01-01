@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { CONTENT_TYPES, diffContent, type ContentItem, type ContentType, type DbRow } from "../contentDiff.js";
-import { getFile, listOpenPulls, type OpenPull } from "../github.js";
+import { getFile, listOpenPulls, publishFileChange, updatePullFile, type OpenPull } from "../github.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { parseEntries } from "../publishGuard.js";
+import { findRemovedSlugs, parseEntries } from "../publishGuard.js";
 import { supabase } from "../supabase.js";
 import { SPECS } from "./content.js";
 
@@ -41,23 +41,32 @@ async function readRows(type: ContentType): Promise<DbRow[]> {
   return data;
 }
 
-function isPullFor(type: ContentType, branch: string): boolean {
-  // The weekly workflow opens its News PRs from news/*.
-  return new RegExp(`^content/${type}-\\d+$`).test(branch) || (type === "news" && branch.startsWith("news/"));
+/** PRs this backend opened, whose branch it may therefore write to. */
+function isAdminPull(type: ContentType, branch: string): boolean {
+  return new RegExp(`^content/${type}-\\d+$`).test(branch);
 }
 
-async function readSync(type: ContentType, openPulls: OpenPull[]): Promise<ContentSync> {
-  const [items, rows] = await Promise.all([readMain(type), readRows(type)]);
+function isPullFor(type: ContentType, branch: string): boolean {
+  // The weekly workflow opens its News PRs from news/*.
+  return isAdminPull(type, branch) || (type === "news" && branch.startsWith("news/"));
+}
+
+function pendingChanges(type: ContentType, items: ContentItem[], rows: DbRow[]) {
   const diff = diffContent(type, items, rows);
   const isPublished = (row: { dbStatus: string }) => row.dbStatus === "published";
 
   const added = diff.onlyInDb.filter(isPublished).map((row) => row.slug);
   const changed = diff.different.filter(isPublished).map((row) => row.slug);
   const removed = [...diff.onlyInRepo, ...diff.different.filter((row) => !isPublished(row)).map((row) => row.slug)];
-  const pendingCount = added.length + changed.length + removed.length;
+  return { added, changed, removed, pendingCount: added.length + changed.length + removed.length };
+}
+
+async function readSync(type: ContentType, openPulls: OpenPull[]): Promise<ContentSync> {
+  const [items, rows] = await Promise.all([readMain(type), readRows(type)]);
+  const pending = pendingChanges(type, items, rows);
   const pulls = openPulls.filter((pull) => isPullFor(type, pull.branch));
-  const state = pulls.length > 0 ? "pr_open" : pendingCount > 0 ? "pending_changes" : "in_sync";
-  return { type, state, added, changed, removed, pendingCount, pulls };
+  const state = pulls.length > 0 ? "pr_open" : pending.pendingCount > 0 ? "pending_changes" : "in_sync";
+  return { type, state, ...pending, pulls };
 }
 
 export const publishingRouter = Router();
@@ -69,5 +78,63 @@ publishingRouter.get("/sync", requireAuth, async (_req, res) => {
   } catch (err) {
     console.error("Content sync check failed:", err);
     res.status(502).json({ error: "無法比對網站與後台的內容，請稍後再試。" });
+  }
+});
+
+/** Rebuilds the type's data file from every published row, and opens a PR or updates the one already open. */
+publishingRouter.post("/:type/submit", requireAuth, async (req, res) => {
+  const type = CONTENT_TYPES.find((t) => t === req.params.type);
+  if (!type) {
+    res.status(400).json({ error: "Unknown content type" });
+    return;
+  }
+  const { filePath, toTypeScript } = SPECS[type];
+  const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;
+  // The next sync check should compare with the same main as this does.
+  mainCache.delete(type);
+
+  let fileContent: string;
+  let removedSlugs: string[];
+  try {
+    const [main, rows] = await Promise.all([getFile(filePath), readRows(type)]);
+    if (pendingChanges(type, parseEntries(main.content), rows).pendingCount === 0) {
+      res.json({ result: "in_sync" });
+      return;
+    }
+    fileContent = toTypeScript(rows.filter((row) => row.status === "published"));
+    removedSlugs = findRemovedSlugs(main.content, fileContent);
+  } catch (err) {
+    console.error("Content submit (comparison) failed:", err);
+    res.status(502).json({ error: "無法比對網站與後台的內容，尚未送出。請稍後再試。" });
+    return;
+  }
+  if (removedSlugs.length > 0 && !confirmRemovals) {
+    res.status(409).json({
+      error: `送出後會從網站移除 ${removedSlugs.length} 筆現有內容，尚未送出`,
+      details: removedSlugs,
+    });
+    return;
+  }
+
+  const message = `content: update ${type}`;
+  try {
+    const openPull = (await listOpenPulls()).find((pull) => isAdminPull(type, pull.branch));
+    if (openPull) {
+      await updatePullFile(openPull.branch, filePath, fileContent, message);
+      res.json({ result: "updated", prUrl: openPull.url, prNumber: openPull.number });
+      return;
+    }
+    const pr = await publishFileChange(
+      `content/${type}`,
+      filePath,
+      fileContent,
+      message,
+      message,
+      "Submitted via the /admin panel: every published entry of this type. Review before merging — this never writes to main directly."
+    );
+    res.json({ result: "opened", prUrl: pr.prUrl, prNumber: pr.prNumber });
+  } catch (err) {
+    console.error("Content submit (GitHub PR) failed:", err);
+    res.status(502).json({ error: "無法開啟或更新 Pull Request，變更尚未送出。請稍後再試。" });
   }
 });

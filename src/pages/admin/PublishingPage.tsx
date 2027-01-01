@@ -15,8 +15,10 @@ import {
   listOpenPulls,
   type OpenPull,
 } from "../../lib/admin/publishing.ts";
+import { CONTENT_TYPES } from "../../lib/admin/contentFields.ts";
 import { PUBLISHING } from "../../lib/admin/routes.ts";
 import { useAdminSession } from "./adminSession.ts";
+import ContentSyncStatus from "./ContentSyncStatus.tsx";
 
 const TIME_FORMAT = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Taipei",
@@ -31,7 +33,7 @@ const NEXT_STEPS = [
   },
   {
     term: "後台發布的 News",
-    text: "核准新聞草稿或發布 News 後開啟 PR，檢查通過後自動合併並部署。同時有多個時，只合併最新的一個。",
+    text: "核准新聞草稿或發布 News 後開啟 PR，檢查通過後自動合併並部署。同時有多個時，只合併最新的一個。會移除既有條目的 PR 不會自動合併，需要到 GitHub 合併。",
   },
   {
     term: "Projects、People、Publications",
@@ -88,6 +90,7 @@ export default function PublishingPage() {
   const [result, setResult] = useState<{ pulls: OpenPull[]; loadedAt: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [syncReload, setSyncReload] = useState(0);
   const summary = useRef<HTMLParagraphElement>(null);
 
   const load = async () => {
@@ -130,6 +133,7 @@ export default function PublishingPage() {
             onClick={() => {
               // The button is disabled while loading, which would drop focus.
               summary.current?.focus();
+              setSyncReload((n) => n + 1);
               void load();
             }}
           >
@@ -155,6 +159,18 @@ export default function PublishingPage() {
               ))}
             </ul>
           )}
+        </div>
+      </section>
+
+      <section aria-labelledby="content-sync" className="mt-12">
+        <h2 id="content-sync" className="text-h4 text-text-primary">
+          與網站的同步狀態
+        </h2>
+        <p className="mt-2 max-w-prose text-small text-text-secondary">
+          比對後台已發布的內容與網站。送出會把該類型的所有變更放進同一個 PR。
+        </p>
+        <div className="mt-4">
+          <ContentSyncStatus configs={CONTENT_TYPES} reloadKey={syncReload} showNames onSubmitted={() => void load()} />
         </div>
       </section>
 

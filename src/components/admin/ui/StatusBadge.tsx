@@ -1,9 +1,9 @@
 import { Archive, Check, CircleDashed, Clock, GitPullRequest, Minus, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
 import type { DraftStatus } from "../../../lib/admin/content.ts";
 import type { NewsDraftStatus, QaReport, QaStatus } from "../../../lib/admin/newsDrafts.ts";
-import type { PullStatus } from "../../../lib/admin/publishing.ts";
+import type { ContentSync, PullStatus } from "../../../lib/admin/publishing.ts";
 
-type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | QaStatus | PullStatus;
+type Status = DraftStatus | NewsDraftStatus | QaReport["status"] | QaStatus | PullStatus | ContentSync["state"];
 
 const NEUTRAL = "border-border text-text-secondary";
 const ACTIVE = "border-transparent bg-accent-subtle text-accent-hover";
@@ -20,6 +20,9 @@ const STATUSES: Record<Status, { label: string; Icon: LucideIcon; className: str
   auto_merge: { label: "等待自動合併", Icon: Clock, className: ACTIVE },
   manual_merge: { label: "需人工合併", Icon: GitPullRequest, className: NEUTRAL },
   overdue: { label: "未自動合併", Icon: TriangleAlert, className: WARNING },
+  in_sync: { label: "已同步", Icon: Check, className: NEUTRAL },
+  pending_changes: { label: "尚未送出", Icon: CircleDashed, className: NEUTRAL },
+  pr_open: { label: "PR 待合併", Icon: GitPullRequest, className: ACTIVE },
   none: { label: "無報告", Icon: Minus, className: NEUTRAL },
 };
 

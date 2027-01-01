@@ -125,6 +125,36 @@ export async function publishFileChange(
   return { prUrl: pr.url, prNumber: pr.number };
 }
 
+/**
+ * Replaces filePath on the branch of an open PR. The commit is a merge of main
+ * whose tree is main plus this one file, so the PR cannot conflict with what
+ * was merged after it was opened, and nothing is force-pushed.
+ */
+export async function updatePullFile(
+  branch: string,
+  filePath: string,
+  newContent: string,
+  commitMessage: string
+): Promise<void> {
+  const git = `/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git`;
+  const post = async (path: string, body: unknown) => {
+    const res = await githubRequest(`${git}/${path}`, { method: "POST", body: JSON.stringify(body) });
+    return (await res.json()) as { sha: string };
+  };
+
+  const [headSha, mainSha] = await Promise.all([getBranchSha(branch), getBranchSha("main")]);
+  const mainCommit = (await (await githubRequest(`${git}/commits/${mainSha}`)).json()) as { tree: { sha: string } };
+  const tree = await post("trees", {
+    base_tree: mainCommit.tree.sha,
+    tree: [{ path: filePath, mode: "100644", type: "blob", content: newContent }],
+  });
+  const commit = await post("commits", { message: commitMessage, tree: tree.sha, parents: [headSha, mainSha] });
+  await githubRequest(`${git}/refs/heads/${branch}`, {
+    method: "PATCH",
+    body: JSON.stringify({ sha: commit.sha, force: false }),
+  });
+}
+
 interface RawPull {
   number: number;
   title: string;

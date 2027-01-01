@@ -40,6 +40,18 @@ export function getContentSync(token: string): Promise<ContentSync[]> {
   return adminRequest("/api/content/sync", { token });
 }
 
+export type SubmitResult =
+  | { result: "in_sync" }
+  | { result: "opened" | "updated"; prUrl: string; prNumber: number };
+
+/**
+ * Sends everything that differs from main as one PR. Fails with a 409 listing
+ * the slugs in `details` when that removes live entries and it is not confirmed.
+ */
+export function submitChanges(token: string, type: ContentType, confirmRemovals: boolean): Promise<SubmitResult> {
+  return adminRequest(`/api/content/${type}/submit`, { method: "POST", token, json: { confirmRemovals } });
+}
+
 // Which branches merge themselves is decided by the workflows; see
 // docs/architecture/news-automation.md. The first match wins.
 const KINDS: { pattern: RegExp; label: string; autoMerge: boolean }[] = [

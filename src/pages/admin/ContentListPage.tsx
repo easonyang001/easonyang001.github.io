@@ -23,6 +23,7 @@ import {
 import { CONTENT_TYPES, type ContentTypeConfig } from "../../lib/admin/contentFields.ts";
 import { useAdminSession } from "./adminSession.ts";
 import AdminNotFoundPage from "./AdminNotFoundPage.tsx";
+import ContentSyncStatus from "./ContentSyncStatus.tsx";
 
 // sv-SE formats as YYYY-MM-DD.
 const DATE_FORMAT = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei" });
@@ -80,6 +81,9 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DraftSummary | null>(null);
 
+  /** Publishing, archiving and deleting change what there is to submit. */
+  const [syncReload, setSyncReload] = useState(0);
+
   const searchInput = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
 
@@ -115,6 +119,7 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
     setNotice(null);
     try {
       setNotice(await action());
+      setSyncReload((n) => n + 1);
       await load();
     } catch (error) {
       setActionError({ title: `${verb}失敗`, error });
@@ -173,6 +178,10 @@ function ContentList({ config }: { config: ContentTypeConfig }) {
       <div className="flex items-start justify-between gap-6">
         <PageHeader title={config.label} description="發布會開啟 Pull Request，不會直接寫入 main。" />
         <AddLink />
+      </div>
+
+      <div className="mt-6">
+        <ContentSyncStatus configs={[config]} reloadKey={syncReload} disabled={busyLabel !== null} />
       </div>
 
       <div className="mt-8 space-y-4">

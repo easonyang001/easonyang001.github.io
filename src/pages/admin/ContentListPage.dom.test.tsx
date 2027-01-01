@@ -16,11 +16,18 @@ const row = (id: string, status: string, title: string, updated_at = "2026-12-20
   updated_at,
 });
 
+const IN_SYNC = { state: "in_sync", added: [], changed: [], removed: [], pendingCount: 0, pulls: [] };
+
 let root: Root;
 let host: HTMLDivElement;
 let router: ReturnType<typeof createMemoryRouter>;
 let rows: Row[];
 let requests: string[];
+let sync: Record<string, unknown>;
+let syncChecks: number;
+/** The confirmRemovals sent with each submit. */
+let submits: boolean[];
+let answerSubmit: (confirmRemovals: boolean) => Response;
 /** Overrides the fake backend for a "METHOD /path-suffix". */
 let overrides: Record<string, () => Response | Promise<Response>>;
 
@@ -35,10 +42,23 @@ beforeEach(() => {
   };
   rows = [row("one", "draft", "Alpha", "2026-12-20T17:00:00Z"), row("two", "published", "Beta"), row("three", "archived", "Gamma")];
   requests = [];
+  sync = {};
+  syncChecks = 0;
+  submits = [];
+  answerSubmit = () => Response.json({ result: "opened", prUrl: "https://example.test/pull/7", prNumber: 7 });
   overrides = {};
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const path = url.slice(url.indexOf("/api/"));
     if (!path.startsWith("/api/content/")) return Response.json({});
+    if (path === "/api/content/sync") {
+      syncChecks += 1;
+      return Response.json([{ type: "people", ...IN_SYNC }, { type: "news", ...IN_SYNC, ...sync }]);
+    }
+    if (path === "/api/content/news/submit") {
+      const { confirmRemovals } = JSON.parse(String(init.body)) as { confirmRemovals: boolean };
+      submits.push(confirmRemovals);
+      return answerSubmit(confirmRemovals);
+    }
     const request = `${init.method ?? "GET"} ${path.replace("/api/content/news/drafts", "")}`;
     requests.push(request);
     if (overrides[request]) return overrides[request]();
@@ -231,5 +251,64 @@ describe("row menu", () => {
     await choose("Beta", "封存");
     expect(requests).toContain("PATCH /two/archive");
     expect(main().querySelectorAll("li")[1].textContent).toContain("已封存");
+  });
+});
+
+describe("submitting changes", () => {
+  const syncStatus = () => main().querySelector('div[role="status"]')!;
+  const removal = { state: "pending_changes", removed: ["sample-gone"], pendingCount: 1 };
+  const refuseUnconfirmed = (confirmRemovals: boolean) =>
+    confirmRemovals
+      ? Response.json({ result: "updated", prUrl: "https://example.test/pull/7", prNumber: 7 })
+      : Response.json({ error: "送出後會從網站移除 1 筆現有內容，尚未送出", details: ["sample-gone"] }, { status: 409 });
+
+  it("offers nothing to send when the site matches, and checks again after an action", async () => {
+    await open();
+    expect(syncStatus().textContent).toContain("一致");
+    expect(button("送出變更（1 項）")).toBeUndefined();
+
+    sync = removal;
+    await choose("Beta", "封存");
+    expect(syncChecks).toBe(2);
+    expect(syncStatus().textContent).toContain("有 1 項變更尚未送出");
+    expect(button("送出變更（1 項）")).toBeDefined();
+  });
+
+  it("sends the changes and links the PR", async () => {
+    sync = { state: "pending_changes", changed: ["sample-two"], pendingCount: 1 };
+    await open();
+    await click(button("送出變更（1 項）"));
+    expect(submits).toEqual([false]);
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(syncStatus().querySelector('a[href="https://example.test/pull/7"]')).not.toBeNull();
+    expect(document.activeElement).toBe(syncStatus());
+    expect(syncChecks).toBe(2);
+  });
+
+  it("asks before removing live entries, and sends nothing if cancelled", async () => {
+    sync = removal;
+    answerSubmit = refuseUnconfirmed;
+    await open();
+    await click(button("送出變更（1 項）"));
+    expect(host.querySelector("dialog li")!.textContent).toBe("sample-gone");
+    await click(button("取消"));
+    expect(submits).toEqual([false]);
+    expect(document.activeElement).toBe(syncStatus());
+
+    await click(button("送出變更（1 項）"));
+    await click(button("移除並送出"));
+    expect(submits).toEqual([false, false, true]);
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(syncStatus().textContent).toContain("已更新 PR #7");
+  });
+
+  it("reports a failure and lets the user try again", async () => {
+    sync = removal;
+    answerSubmit = () => Response.json({ error: "無法開啟或更新 Pull Request" }, { status: 502 });
+    await open();
+    await click(button("送出變更（1 項）"));
+    expect(alert()).toContain("送出失敗");
+    expect(alert()).toContain("無法開啟或更新 Pull Request");
+    expect(button("送出變更（1 項）").disabled).toBe(false);
   });
 });

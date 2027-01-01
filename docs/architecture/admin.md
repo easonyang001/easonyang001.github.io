@@ -120,6 +120,7 @@ DELETE /api/content/:type/drafts/:id          刪除（僅草稿）
 PATCH  /api/content/:type/drafts/:id/publish  重新產生資料檔 → 開 PR
 PATCH  /api/content/:type/drafts/:id/archive  封存
 GET    /api/content/sync                      四個類型與 main 的同步狀態
+POST   /api/content/:type/submit              送出該類型的所有變更 → 開 PR 或更新既有 PR
 GET    /api/github/pulls                      列出待審 PR
 
 GET    /api/news/drafts                       週報草稿列表
@@ -135,6 +136,17 @@ PATCH  /api/news/drafts/:id/reject            退回
 `state`（`pr_open` / `pending_changes` / `in_sync`）、`added` / `changed` / `removed` 的 slug
 與對應的 open PR。有 open PR 時一律是 `pr_open`；差異永遠相對於 main，所以包含 PR 裡已有的變更。
 main 的檔案快取 60 秒，PR 與資料庫不快取。
+
+`POST /api/content/:type/submit` 以所有 `published` 的列重新產生資料檔，不改任何列的狀態。
+修改或封存已發布的項目後，用它把變更送到網站。回傳 `result`：
+
+- `in_sync`：與 main 沒有差異，不做任何事。
+- `opened`：開了新 PR。
+- `updated`：該類型已有後台開的 PR（`content/<type>-<timestamp>`），更新最新的那一個。
+  更新時在該分支加一個合併 main 的 commit（不 force push），內容是 main 加上這個資料檔，
+  所以不會與 main 衝突；有人在該分支改過的其他檔案不會保留。
+
+會移除網站現有條目時回 409 與 slug 清單，請求帶 `{"confirmRemovals": true}` 才會送出。
 
 `GET /api/news/drafts` 另外回傳 `qa_status`（由 `qa_report` 彙總：`pass` / `needs_review` / `none`）
 與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行
