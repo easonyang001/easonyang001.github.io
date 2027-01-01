@@ -279,5 +279,5 @@
 - [x] [global][簡單] A39 `SegmentedButton` 加 `aria-pressed` — 螢幕報讀器分不出目前選的是哪一個（A21/A37 回報；公開頁語言切換也用它） — 選取中的按鈕 `aria-pressed="true"`，其他為 false；有測試
 - [x] [lab][簡單] L39 Kernel 任務最後一步幾乎達不到 — 要求 alignment ≥ 0.45，只有 Linear 資料集＋深度 5 達得到（0.454），提示沒講（L18 回報） — 提示引導到可達設定，或調整門檻並說明；固定種子測試確認可完成
 - [ ] [lab] L40 VQE 模型的「Exact」只涵蓋 |01⟩/|10⟩ 區塊 — 多數鍵長下 |00⟩ 能量更低（0.735 Å 約 −1.428 Ha vs Exact −1.137 Ha）；g1 = g2 使最佳 θ 永遠是 π/2；`VQE_NARRATIVE` 仍寫係數是「tabulated」（L16 回報） — 由負責人決定是否重新校準係數；至少把共用文案改成與實際模型一致
-- [ ] [news] N41 精讀缺少預印本說明時由程式補上 — 2026-W53 三語精讀都缺「預印本、未經同行審查」說明，被 gate 擋下（issue #137） — 生成後、存檔前若精讀提到 arXiv 論文卻沒有說明，程式自動在第 1 節加上固定的三語說明句；gate 仍檢查；有測試
-- [ ] [news] N42 解析模型 JSON 前修復公式裡的反斜線 — W53 英文「本週概念」的 `\text` 被 JSON 解成 Tab＋ext（gate 報 math_control_character） — 在 `json.loads` 之前，把公式分隔符內未跳脫的 `\t`、`\f`、`\b`、`\r`、`\n` 後接字母的情況改成雙反斜線；只動公式範圍；有測試（含 \text、\frac、\rangle、\nu）
+- [x] [news] N41 精讀缺少預印本說明時由程式補上 — 2026-W53 三語精讀都缺「預印本、未經同行審查」說明，被 gate 擋下（issue #137） — 生成後、存檔前若精讀提到 arXiv 論文卻沒有說明，程式自動在第 1 節加上固定的三語說明句；gate 仍檢查；有測試
+- [x] [news] N42 解析模型 JSON 前修復公式裡的反斜線 — W53 英文「本週概念」的 `\text` 被 JSON 解成 Tab＋ext（gate 報 math_control_character） — 在 `json.loads` 之前，把公式分隔符內未跳脫的 `\t`、`\f`、`\b`、`\r`、`\n` 後接字母的情況改成雙反斜線；只動公式範圍；有測試（含 \text、\frac、\rangle、\nu）
