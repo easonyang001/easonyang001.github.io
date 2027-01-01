@@ -273,3 +273,5 @@
 - [x] [admin][簡單] A35 瀏覽器上一頁的離開保護測試偶發失敗 — `src/pages/admin/unsavedChanges.dom.test.tsx`「asks before the browser's Back」在完整測試（--maxWorkers=1）時失敗一次，單獨跑 2 次都過 — 改用 `findBy*`／`waitFor` 等待，而不是固定時序；完整測試連跑 3 次都過
 - [ ] [admin] A36 後台富文本編輯器保留 h2 與表格 — `src/components/admin/RichTextEditor.tsx` 沒有表格擴充、標題只開 h3／h4，重新儲存精讀會丟掉表格、h2 降成段落（N40 回報，依程式碼判斷） — 編輯器支援 h2 與表格（TipTap table 擴充，若需新套件由協調者安裝），載入含表格的內容再儲存不變；有測試
 - [ ] [lab] L37 相位圓盤標示全域相位 — 圓盤顯示模擬器原始相位（含全域相位，Rz 會讓 |0⟩ 也轉），畫面沒說明全域相位量測不到（L14 回報） — 預設顯示相對於第一個非零振幅的相對相位，並有一句說明；可切換看原始相位；有測試
+- [ ] [admin] A37 草稿審核頁的預覽（後端轉換） — A20 完成條件的「經消毒的預覽切換」未做；前端沒有 `marked`（A20 回報）。採後端做法，預覽與實際發布一致 — 新增 `POST /api/news/drafts/:id/preview`（JWT）重用發布時的 `renderWeeklyBrief` + 消毒 + 公式保護；審核頁加「編輯／預覽」切換，預覽用 KaTeX 渲染；完成後 A20 打勾
+- [ ] [admin][簡單] A38 週報欄位清空時不要退成原始 JSON — 把標題、摘要或任一段落清空，`parseWeeklyBrief` 不接受空字串，編輯器變成整份 JSON（A20 回報） — 空字串視為「待填」並在欄位顯示必填錯誤，編輯器維持表單；有測試
