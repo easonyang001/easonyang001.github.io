@@ -24,7 +24,7 @@ function Harness() {
   content = value;
   return (
     <form onSubmit={submitted}>
-      <WeeklyBriefEditor brief={parseWeeklyBrief(value)!} disabled={false} onChange={setValue} />
+      <WeeklyBriefEditor brief={parseWeeklyBrief(value, { forEditing: true })!} disabled={false} onChange={setValue} />
     </form>
   );
 }
@@ -95,4 +95,18 @@ it.each([
   expect(description()).toContain(message);
   type("字".repeat(300));
   expect(field().getAttribute("aria-invalid")).not.toBe("true");
+});
+
+it("stays a form when the title is cleared, and publishing validation still fails", () => {
+  const label = [...host.querySelectorAll("label")].find((l) => l.textContent === "標題")!;
+  const input = document.getElementById(label.htmlFor) as HTMLInputElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(input.isConnected).toBe(true);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(document.getElementById(`${input.id}-error`)!.textContent).toBe("必填");
+  expect(parseWeeklyBrief(content, { forEditing: true })).not.toBeNull();
+  expect(parseWeeklyBrief(content)).toBeNull();
 });

@@ -34,7 +34,15 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDocument | null {
+/**
+ * `forEditing` also accepts empty strings (a field still to fill in), so the
+ * editor can keep showing its form. Publishing must stay strict.
+ */
+export function parseWeeklyBrief(
+  raw: string | null | undefined,
+  { forEditing = false }: { forEditing?: boolean } = {},
+): WeeklyBriefDocument | null {
+  const isFilled = (field: unknown) => (forEditing ? typeof field === "string" : isNonEmptyString(field));
   if (!raw) return null;
 
   let value: unknown;
@@ -50,17 +58,17 @@ export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDoc
 
   for (const language of WEEKLY_BRIEF_LANGUAGES) {
     const translation = value.translations[language];
-    if (!isRecord(translation) || !isNonEmptyString(translation.title) || !isNonEmptyString(translation.summary)) {
+    if (!isRecord(translation) || !isFilled(translation.title) || !isFilled(translation.summary)) {
       return null;
     }
-    if (translation.deepDiveSummary !== undefined && !isNonEmptyString(translation.deepDiveSummary)) {
+    if (translation.deepDiveSummary !== undefined && !isFilled(translation.deepDiveSummary)) {
       return null;
     }
     if (!isRecord(translation.sections)) return null;
     for (const section of WEEKLY_BRIEF_SECTION_KEYS) {
-      if (!isNonEmptyString(translation.sections[section])) return null;
+      if (!isFilled(translation.sections[section])) return null;
     }
-    if (translation.conceptOfTheWeek !== undefined && !isNonEmptyString(translation.conceptOfTheWeek)) {
+    if (translation.conceptOfTheWeek !== undefined && !isFilled(translation.conceptOfTheWeek)) {
       return null;
     }
   }

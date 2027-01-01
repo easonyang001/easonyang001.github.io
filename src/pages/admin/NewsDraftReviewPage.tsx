@@ -172,7 +172,7 @@ export default function NewsDraftReviewPage() {
     }
   };
 
-  const weeklyBrief = parseWeeklyBrief(contentMd);
+  const weeklyBrief = parseWeeklyBrief(contentMd, { forEditing: true });
   // prUrl: the PR exists even if reloading the draft afterwards failed.
   const locked = busy !== null || prUrl !== null;
   // Anything typed while approving would be missing from what is published.

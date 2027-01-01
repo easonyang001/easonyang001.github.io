@@ -31,6 +31,8 @@ function deepDiveSummaryError(value: string): string | undefined {
   if (countChars(value) > DEEP_DIVE_SUMMARY_MAX_CHARS) return `請縮短到 ${DEEP_DIVE_SUMMARY_MAX_CHARS} 字以內。`;
 }
 
+const requiredError = (value: string) => (value.trim() ? undefined : "必填");
+
 interface Props {
   brief: WeeklyBriefDocument;
   disabled: boolean;
@@ -67,7 +69,8 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
   // setter rather than fitting updateSection.
   const updateConcept = (value: string) => {
     const next = structuredClone(brief);
-    next.translations[language].conceptOfTheWeek = value;
+    if (value.trim()) next.translations[language].conceptOfTheWeek = value;
+    else delete next.translations[language].conceptOfTheWeek;
     onChange(serializeWeeklyBrief(next), next.translations["zh-TW"].title);
   };
 
@@ -83,7 +86,7 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
         </Segmented>
       </div>
 
-      <Field label="標題">
+      <Field label="標題" error={requiredError(translation.title)}>
         <TextInput
           value={translation.title}
           disabled={disabled}
@@ -91,7 +94,7 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
         />
       </Field>
 
-      <Field label="摘要">
+      <Field label="摘要" error={requiredError(translation.summary)}>
         <Textarea
           rows={3}
           value={translation.summary}
@@ -114,7 +117,7 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
       </Field>
 
       {SECTIONS.map((section) => (
-        <Field key={section.key} label={section.label}>
+        <Field key={section.key} label={section.label} error={requiredError(translation.sections[section.key])}>
           <Textarea
             rows={10}
             value={translation.sections[section.key]}
