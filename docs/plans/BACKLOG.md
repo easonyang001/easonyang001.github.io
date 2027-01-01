@@ -180,7 +180,7 @@
 - [x] [admin] A03 發布前檢查會被移除的條目 — 發布整檔覆寫，沒有任何防護 — `PATCH …/publish` 在產生檔案前讀 main 上現有檔案的 slug；若產生結果會少掉既有 slug，回 409 並列出，除非請求帶 `confirmRemovals: true`；有單元測試（`server/src/routes/content.ts`、新檔 `server/src/publishGuard.ts`）
 - [x] [admin] A04 PR 成功後才標記為已發布 — 現在先寫 `published` 再開 PR，失敗時狀態已錯 — 開 PR 失敗時該列維持原狀態；成功才寫入；回傳 `{ prUrl, prNumber }`（在 A03 之後，同檔 `content.ts`）
 - [x] [admin][簡單] A05 後台頁面加上 noindex — `/admin` 量到 `meta robots = index, follow` — 進入 `/admin` 時 `document.querySelector('meta[name=robots]').content` 為 `noindex, nofollow`，離開後還原；`document.title` 以「後台」開頭（`src/pages/AdminPage.tsx`）
-- [ ] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
+- [x] [admin] A06 架構文件與實作對齊 — 文件的環境變數名稱、端點、資料流與程式不一致 — `docs/architecture/admin.md` 的端點表、環境變數（只列名稱）、寫入流程與 `server/src` 一致；已完成的待辦打勾（含 JWT 2 小時）；寫明「四個資料檔只由後台產生，不直接修改」；不含任何密鑰值（與 N19 同檔，依序）
 
 ### 階段 1：外殼與基礎元件
 
