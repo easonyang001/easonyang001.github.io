@@ -50,6 +50,11 @@ function TallestBin({ data, clock }: PlateauProps) {
   return <>Tallest bin {tallest}</>;
 }
 
+function SourceTitle({ data, clock }: PlateauProps) {
+  const { source } = data.distributions[useQubits(clock) - 1];
+  return <>{source === "computed" ? "Computed gradients" : "Modeled gradients"}</>;
+}
+
 /** The signature figure: gradients collapse onto zero as the circuit widens. */
 export function PlateauStage({ data, clock, settledQubits }: PlateauProps & { settledQubits: number }) {
   const { scope, depth, distributions, trends } = data;
@@ -58,12 +63,16 @@ export function PlateauStage({ data, clock, settledQubits }: PlateauProps & { se
     [distributions, trends, scope, clock],
   );
   const { values } = distributions[settledQubits - 1];
-  const { variance } = trends[scope][settledQubits - 1];
+  const { variance, source } = trends[scope][settledQubits - 1];
+  const origin =
+    source === "computed"
+      ? "Computed from simulated random circuits."
+      : "Illustrative scaling model, not computed from circuits.";
 
   return (
     <LabStage
       label="Gradient histogram and variance by circuit width"
-      description={`${settledQubits} ${settledQubits === 1 ? "qubit" : "qubits"}, depth ${depth}, ${scope} cost: modeled gradient variance ${variance.toExponential(2)}. ${Math.round(shareNearZero(values, NEAR_ZERO) * 100)}% of ${values.length} sampled gradients are within ${NEAR_ZERO} of zero. Illustrative scaling model, not computed from circuits.`}
+      description={`${settledQubits} ${settledQubits === 1 ? "qubit" : "qubits"}, depth ${depth}, ${scope} cost: ${source === "computed" ? "computed" : "modeled"} gradient variance ${variance.toExponential(2)}. ${Math.round(shareNearZero(values, NEAR_ZERO) * 100)}% of ${values.length} sampled gradients are within ${NEAR_ZERO} of zero. ${origin}`}
       draw={draw}
       clock={clock}
       className="h-full"
@@ -76,13 +85,13 @@ export function PlateauStage({ data, clock, settledQubits }: PlateauProps & { se
         return (
           <div aria-hidden="true">
             <p className="absolute left-4 right-4 top-3 text-[12px] leading-4 text-text-primary max-md:text-[11px]">
-              Illustrative scaling model — not computed from circuits
+              Filled: computed from simulated circuits. Hollow: illustrative scaling model, not fitted to them.
             </p>
             {/* The guided task outlines these; it needs them in normal flow. */}
             <div style={box(gradients)}><div data-lab-visual="gradient-samples" className="h-full" /></div>
             <div style={box(trend)}><div data-lab-visual="variance-trend" className="h-full" /></div>
 
-            <span className={plotLabel} style={{ left: gradients.left, top: gradients.top }}>Sampled gradients</span>
+            <span className={plotLabel} style={{ left: gradients.left, top: gradients.top }}><SourceTitle data={data} clock={clock} /></span>
             <span className={`${plotLabel} -translate-x-full`} style={{ left: gradients.left + gradients.width, top: gradients.top }}>
               <TallestBin data={data} clock={clock} />
             </span>

@@ -49,17 +49,17 @@ describe("parseWeeklyBrief", () => {
   });
 });
 
-describe("deepDiveSummary", () => {
+describe.each(["deepDiveSummary", "questionTitle"] as const)("%s", (field) => {
   it("is optional and survives a parse and serialize round trip", () => {
     const brief = makeBrief();
     expect(parseWeeklyBrief(serializeWeeklyBrief(brief))).toEqual(brief);
-    brief.translations["zh-TW"].deepDiveSummary = "精讀摘要";
+    brief.translations["zh-TW"][field] = "精讀文字";
     expect(parseWeeklyBrief(serializeWeeklyBrief(brief))).toEqual(brief);
   });
 
   it("is rejected when present but empty", () => {
     const brief = makeBrief();
-    brief.translations.en.deepDiveSummary = " ";
+    brief.translations.en[field] = " ";
     expect(parseWeeklyBrief(JSON.stringify(brief))).toBeNull();
   });
 });

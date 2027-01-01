@@ -1,205 +1,124 @@
-import { useMemo, useState } from "react";
-import LabNarrative, { VQE_NARRATIVE } from "../../components/LabNarrative.tsx";
-import ToolPageLayout from "../../components/ToolPageLayout.tsx";
-import EnergyThetaChart from "../../components/chemistry/EnergyThetaChart.tsx";
-import PesChart from "../../components/chemistry/PesChart.tsx";
-import { h2Hamiltonian, H2_EQUILIBRIUM_BOND_LENGTH_ANGSTROM } from "../../lib/chemistry/h2data.ts";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import LabNarrative, { VQE_NARRATIVE, type NarrativeConfig } from "../../components/LabNarrative.tsx";
+import type { VqeResultPoint } from "../../components/chemistry/PesChart.tsx";
+import VqeControls from "../../components/chemistry/VqeControls.tsx";
+import { VqeBondFigure, VqeReadouts, VqeStage } from "../../components/chemistry/VqeStage.tsx";
+import type { VqeRun } from "../../components/chemistry/vqePlot.ts";
+import LabShell from "../../components/lab/LabShell.tsx";
+import { useSettledStep } from "../../components/lab/annealing/useAnnealingStep.ts";
+import { useStageClockController } from "../../components/lab/stage/useStageClock.ts";
 import { exactDiagonalize } from "../../lib/chemistry/exact.ts";
-import { analyticEnergyAndGradient, optimizeVQE, scanEnergyCurve } from "../../lib/chemistry/vqe.ts";
+import { h2Hamiltonian, H2_EQUILIBRIUM_BOND_LENGTH_ANGSTROM } from "../../lib/chemistry/h2data.ts";
+import { analyticEnergyAndGradient, traceVQE, wrapAngle } from "../../lib/chemistry/vqe.ts";
 
-const PES_STEPS = 44;
+/** The equilibrium length on the 0.01 angstrom grid of the controls. */
+const INITIAL_BOND_LENGTH = Math.round(H2_EQUILIBRIUM_BOND_LENGTH_ANGSTROM * 100) / 100;
+const INITIAL_THETA = 0.1;
+/** Pace of one optimizer step; long descents are sped up to fit MAX_RUN_MS. */
+const STEP_MS = 90;
+const MAX_RUN_MS = 6000;
+
+// The shell's next step follows labPath, and the scope text here matches how
+// the coefficients are really made: formulas, not a table.
+const NARRATIVE: NarrativeConfig = {
+  ...VQE_NARRATIVE,
+  mission: VQE_NARRATIVE.mission && {
+    ...VQE_NARRATIVE.mission,
+    conclusion: { ...VQE_NARRATIVE.mission.conclusion, nextLab: undefined, nextLabHref: undefined },
+  },
+  modelScope:
+    "A calibrated educational H2 model: two qubits, a one-parameter ansatz, and noiseless optimization. Its coefficients come from simple formulas, not from STO-3G integrals, so it is not an ab initio chemistry result.",
+  researchNotes: [
+    "Exact means exact diagonalization within the |01>, |10> block, the only states this ansatz reaches. At most bond lengths the toy matrix has a lower |00> level outside that block, which is left out of the comparison.",
+    "The optimizer follows the analytic gradient, is deterministic, and includes no shot noise.",
+  ],
+};
 
 export default function VQEH2Page() {
-  const [bondLength, setBondLength] = useState(H2_EQUILIBRIUM_BOND_LENGTH_ANGSTROM);
-  const [theta, setTheta] = useState(0.1);
-  const [bestEnergy, setBestEnergy] = useState<number | null>(null);
-  const [optimizationHistory, setOptimizationHistory] = useState<number[]>([]);
+  const [bondLength, setBondLength] = useState(INITIAL_BOND_LENGTH);
+  const [startTheta, setStartTheta] = useState(INITIAL_THETA);
+  const [results, setResults] = useState<VqeResultPoint[]>([]);
 
-  const hamiltonian = useMemo(() => h2Hamiltonian(bondLength), [bondLength]);
-  const exact = useMemo(() => exactDiagonalize(hamiltonian), [hamiltonian]);
-  const currentEnergy = useMemo(
-    () => analyticEnergyAndGradient(hamiltonian, theta).energy,
-    [hamiltonian, theta]
-  );
-  const thetaCurve = useMemo(() => scanEnergyCurve(hamiltonian, 200), [hamiltonian]);
+  const run = useMemo<VqeRun>(() => {
+    const hamiltonian = h2Hamiltonian(bondLength);
+    return {
+      hamiltonian,
+      exactEnergy: exactDiagonalize(hamiltonian).groundEnergy,
+      trace: traceVQE(hamiltonian, startTheta),
+    };
+  }, [bondLength, startTheta]);
 
-  const pesPoints = useMemo(() => {
-    const points = [];
-    for (let i = 0; i <= PES_STEPS; i++) {
-      const r = 0.3 + (i / PES_STEPS) * (2.5 - 0.3);
-      const h = h2Hamiltonian(r);
-      const vqe = optimizeVQE(h, 0.1, 0.3, 150);
-      const ex = exactDiagonalize(h);
-      points.push({ r, vqeEnergy: vqe.energy, exactEnergy: ex.groundEnergy });
-    }
-    return points;
-  }, []);
+  const steps = run.trace.length - 1;
+  const stepMs = Math.min(STEP_MS, MAX_RUN_MS / Math.max(steps, 1));
+  const { clock, reducedMotion } = useStageClockController({ duration: Math.max(steps, 1) * stepMs, stepMs });
+  // Under reduced motion the clock rests on the result; start from the top here too.
+  useLayoutEffect(() => clock.reset(), [clock]);
 
-  const displayedBest = bestEnergy ?? currentEnergy;
-  const error = Math.abs(displayedBest - exact.groundEnergy);
-  const narrativeCtx = { bondLength, theta, currentEnergy: displayedBest, error, optimized: bestEnergy !== null };
+  // Holds still during playback, so the task and the stage text do not race it.
+  const settledStep = useSettledStep(clock, steps);
+  const theta = run.trace[settledStep];
+  const { energy } = analyticEnergyAndGradient(run.hamiltonian, theta);
+  const optimized = steps > 0 && settledStep === steps;
 
-  const handleOptimize = () => {
-    const result = optimizeVQE(hamiltonian, theta, 0.3, 300);
-    setTheta(((result.theta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
-    setBestEnergy(result.energy);
-    setOptimizationHistory(result.history);
+  useEffect(() => {
+    if (!optimized) return;
+    setResults((previous) => [
+      ...previous.filter((point) => point.bondLength !== bondLength),
+      { bondLength, energy },
+    ]);
+  }, [optimized, bondLength, energy]);
+
+  const changeBondLength = (next: number) => {
+    clock.reset();
+    setBondLength(next);
+  };
+  const changeTheta = (next: number) => {
+    clock.reset();
+    setStartTheta(next);
   };
 
-  const handleBondLengthChange = (r: number) => {
-    setBondLength(r);
-    setBestEnergy(null);
-    setOptimizationHistory([]);
+  const narrativeCtx = {
+    bondLength,
+    theta: wrapAngle(theta),
+    currentEnergy: energy,
+    error: energy - run.exactEnergy,
+    optimized,
   };
 
   return (
-    <ToolPageLayout
-      title="H₂ Ground State (VQE)"
-      path="/lab/vqe-h2"
-      seoDescription="Educational demonstration of the Variational Quantum Eigensolver on a minimal H2 Hamiltonian."
-      description={
-        <>
-          <p className="mt-3 font-mono text-mono-label uppercase text-text-muted">
-            Educational demonstration. Hamiltonian coefficients are precomputed and tabulated, not
-            calculated in-browser. Limited to H₂ in a minimal basis with a two-qubit reduction.
-          </p>
-          <p className="mt-3 text-small text-text-secondary">
-            These coefficients are a self-constructed approximate model, not reproduced from a
-            published ab initio table — no verified source was available in this environment.
-            They are calibrated so the exact ground-state energy matches the standard H₂/STO-3G
-            equilibrium value of about −1.137 Hartree near R = 0.735 Å, a widely-established
-            reference point in quantum chemistry, not a citation to a specific paper.
-          </p>
-        </>
+    <LabShell
+      slug="vqe-h2"
+      modelLabel="A calibrated model, not STO-3G integrals."
+      seoDescription="Educational demonstration of the Variational Quantum Eigensolver on a calibrated two-qubit model of H2."
+      description="Pull the two hydrogen atoms apart to change the energy landscape, then let the optimizer roll down to the lowest energy its one angle can reach."
+      stage={
+        <VqeStage run={run} clock={clock} results={results} onBondLengthChange={changeBondLength} settledStep={settledStep} />
       }
-      panel={
-        <>
-          <div data-lab-control="bond-length">
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="vqe-bond-length" className="font-mono text-mono-label uppercase text-text-muted">
-                Bond Length R
-              </label>
-              <span className="readout font-mono text-small text-text-primary">
-                {bondLength.toFixed(2)} Å
-              </span>
-            </div>
-            <input
-              id="vqe-bond-length"
-              type="range"
-              min={0.3}
-              max={2.5}
-              step={0.01}
-              value={bondLength}
-              onChange={(e) => handleBondLengthChange(Number(e.target.value))}
-              className="slider"
-            />
-          </div>
-
-          <div className="mt-6" data-lab-control="theta">
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="vqe-theta" className="font-mono text-mono-label uppercase text-text-muted">Theta</label>
-              <span className="readout font-mono text-small text-text-primary">
-                {theta.toFixed(3)} rad
-              </span>
-            </div>
-            <input
-              id="vqe-theta"
-              type="range"
-              min={0}
-              max={2 * Math.PI}
-              step={0.001}
-              value={theta}
-              onChange={(e) => setTheta(Number(e.target.value))}
-              className="slider"
-            />
-          </div>
-
-          <button
-            data-lab-control="optimize"
-            onClick={handleOptimize}
-            className="mt-6 w-full rounded-md bg-accent-strong px-3 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-strong/85"
-          >
-            Optimize
-          </button>
-
-          <div className="mt-6 rounded-panel border border-panel-border divide-y divide-panel-divider">
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">E(θ)</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {currentEnergy.toFixed(6)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Min E</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {displayedBest.toFixed(6)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Exact</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {exact.groundEnergy.toFixed(6)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Error</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {error.toFixed(6)}
-              </span>
-            </div>
-          </div>
-        </>
+      readouts={<VqeReadouts run={run} clock={clock} />}
+      controls={
+        <VqeControls
+          run={run}
+          clock={clock}
+          reducedMotion={reducedMotion}
+          onBondLengthChange={changeBondLength}
+          onThetaChange={changeTheta}
+        />
       }
     >
-      <LabNarrative config={VQE_NARRATIVE} ctx={narrativeCtx} announceState>
-        <section className="mb-10" data-lab-visual="molecule-geometry">
-          <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Molecular geometry</p>
-          <svg viewBox="0 0 720 180" role="img" aria-label={`Hydrogen atoms separated by ${bondLength.toFixed(2)} angstrom.`} className="w-full rounded-md border border-border bg-readout-bg">
-            <line x1={360 - bondLength * 70} y1="90" x2={360 + bondLength * 70} y2="90" stroke="#64748B" strokeWidth="3" />
-            <circle cx={360 - bondLength * 70} cy="90" r="24" fill="#8B5CF6" />
-            <circle cx={360 + bondLength * 70} cy="90" r="24" fill="#D946EF" />
-            <text x={360 - bondLength * 70} y="96" textAnchor="middle" fill="#F8FAFC" fontSize="16">H</text>
-            <text x={360 + bondLength * 70} y="96" textAnchor="middle" fill="#F8FAFC" fontSize="16">H</text>
-            <text x="360" y="145" textAnchor="middle" fill="#94A3B8" fontSize="13">R = {bondLength.toFixed(2)} angstrom</text>
-          </svg>
-        </section>
-        <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">E(θ) Curve</p>
-        <div data-lab-visual="energy-theta">
-          <EnergyThetaChart points={thetaCurve} currentTheta={theta} currentEnergy={currentEnergy} />
-        </div>
-
-        <div className="mt-10" data-lab-visual="pes">
-          <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">
-            Potential Energy Surface — VQE (accent) vs. exact (dashed)
-          </p>
-          <PesChart
-            points={pesPoints}
-            equilibriumR={H2_EQUILIBRIUM_BOND_LENGTH_ANGSTROM}
-            currentR={bondLength}
-          />
-        </div>
-
-        {optimizationHistory.length > 1 && (() => {
-          const high = Math.max(...optimizationHistory);
-          const low = Math.min(...optimizationHistory);
-          return (
-            <div className="mt-10" data-lab-visual="optimization-trace">
-              <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Optimization trajectory</p>
-              <div
-                className="grid grid-cols-[repeat(auto-fit,minmax(3px,1fr))] items-end gap-px border-b border-l border-border px-2 pt-4"
-                style={{ height: 180 }}
-                role="img"
-                aria-label={`Optimization energy decreased from ${optimizationHistory[0].toFixed(5)} to ${optimizationHistory[optimizationHistory.length - 1].toFixed(5)} Hartree.`}
-              >
-                {optimizationHistory.map((energy, index) => {
-                  const height = high === low ? 8 : 8 + ((energy - low) / (high - low)) * 140;
-                  return <span key={index} className="block bg-accent/70" style={{ height }} aria-hidden="true" />;
-                })}
-              </div>
-            </div>
-          );
-        })()}
-      </LabNarrative>
-    </ToolPageLayout>
+      <VqeBondFigure run={run} clock={clock} results={results} />
+      <section className="mb-12 max-w-prose">
+        <h2 className="text-h3 text-text-primary">What this model is</h2>
+        <p className="mt-4 text-body text-text-secondary">
+          The Hamiltonian coefficients are smooth formulas with the exact nuclear repulsion 1/R, tuned so the
+          ground energy is about −1.137 Ha near 0.735 Å, the standard H₂/STO-3G reference. Away from that point
+          the curve shows the right shape, not reference values.
+        </p>
+        <p className="mt-4 text-body text-text-secondary">
+          Its two single-qubit terms are equal, so the best angle is π/2 at every bond length and only the depth
+          of the valley changes. “Exact” is the lowest energy among the |01⟩ and |10⟩ states this ansatz can reach.
+        </p>
+      </section>
+      <LabNarrative config={NARRATIVE} ctx={narrativeCtx} />
+    </LabShell>
   );
 }

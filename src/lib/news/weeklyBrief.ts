@@ -12,6 +12,9 @@ export interface WeeklyBriefTranslation {
   // Introduction to literatureDeepDive, plain text. Optional: older drafts do
   // not have it, and the server then uses `summary` instead.
   deepDiveSummary?: string;
+  // Question for the homepage block, plain text. Optional: older briefs do not
+  // have it, and the homepage then picks its own headline.
+  questionTitle?: string;
   sections: Record<WeeklyBriefSectionKey, string>;
   // Optional, not part of WeeklyBriefSectionKey: added after brief-format
   // articles were already published, so it must stay optional or those
@@ -34,7 +37,15 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDocument | null {
+/**
+ * `forEditing` also accepts empty strings (a field still to fill in), so the
+ * editor can keep showing its form. Publishing must stay strict.
+ */
+export function parseWeeklyBrief(
+  raw: string | null | undefined,
+  { forEditing = false }: { forEditing?: boolean } = {},
+): WeeklyBriefDocument | null {
+  const isFilled = (field: unknown) => (forEditing ? typeof field === "string" : isNonEmptyString(field));
   if (!raw) return null;
 
   let value: unknown;
@@ -50,17 +61,20 @@ export function parseWeeklyBrief(raw: string | null | undefined): WeeklyBriefDoc
 
   for (const language of WEEKLY_BRIEF_LANGUAGES) {
     const translation = value.translations[language];
-    if (!isRecord(translation) || !isNonEmptyString(translation.title) || !isNonEmptyString(translation.summary)) {
+    if (!isRecord(translation) || !isFilled(translation.title) || !isFilled(translation.summary)) {
       return null;
     }
-    if (translation.deepDiveSummary !== undefined && !isNonEmptyString(translation.deepDiveSummary)) {
+    if (translation.deepDiveSummary !== undefined && !isFilled(translation.deepDiveSummary)) {
+      return null;
+    }
+    if (translation.questionTitle !== undefined && !isFilled(translation.questionTitle)) {
       return null;
     }
     if (!isRecord(translation.sections)) return null;
     for (const section of WEEKLY_BRIEF_SECTION_KEYS) {
-      if (!isNonEmptyString(translation.sections[section])) return null;
+      if (!isFilled(translation.sections[section])) return null;
     }
-    if (translation.conceptOfTheWeek !== undefined && !isNonEmptyString(translation.conceptOfTheWeek)) {
+    if (translation.conceptOfTheWeek !== undefined && !isFilled(translation.conceptOfTheWeek)) {
       return null;
     }
   }
@@ -73,6 +87,8 @@ export function serializeWeeklyBrief(brief: WeeklyBriefDocument): string {
 }
 
 export const DEEP_DIVE_SUMMARY_MAX_CHARS = 300;
+// Same limits as scripts/generation/brief.py.
+export const QUESTION_TITLE_MAX_CHARS: Record<WeeklyBriefLanguage, number> = { "zh-TW": 36, en: 60, fr: 60 };
 
 /** Counts characters like the generator's Python len(), not UTF-16 units. */
 export function countChars(text: string): number {

@@ -11,6 +11,7 @@ import {
 } from "./LabNarrative.tsx";
 import { twoMoonsDataset } from "../lib/qml/datasets.ts";
 import { trainTrajectory } from "../lib/qml/trajectory.ts";
+import { KERNEL_DATASETS, kernelAlignment, kernelMatrix } from "../lib/qml/kernel.ts";
 
 const LABS = [
   BLOCH_NARRATIVE,
@@ -59,5 +60,14 @@ describe("interactive Lab learning experience", () => {
       trainTrajectory({ dataset: twoMoonsDataset(), layers, learningRate: 0.2, seed: 42, epochs: 80 }).accuracies[80];
     expect(step.completion({ accuracy: accuracyAt80(3) })).toBe(true);
     expect(step.completion({ accuracy: accuracyAt80(2) })).toBe(false);
+  });
+
+  it("reaches the kernel alignment challenge with the hinted settings, not the default depth", () => {
+    const step = KERNEL_NARRATIVE.mission!.steps.find(({ id }) => id === "alignment")!;
+    const dataset = KERNEL_DATASETS.find(({ slug }) => slug === "linear")!.generate();
+    const alignmentAt = (depth: number) =>
+      kernelAlignment(kernelMatrix(dataset, "quantum", { gamma: 0.8, depth }), dataset);
+    expect(step.completion({ alignment: alignmentAt(5) })).toBe(true);
+    expect(step.completion({ alignment: alignmentAt(2) })).toBe(false);
   });
 });

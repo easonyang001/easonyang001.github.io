@@ -9,6 +9,7 @@ from scripts.generation.brief import (
     assemble_brief,
     parse_generated_translation,
     validate_plain_text,
+    validate_translation,
 )
 
 
@@ -17,6 +18,7 @@ def _translation() -> dict:
         "title": "Title",
         "summary": "Summary",
         "deepDiveSummary": "Deep dive summary",
+        "questionTitle": "A shorter circuit?",
         "sections": {
             "weeklyNews": "News",
             "selectedPapers": "Papers",
@@ -64,6 +66,32 @@ def test_limits_the_deep_dive_summary_to_300_characters() -> None:
     translation["deepDiveSummary"] = "x" * 301
     with pytest.raises(ValueError, match=r"deepDiveSummary must not exceed 300 characters"):
         parse_generated_translation("fr", json.dumps(translation))
+
+
+@pytest.mark.parametrize(("language", "limit"), [("zh-TW", 36), ("en", 60), ("fr", 60)])
+def test_limits_the_question_title_per_language(language: str, limit: int) -> None:
+    mark = "\uff1f" if language == "zh-TW" else "?"
+    validate_translation(language, {**_translation(), "questionTitle": "x" * (limit - 1) + mark})
+    with pytest.raises(ValueError, match=rf"{language}\.questionTitle must not exceed {limit} characters"):
+        validate_translation(language, {**_translation(), "questionTitle": "x" * limit + mark})
+
+
+@pytest.mark.parametrize("value", [None, "", " ", 1, "A statement.", "A question? An answer.", "One?\nTwo?", "Is $x$ 2?"])
+def test_rejects_a_bad_question_title_until_the_last_attempt(value: object) -> None:
+    raw = json.dumps({**_translation(), "questionTitle": value})
+    with pytest.raises(ValueError, match=r"en\.questionTitle must"):
+        parse_generated_translation("en", raw)
+    parsed = parse_generated_translation("en", raw, last_attempt=True)
+    assert "questionTitle" not in parsed
+    assert parsed["summary"] == "Summary"
+
+
+def test_question_title_is_optional_in_older_drafts_but_always_requested() -> None:
+    translation = _translation()
+    del translation["questionTitle"]
+    validate_translation("en", translation)
+    with pytest.raises(ValueError, match="questionTitle"):
+        parse_generated_translation("en", json.dumps(translation))
 
 
 @pytest.mark.parametrize(

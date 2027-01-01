@@ -45,10 +45,18 @@ def test_prompts_are_built_per_language_and_include_source_links() -> None:
 def test_prompts_require_plain_text_summaries() -> None:
     prompts, _ = build_prompts([], [], "2026-W32")
     for prompt in prompts.values():
-        assert "Both summary and deepDiveSummary must be plain text" in prompt
+        assert "summary, deepDiveSummary and questionTitle must all be plain text" in prompt
         assert "never more than 300 characters" in prompt
         assert '"deepDiveSummary": ' in prompt
         assert "USD 5 million" in prompt
+
+
+def test_prompts_ask_for_a_question_title_grounded_in_the_paper() -> None:
+    prompts, _ = build_prompts([], [], "2026-W32")
+    for language, limit in (("zh-TW", 36), ("en", 60), ("fr", 60)):
+        assert '"questionTitle": ' in prompts[language]
+        assert f"At most {limit} characters" in prompts[language]
+        assert "Ask only what the supplied source itself asks" in prompts[language]
 
 
 def test_deep_dive_analysis_is_included_and_changes_the_instruction() -> None:

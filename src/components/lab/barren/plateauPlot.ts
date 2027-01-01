@@ -52,8 +52,8 @@ const plotArea = (panel: Box, gutterLeft: number, gutterRight: number): Box => (
 /** Side by side when there is room, otherwise the histogram on top. */
 export function plateauLayout(width: number, height: number): PlateauLayout {
   const left = 16;
-  // The model note above the panels needs two lines on the narrowest phones.
-  const top = width < 340 ? 52 : 36;
+  // The legend above the panels needs two lines on phones.
+  const top = width < 480 ? 52 : 36;
   const innerWidth = width - left * 2;
   const innerHeight = height - top - 12;
   let gradients: Box;
@@ -151,22 +151,27 @@ export function createPlateauPainter(
       context.strokeStyle = SCOPE_COLORS[item];
       context.lineWidth = item === scope ? 2 : 1.5;
       context.beginPath();
-      for (const point of points) {
-        context.lineTo(qubitsX(point.qubits, variance), varianceY(point.variance, variance));
-      }
+      points.forEach((point, i) => {
+        const x = qubitsX(point.qubits, variance);
+        const y = varianceY(point.variance, variance);
+        // The model is not fitted to the computed points, so no line joins them.
+        if (i === 0 || point.source !== points[i - 1].source) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      });
       context.stroke();
-      // Hollow marks: modeled. Filled ones are kept for computed points.
+      // Filled marks: computed from circuits. Hollow ones: modeled.
       context.globalAlpha = 1;
       context.lineWidth = 1.5;
-      context.fillStyle = STAGE_COLOR;
       for (const point of points) {
+        context.fillStyle = point.source === "computed" ? SCOPE_COLORS[item] : STAGE_COLOR;
         traceMark(context, item, qubitsX(point.qubits, variance), varianceY(point.variance, variance), 3);
         context.fill();
         context.stroke();
       }
     }
 
-    // Straight segments on a log axis, so the ring stays on the line.
+    // Straight segments on a log axis, so the ring stays on the line; between
+    // the last computed and first modeled width it crosses the gap.
     const points = trends[scope];
     const fromY = varianceY(points[index].variance, variance);
     const toY = varianceY(points[next].variance, variance);

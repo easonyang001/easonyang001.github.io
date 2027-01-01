@@ -132,7 +132,7 @@ def _generate_valid_translation(language: str, prompt: str) -> dict:
     for attempt in range(1, MAX_BRIEF_ATTEMPTS + 1):
         try:
             generated = generate_draft(prompt, model=GENERATION_MODEL)
-            return parse_generated_translation(language, generated)
+            return parse_generated_translation(language, generated, last_attempt=attempt == MAX_BRIEF_ATTEMPTS)
         except ValueError as error:
             last_error = error
             print(f"{language} 翻譯未通過驗證（第 {attempt} 次嘗試）：{error}")

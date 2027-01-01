@@ -75,16 +75,16 @@
 - [x] [lab] L13 Circuit：套外殼 + 手機版排版 — 390 寬時長條圖與狀態表被右緣切掉，25 個觸控目標過小 — 電路圖在自己的容器內橫捲；狀態表在 768 以下改直排卡片；390 與 360 無頁面橫捲、無裁切；`circuit.test.ts` 通過；第 8 節 1–5 項通過
 - [x] [lab] L14 Circuit：相位圓盤列 — 表格裡的複數看不出相位與干涉 — 新增 `PhaseDiscs`：每個基底態一個圓（半徑 = |振幅|、指針 = 相位），隨「檢視欄」滑桿更新；Bell 範例在最後一欄顯示兩個等大的圓；每個圓有文字替代；16 個狀態在 390 寬排得下（依賴 L13，同檔案）
 - [x] [lab] L15 QUBO：圖與矩陣對照 + 能譜階梯 — 矩陣數字和「決策」之間沒有視覺連結 — Stage 左側節點圖（點節點翻位元，鍵盤可操作）、右側 2ⁿ 狀態能譜階梯並標出目前狀態與最低能量；能量讀數與 `quboEnergy` 一致；CSV 匯出仍可用；`qubo.test.ts` 通過；第 8 節全部通過
-- [ ] [lab] L16 VQE-H₂：拖曳鍵長 + 最佳化滾球 — 2 個控制項沒有名稱，圖內文字在 390 寬只有 8px，且頁面未標示哈密頓量是校準模型 — 可拖曳（與方向鍵）的雙原子圖控制鍵長；E(θ) 上的球依 `optimizeVQE` 的步驟移動；顯示與 `exactDiagonalize` 的差距及 1.6 mHa 帶；標示「calibrated model」；圖內文字 ≥ 11px；無 `accent2`；`vqe.test.ts` 通過
+- [x] [lab] L16 VQE-H₂：拖曳鍵長 + 最佳化滾球 — 2 個控制項沒有名稱，圖內文字在 390 寬只有 8px，且頁面未標示哈密頓量是校準模型 — 可拖曳（與方向鍵）的雙原子圖控制鍵長；E(θ) 上的球依 `optimizeVQE` 的步驟移動；顯示與 `exactDiagonalize` 的差距及 1.6 mHa 帶；標示「calibrated model」；圖內文字 ≥ 11px；無 `accent2`；`vqe.test.ts` 通過
 - [x] [lab] L17 VQC：邊界顯影 + 訓練時間軸 — 訓練過程只看得到最後結果 — 訓練時熱圖逐步更新；結束後時間軸可回放任一步（保存權重、重算畫面）；兩個類別以顏色 + 形狀區分；`DecisionBoundary.tsx` 無 `accent2`；`vqc.test.ts` 通過；第 8 節全部通過
 - [x] [lab] L18 Kernel：Canvas 矩陣 + 與散佈圖連動 — `main` 內 1612 個 tab 停駐點，鍵盤使用者無法通過這一頁 — 矩陣改為單一 Canvas、單一停駐點 + 方向鍵 + `aria-live`；指到格子時散佈圖標出對應兩點；RBF 與量子核並排；`main` 內停駐點 ≤ 40；無 `accent2`
 - [x] [lab] L19 Barren Plateau：標示模型 + 坍縮直方圖 — 梯度是公式加高斯取樣，頁面沒有說明，容易被當成模擬結果 — Stage 顯示梯度直方圖與對數座標變異數曲線（local / global）；畫面上固定顯示「Illustrative scaling model — not computed from circuits」；無 `accent2`；第 8 節全部通過
-- [ ] [lab] L20 Barren Plateau：n ≤ 4 改用實際電路計算 — 讓至少一部分資料點是真的算出來的 — `barrenPlateau.ts` 新增以模擬器 + parameter-shift 取樣的純函式與測試（固定種子可重現、變異數隨 n 下降）；圖上「computed」與「model」用不同標記；若無法在 16ms 分批預算內完成則回報並維持 L19，不強行上線（依賴 L19，同檔案）
+- [x] [lab] L20 Barren Plateau：n ≤ 4 改用實際電路計算 — 讓至少一部分資料點是真的算出來的 — `barrenPlateau.ts` 新增以模擬器 + parameter-shift 取樣的純函式與測試（固定種子可重現、變異數隨 n 下降）；圖上「computed」與「model」用不同標記；若無法在 16ms 分批預算內完成則回報並維持 L19，不強行上線（依賴 L19，同檔案）
 
 ### 階段 3：遊戲
 
 - [ ] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px（依賴 L01、L07）
-- [ ] [lab] L22 舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
+- [x] [lab] L22 （作廢：負責人決定 LAB01 保留原網址，之後依規格重做）舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
 
 ### 階段 4：收尾
 
@@ -114,7 +114,7 @@
 
 ### 第 0 階段：先讓排程活過來
 
-- [ ] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
+- [x] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
 - [x] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
 - [x] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過
 - [x] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
@@ -145,9 +145,9 @@
 
 ### 第 4 階段：清理與 Digest
 
-- [ ] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
+- [x] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
 - [ ] [news] N21 決定 W35 草稿要不要補發（負責人操作） — 08-24 產生、未核准，內容已是 4 個月前 — 在 `/admin` 核准或拒絕
-- [ ] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
+- [x] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
 - [x] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週積了 20 個 — 新檔 `.github/workflows/digest_pr_automerge.yml` 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 
 **並行分組（E）**
@@ -207,7 +207,7 @@
 
 - [x] [admin] A22 內容同步狀態端點 — 修改或封存已發布項目後不會產生 PR，也看不出落差 — `GET /api/content/sync` 回傳四個類型的 `in_sync / pending_changes / pr_open`、新增與移除的 slug、對應 PR；需 JWT；有單元測試（新檔 `server/src/routes/publishing.ts`、`server/src/index.ts`）
 - [x] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
-- [ ] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
+- [x] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
 - [x] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `014_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
 - [x] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
 - [ ] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
@@ -264,7 +264,7 @@
 - [x] [news] N33 週報內頁改成「左側目錄＋右側章節」版面 — 參考 PDF 第 2 頁：左欄顯示日期區間、01 技術新聞／02 論文選讀／03 論文研討、歷史期數；每則標示來源類型（企業公告／預印本·數值模擬）與來源連結（寫出機構或 arXiv 編號）；語言切換在右上；手機改單欄、目錄可收合；章節可單獨分享（錨點） — 沿用網站字體與標籤；1440/390 無橫向捲動；鍵盤可操作
 - [x] [news] N34 論文精讀頁改成「研討講義」版面 — 參考 PDF 第 3 頁：研究問題、比較表、讀圖結論、主持人提問側欄、時間分配、小型驗證提案（標「尚未執行」）、查核位置 — 只呈現資料中已有的欄位，沒有的就不顯示，不得編造；不得暗示活動已舉辦；先盤點現有精讀資料有哪些欄位，缺的欄位另開生成端項目（在 N33 之後，同檔 `NewsDetailPage.tsx`）
 - [x] [home] H02 研討問題區塊更接近參考圖 — H01 目前只有標題、一行字與連結，區塊約 400px 高、右半空白，和參考圖第 1 頁的問句＋右側線條圖差很多 — 高度收斂（1440 ≤ 280px）；右側放一個安靜的示意線條（沿用 Hero 粒子／線條語彙，不新增動畫）；標題用 N35 的問句欄位（沒有時維持現狀）；1440/390 截圖給負責人
-- [ ] [news] N35 週報生成「問句標題」欄位 — 首頁研討問題需要「Fewer CNOT gates. A shorter circuit?」這種問句，目前資料沒有（H01 回報） — 生成端為論文精讀產生 `questionTitle`（三語、純文字、≤ 60 字、必須是原文研究問題的改寫，不得加入原文沒有的主張）；`publish_gate` 檢查格式；前端型別與後台編輯器可見
+- [x] [news] N35 週報生成「問句標題」欄位 — 首頁研討問題需要「Fewer CNOT gates. A shorter circuit?」這種問句，目前資料沒有（H01 回報） — 生成端為論文精讀產生 `questionTitle`（三語、純文字、≤ 60 字、必須是原文研究問題的改寫，不得加入原文沒有的主張）；`publish_gate` 檢查格式；前端型別與後台編輯器可見
 - [x] [news] N36 KaTeX 內嵌字型被 CSP 擋下 — W33 公式頁在 build 後的主控台出現 `data:` 字型被擋（N33 回報） — CSP 的 `font-src` 允許 KaTeX 需要的來源（或改用自架字型檔），W33 頁主控台無 CSP 錯誤，公式字型正確
 - [ ] [news] N37 新聞保存原始來源、發布者與類型 — 新聞連結全是 Google News 轉址，版面無法標「企業公告」與機構名（N33 回報） — 生成端解析並儲存原始網址、發布者、類型（企業公告／媒體報導等），不確定時留空；週報內頁據此標示；不得猜測
 - [x] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
@@ -272,9 +272,10 @@
 - [x] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
 - [x] [admin][簡單] A35 瀏覽器上一頁的離開保護測試偶發失敗 — `src/pages/admin/unsavedChanges.dom.test.tsx`「asks before the browser's Back」在完整測試（--maxWorkers=1）時失敗一次，單獨跑 2 次都過 — 改用 `findBy*`／`waitFor` 等待，而不是固定時序；完整測試連跑 3 次都過
 - [ ] [admin] A36 後台富文本編輯器保留 h2 與表格 — `src/components/admin/RichTextEditor.tsx` 沒有表格擴充、標題只開 h3／h4，重新儲存精讀會丟掉表格、h2 降成段落（N40 回報，依程式碼判斷） — 編輯器支援 h2 與表格（TipTap table 擴充，若需新套件由協調者安裝），載入含表格的內容再儲存不變；有測試
-- [ ] [lab] L37 相位圓盤標示全域相位 — 圓盤顯示模擬器原始相位（含全域相位，Rz 會讓 |0⟩ 也轉），畫面沒說明全域相位量測不到（L14 回報） — 預設顯示相對於第一個非零振幅的相對相位，並有一句說明；可切換看原始相位；有測試
+- [x] [lab] L37 相位圓盤標示全域相位 — 圓盤顯示模擬器原始相位（含全域相位，Rz 會讓 |0⟩ 也轉），畫面沒說明全域相位量測不到（L14 回報） — 預設顯示相對於第一個非零振幅的相對相位，並有一句說明；可切換看原始相位；有測試
 - [x] [admin] A37 草稿審核頁的預覽（後端轉換） — A20 完成條件的「經消毒的預覽切換」未做；前端沒有 `marked`（A20 回報）。採後端做法，預覽與實際發布一致 — 新增 `POST /api/news/drafts/:id/preview`（JWT）重用發布時的 `renderWeeklyBrief` + 消毒 + 公式保護；審核頁加「編輯／預覽」切換，預覽用 KaTeX 渲染；完成後 A20 打勾
-- [ ] [admin][簡單] A38 週報欄位清空時不要退成原始 JSON — 把標題、摘要或任一段落清空，`parseWeeklyBrief` 不接受空字串，編輯器變成整份 JSON（A20 回報） — 空字串視為「待填」並在欄位顯示必填錯誤，編輯器維持表單；有測試
+- [x] [admin][簡單] A38 週報欄位清空時不要退成原始 JSON — 把標題、摘要或任一段落清空，`parseWeeklyBrief` 不接受空字串，編輯器變成整份 JSON（A20 回報） — 空字串視為「待填」並在欄位顯示必填錯誤，編輯器維持表單；有測試
 - [x] [lab][簡單] L38 VQC 任務在預設設定下達不到 — 預設（Two Moons、2 層、學習率 0.2）準確率停在約 75–80%，任務要求 80%（L17 回報） — 任務提示引導到可達成的設定（如 3 層），或把門檻改成預設可達的值並說明；預設設定下實測任務可完成
-- [ ] [global][簡單] A39 `SegmentedButton` 加 `aria-pressed` — 螢幕報讀器分不出目前選的是哪一個（A21/A37 回報；公開頁語言切換也用它） — 選取中的按鈕 `aria-pressed="true"`，其他為 false；有測試
-- [ ] [lab][簡單] L39 Kernel 任務最後一步幾乎達不到 — 要求 alignment ≥ 0.45，只有 Linear 資料集＋深度 5 達得到（0.454），提示沒講（L18 回報） — 提示引導到可達設定，或調整門檻並說明；固定種子測試確認可完成
+- [x] [global][簡單] A39 `SegmentedButton` 加 `aria-pressed` — 螢幕報讀器分不出目前選的是哪一個（A21/A37 回報；公開頁語言切換也用它） — 選取中的按鈕 `aria-pressed="true"`，其他為 false；有測試
+- [x] [lab][簡單] L39 Kernel 任務最後一步幾乎達不到 — 要求 alignment ≥ 0.45，只有 Linear 資料集＋深度 5 達得到（0.454），提示沒講（L18 回報） — 提示引導到可達設定，或調整門檻並說明；固定種子測試確認可完成
+- [ ] [lab] L40 VQE 模型的「Exact」只涵蓋 |01⟩/|10⟩ 區塊 — 多數鍵長下 |00⟩ 能量更低（0.735 Å 約 −1.428 Ha vs Exact −1.137 Ha）；g1 = g2 使最佳 θ 永遠是 π/2；`VQE_NARRATIVE` 仍寫係數是「tabulated」（L16 回報） — 由負責人決定是否重新校準係數；至少把共用文案改成與實際模型一致

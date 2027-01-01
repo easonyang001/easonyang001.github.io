@@ -48,7 +48,7 @@ CRITIC_SYSTEM_TEMPLATE = """You are a fact-checking editor reviewing a finished 
 The "summary" and "deepDiveSummary" fields are published on their own as the introductions of two articles, so review them as carefully as the body.
 
 WHAT TO CHECK
-1. Unsupported claims: statements in the content not backed by the grounding sources. Go through "summary" and "deepDiveSummary" one factual claim at a time and ask whether the grounding sources support it; the same claim appearing in the body is not support. Report each unsupported one in "unsupported_claims", starting the entry with the field name, e.g. "summary: ...".
+1. Unsupported claims: statements in the content not backed by the grounding sources. Go through "summary" and "deepDiveSummary" one factual claim at a time and ask whether the grounding sources support it; the same claim appearing in the body is not support. Report each unsupported one in "unsupported_claims", starting the entry with the field name, e.g. "summary: ...". "questionTitle" (if present) is a headline on the homepage: report it the same way if it asks something the paper does not ask, or implies a claim or result the grounding sources do not support.
 2. Numerical mismatches: any number, metric, or count in the content that doesn't match the grounding sources.
 3. Missing caveats: places where a caveat the sources support (e.g. preprint/not peer-reviewed, simulator vs. hardware, physical vs. logical qubits) is absent from the content.
 4. Overclaiming: hype language (breakthrough, revolutionary, groundbreaking, proves, demonstrates) not justified by the sources' own framing.
@@ -72,6 +72,9 @@ CONTENT TO REVIEW
 
 === deepDiveSummary ===
 {deep_dive_summary}
+
+=== questionTitle ===
+{question_title}
 
 === weeklyNews ===
 {weekly_news}
@@ -108,6 +111,7 @@ def build_critic_prompt(translation: dict, papers: list[dict], news: list[dict],
         deep_dive_block=format_deep_dive(deep_dive, translation.get("title", "")),
         summary=translation.get("summary") or "(none)",
         deep_dive_summary=translation.get("deepDiveSummary") or "(none)",
+        question_title=translation.get("questionTitle") or "(none)",
         weekly_news=translation["sections"]["weeklyNews"],
         selected_papers=translation["sections"]["selectedPapers"],
         literature_deep_dive=translation["sections"]["literatureDeepDive"],
