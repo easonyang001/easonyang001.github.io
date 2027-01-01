@@ -14,7 +14,7 @@ export default function HomeLab() {
     >
       <div className="grid gap-6 sm:grid-cols-2">
         {featured.map((tool) => (
-          <Link key={tool.slug} to={`/lab/${tool.slug}`} className="glass-card p-8">
+          <Link key={tool.slug} to={`/lab/${tool.slug}`} className="surface-card p-8">
             <div className="flex items-center justify-between gap-4">
               <h3 className="text-h3 text-text-primary">{tool.name}</h3>
               <span className="shrink-0 rounded-md border border-border px-2 py-1 font-mono text-mono-label uppercase text-text-secondary">

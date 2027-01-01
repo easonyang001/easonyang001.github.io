@@ -36,7 +36,7 @@ export default function ResearchPage() {
       filters={
         <Link
           to="/projects"
-          className="inline-block text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
+          className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-block text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
         >
           Applied Projects &rarr;
         </Link>
@@ -68,7 +68,7 @@ export default function ResearchPage() {
                         <div className="flex flex-wrap items-center gap-3">
                           <h2 className="text-h3 text-text-primary">{area.title}</h2>
                           {area.status !== "active" && (
-                            <span className="rounded-md border border-border px-2 py-0.5 font-mono text-mono-label uppercase text-text-muted">
+                            <span className="rounded-md border border-border px-2 py-0.5 font-mono text-mono-label uppercase text-text-secondary">
                               {area.status}
                             </span>
                           )}

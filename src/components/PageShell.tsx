@@ -14,7 +14,7 @@ export default function PageShell({ eyebrow, title, description, children, path 
   useSeo({ title, description, path });
 
   return (
-    <section className="section-container border-t border-border">
+    <section className="section-container section-container--page border-t border-border">
       <div className="max-w-prose">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1 className={`${eyebrow ? "mt-4" : ""} text-h2 md:text-h2-lg text-text-primary`}>{title}</h1>

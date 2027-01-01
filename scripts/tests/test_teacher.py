@@ -37,6 +37,13 @@ def test_build_teacher_prompt_includes_facts_and_language() -> None:
     assert "French" in prompt
 
 
+@pytest.mark.parametrize("language", ["zh-TW", "en", "fr"])
+def test_build_teacher_prompt_requires_the_preprint_disclaimer(language: str) -> None:
+    prompt = teacher.build_teacher_prompt(DEEP_DIVE, "A Great Paper", language)
+    assert "always state in one plain sentence that this paper is a preprint that has not been peer reviewed" in prompt
+    assert "the preprint / not peer reviewed statement from rule 6" in prompt
+
+
 def test_parse_deep_dive_accepts_valid_response() -> None:
     content = teacher.parse_deep_dive(_walkthrough_json())
     assert "30-Second Overview" in content

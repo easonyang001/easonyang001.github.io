@@ -4,6 +4,7 @@ import ListPageLayout from "../components/ListPageLayout.tsx";
 import EmptyState from "../components/EmptyState.tsx";
 import { publications } from "../data/publications.ts";
 import { sanitizeRichText } from "../lib/sanitize.ts";
+import { safeLinkHref } from "../lib/safeLink.ts";
 
 type PublicationDirectorySection = {
   title: "Publication" | "Preprint";
@@ -28,7 +29,7 @@ function FilterSelect({
 }) {
   return (
     <div>
-      <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">{label}</label>
+      <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">{label}</label>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -122,7 +123,7 @@ export default function PublicationsPage() {
       filters={
         <div className="space-y-6">
           <div>
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
               Search
             </label>
             <input
@@ -143,20 +144,20 @@ export default function PublicationsPage() {
             <a
               key={section.title}
               href={`#${section.title.toLowerCase()}`}
-              className="home-explore-card group block rounded-[26px] border border-white/14 bg-slate-950/72 p-6 text-left shadow-[0_20px_70px_rgba(2,6,23,0.38)] backdrop-blur-3xl transition-all duration-200 hover:border-white/20 hover:translate-y-[-2px]"
+              className="group block rounded-lg border border-border bg-surface p-8 text-left transition-colors duration-150 hover:border-border-strong hover:bg-surface-raised"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.24em] text-white/46">
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">
                     Directory
                   </p>
-                  <h2 className="mt-2 text-h3 text-white">{section.title}</h2>
+                  <h2 className="mt-2 text-h3 text-text-primary">{section.title}</h2>
                 </div>
-                <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-white/14 bg-white/8 px-3 text-small font-semibold text-white/84">
+                <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-md border border-border px-3 font-mono text-small font-medium text-text-primary">
                   {section.count}
                 </span>
               </div>
-              <p className="mt-4 text-small text-white/68">
+              <p className="mt-4 text-small text-text-secondary">
                 {section.title === "Publication"
                   ? "Peer-reviewed work, accepted papers, and conference material."
                   : "Preprints and working papers currently in circulation."}
@@ -177,12 +178,12 @@ export default function PublicationsPage() {
             <section key={section.title} id={section.title.toLowerCase()} className="space-y-8 scroll-mt-24">
               <div className="flex items-end justify-between gap-4 border-b border-border pb-3">
                 <div>
-                  <p className="eyebrow">{section.title}</p>
+                  <p className="font-mono text-mono-label uppercase text-text-secondary">{section.title}</p>
                   <h2 className="mt-3 text-h2 text-text-primary">
                     {section.title === "Publication" ? "Published work" : "Working papers"}
                   </h2>
                 </div>
-                <span className="font-mono text-mono-label uppercase text-text-muted">
+                <span className="font-mono text-mono-label uppercase text-text-secondary">
                   {section.years.reduce((count, [, pubs]) => count + pubs.length, 0)} items
                 </span>
               </div>
@@ -195,10 +196,10 @@ export default function PublicationsPage() {
               ) : (
                 <div className="space-y-6">
                   {section.years.map(([year, pubs]) => (
-                    <div key={`${section.title}-${year}`} className="rounded-2xl border border-border bg-surface/40 p-5">
+                    <div key={`${section.title}-${year}`} className="rounded-lg border border-border bg-surface/40 p-5">
                       <div className="flex items-center justify-between gap-4">
                         <p className="font-mono text-mono-label uppercase tracking-[0.22em] text-accent">{year}</p>
-                        <span className="font-mono text-mono-label uppercase text-text-muted">
+                        <span className="font-mono text-mono-label uppercase text-text-secondary">
                           {pubs.length} {pubs.length === 1 ? "item" : "items"}
                         </span>
                       </div>
@@ -206,53 +207,61 @@ export default function PublicationsPage() {
                         {pubs.map((pub) => (
                           <div key={pub.slug} className="relative">
                             <div className="absolute -left-[1.85rem] top-4 h-0.5 w-4 bg-border" />
-                            <div className="glass-card p-8">
-                              <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-muted">
-                                <span>{pub.venue}</span>
-                                <span>&middot;</span>
-                                <span>{pub.type}</span>
-                                <span>&middot;</span>
-                                <span>{pub.status}</span>
+                            <div className="surface-card p-8">
+                              <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
+                                {[pub.venue, pub.type, pub.status]
+                                  .filter(
+                                    (part, i, parts): part is NonNullable<typeof part> =>
+                                      !!part && parts.findIndex((p) => p?.toLowerCase() === part.toLowerCase()) === i
+                                  )
+                                  .join(" · ")}
                               </div>
 
                               <h3 className="mt-3 text-h3 text-text-primary">{pub.title}</h3>
+                              {pub.authors.length > 0 && (
+                                <p data-authors className="mt-2 text-small text-text-secondary">
+                                  {pub.authors.join(", ")}
+                                </p>
+                              )}
                               <div
                                 className="mt-3 max-w-prose text-small text-text-secondary [&_a]:text-accent [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5"
                                 dangerouslySetInnerHTML={{ __html: sanitizeRichText(pub.abstract) }}
                               />
 
-                              <div className="mt-5 flex flex-wrap gap-5">
-                                {pub.pdfUrl && (
+                              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-8 md:gap-y-5">
+                                {safeLinkHref(pub.pdfUrl) && (
                                   <a
-                                    href={pub.pdfUrl}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    href={safeLinkHref(pub.pdfUrl) ?? undefined}
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <FileText size={14} /> PDF
                                   </a>
                                 )}
-                                {pub.doiUrl && (
+                                {safeLinkHref(pub.doiUrl) && (
                                   <a
-                                    href={pub.doiUrl}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    href={safeLinkHref(pub.doiUrl) ?? undefined}
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Link2 size={14} /> DOI
                                   </a>
                                 )}
-                                {pub.codeUrl && (
+                                {safeLinkHref(pub.codeUrl) && (
                                   <a
-                                    href={pub.codeUrl}
-                                    className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                    href={safeLinkHref(pub.codeUrl) ?? undefined}
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
                                   >
                                     <Code2 size={14} /> Code
                                   </a>
                                 )}
-                                <button
-                                  onClick={() => handleCopyBibtex(pub.bibtex, pub.slug)}
-                                  className="inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
-                                >
-                                  <Quote size={14} />
-                                  {copiedSlug === pub.slug ? "Copied!" : "BibTeX"}
-                                </button>
+                                {pub.bibtex?.trim() && (
+                                  <button
+                                    onClick={() => handleCopyBibtex(pub.bibtex, pub.slug)}
+                                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-flex items-center gap-1.5 text-small font-medium text-text-secondary transition-colors duration-150 hover:text-accent"
+                                  >
+                                    <Quote size={14} />
+                                    {copiedSlug === pub.slug ? "Copied!" : "BibTeX"}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </div>

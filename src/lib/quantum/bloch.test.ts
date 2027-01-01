@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
   anglesToState,
+  anglesToVector,
+  blochDistance,
+  gateAxisAngle,
+  rotateBlochVector,
   stateToAngles,
   applySingleQubitGate,
   normalizeGlobalPhase,
@@ -85,5 +89,51 @@ describe("bloch sphere quantum math", () => {
       const { p0, p1 } = probabilityFromState(result);
       expect(Math.abs(p0 + p1 - 1)).toBeLessThan(1e-10);
     }
+  });
+});
+
+describe("gates as rotations", () => {
+  const gates = ["X", "Y", "Z", "H", "Rx", "Ry", "Rz"] as const;
+  const starts = [
+    { theta: 0, phi: 0 },
+    { theta: Math.PI, phi: 0 },
+    { theta: Math.PI / 2, phi: Math.PI / 2 },
+    { theta: 1.1, phi: 0.7 },
+    { theta: 2.4, phi: 5.1 },
+  ];
+
+  it("turning about gateAxisAngle ends where the gate matrix puts the state", () => {
+    for (const gate of gates) {
+      for (const param of gate.startsWith("R") ? [0, 0.4, Math.PI / 2, 4, 2 * Math.PI] : [0]) {
+        for (const start of starts) {
+          const { axis, angle } = gateAxisAngle(gate, param);
+          const turned = rotateBlochVector(anglesToVector(start), axis, angle);
+          const applied = anglesToVector(stateToAngles(applySingleQubitGate(anglesToState(start), gate, param)));
+          expect(blochDistance(turned, applied)).toBeLessThan(1e-7);
+        }
+      }
+    }
+  });
+
+  it("is right-handed: Rz by 90 degrees takes |+> to |+i>", () => {
+    const turned = rotateBlochVector([1, 0, 0], [0, 0, 1], Math.PI / 2);
+    expect(blochDistance(turned, [0, 1, 0])).toBeLessThan(1e-12);
+  });
+
+  it("stays on the sphere and sweeps steadily along the way", () => {
+    const from = anglesToVector({ theta: 1.1, phi: 0.7 });
+    const { axis, angle } = gateAxisAngle("H", 0);
+    for (let i = 0; i <= 10; i += 1) {
+      const v = rotateBlochVector(from, axis, (angle * i) / 10);
+      expect(Math.hypot(...v)).toBeCloseTo(1, 12);
+      // A rotation keeps the component along its axis.
+      expect(v[0] * axis[0] + v[2] * axis[2]).toBeCloseTo(from[0] * axis[0] + from[2] * axis[2], 12);
+    }
+  });
+
+  it("measures the angle between states, exactly at 0 and 180 degrees", () => {
+    expect(blochDistance([0, 0, 1], [0, 0, 1])).toBe(0);
+    expect(blochDistance([0, 0, 1], [0, 0, -1])).toBeCloseTo(Math.PI, 12);
+    expect(blochDistance([0, 0, 1], [1, 0, 0])).toBeCloseTo(Math.PI / 2, 12);
   });
 });

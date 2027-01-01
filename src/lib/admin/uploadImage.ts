@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+import { adminRequest } from "./apiClient.ts";
+
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -31,9 +32,9 @@ function putWithProgress(signedUrl: string, file: File, onProgress?: (pct: numbe
     };
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Upload failed: ${xhr.status}`));
+      else reject(new Error(`圖片上傳失敗（${xhr.status}），請稍後再試`));
     };
-    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.onerror = () => reject(new Error("圖片上傳失敗，請檢查網路後再試"));
     const body = new FormData();
     body.append("cacheControl", "3600");
     body.append("", file);
@@ -42,8 +43,8 @@ function putWithProgress(signedUrl: string, file: File, onProgress?: (pct: numbe
 }
 
 export function validateImageFile(file: File): string | null {
-  if (!ALLOWED_IMAGE_MIME.includes(file.type)) return "Unsupported file type. Use JPEG, PNG, WebP, or GIF.";
-  if (file.size > MAX_IMAGE_SIZE) return "File is too large. Max 5MB.";
+  if (!ALLOWED_IMAGE_MIME.includes(file.type)) return "不支援的檔案格式，請使用 JPEG、PNG、WebP 或 GIF";
+  if (file.size > MAX_IMAGE_SIZE) return "檔案太大，上限為 5MB";
   return null;
 }
 
@@ -56,25 +57,16 @@ export async function uploadImageFile(
   const invalid = validateImageFile(file);
   if (invalid) throw new Error(invalid);
 
-  const res = await fetch(`${API_BASE}/api/images/upload-url`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ filename: file.name, type, contentType: file.type }),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed: ${res.status}`);
-  }
-  const { uploadUrl, publicUrl, path } = await res.json();
+  const { uploadUrl, publicUrl, path } = await adminRequest<UploadedImage & { uploadUrl: string }>(
+    "/api/images/upload-url",
+    { method: "POST", token, json: { filename: file.name, type, contentType: file.type } }
+  );
 
   await putWithProgress(uploadUrl, file, onProgress);
 
   return { publicUrl, path };
 }
 
-export async function deleteImageFile(token: string, path: string): Promise<void> {
-  await fetch(`${API_BASE}/api/images/${path}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export function deleteImageFile(token: string, path: string): Promise<void> {
+  return adminRequest(`/api/images/${path}`, { method: "DELETE", token });
 }

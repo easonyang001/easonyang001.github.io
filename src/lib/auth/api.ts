@@ -1,36 +1,24 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+import { AdminApiError, adminRequest } from "../admin/apiClient.ts";
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error ?? `Request failed: ${response.status}`);
-  }
-  return response;
-}
+// Both calls skip the 401 handler: here a 401 means "wrong password" or "ask
+// for a login", not that a session ended while someone was working.
 
 export async function login(username: string, password: string): Promise<string> {
-  const res = await request("/api/login", {
+  const { token } = await adminRequest<{ token: string }>("/api/login", {
     method: "POST",
-    body: JSON.stringify({ username, password }),
+    json: { username, password },
+    skipUnauthorizedHandler: true,
   });
-  const data = await res.json();
-  return data.token;
+  return token;
 }
 
+/** False only when the backend rejects the token; throws when it could not give an answer. */
 export async function verifySession(token: string): Promise<boolean> {
   try {
-    await request("/api/verify", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    await adminRequest("/api/verify", { token, skipUnauthorizedHandler: true });
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (err instanceof AdminApiError && err.isUnauthorized) return false;
+    throw err;
   }
 }

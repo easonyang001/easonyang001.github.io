@@ -1,14 +1,16 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import AboutCircuitBackground from "./AboutCircuitBackground.tsx";
 
 export default function AboutHero() {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <section id="story" className="section-container relative overflow-hidden border-t border-border scroll-mt-24">
+    <section id="story" className="section-container section-container--page relative overflow-hidden border-t border-border scroll-mt-24">
       <AboutCircuitBackground />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-background/40 to-background" />
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.4, ease: "easeOut" }}

@@ -65,7 +65,7 @@ export default function LabToolPage() {
         </div>
 
         <aside className="space-y-6">
-          <div className="glass-card p-6">
+          <div className="surface-card p-6">
             <p className="eyebrow">Status</p>
             <p className="mt-3 text-h3 text-text-primary">
               {tool.status === "published" ? "Live implementation" : "Implementation blueprint"}
@@ -77,7 +77,7 @@ export default function LabToolPage() {
             </p>
           </div>
 
-          <div className="glass-card p-6">
+          <div className="surface-card p-6">
             <p className="eyebrow">Profile</p>
             <div className="mt-4 divide-y divide-border">
               <div className="flex items-center justify-between gap-4 py-3">
@@ -98,7 +98,7 @@ export default function LabToolPage() {
           </div>
 
           {tool.modes && (
-            <div className="glass-card p-6">
+            <div className="surface-card p-6">
               <p className="eyebrow">Modes</p>
               <div className="mt-5 space-y-5">
                 <div>
@@ -126,7 +126,7 @@ export default function LabToolPage() {
             </div>
           )}
 
-          <div className="glass-card p-6">
+          <div className="surface-card p-6">
             <p className="eyebrow">Next build slice</p>
             <div className="mt-4 flex items-start gap-3">
               <SlidersHorizontal className="mt-1 shrink-0 text-accent" size={18} />

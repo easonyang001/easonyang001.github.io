@@ -42,4 +42,9 @@ describe("sanitizeRichText", () => {
     const html = '<p><a href="https:example.com">bad link</a></p>';
     expect(sanitizeRichText(html)).toBe("<p><a>bad link</a></p>");
   });
+
+  it("keeps h2 and tables, without their handlers or styles", () => {
+    const html = '<h2>t</h2><table style="width:1px"><thead><tr><th onclick="x()">a</th></tr></thead><tbody><tr><td>b</td></tr></tbody></table>';
+    expect(sanitizeRichText(html)).toBe("<h2>t</h2><table><thead><tr><th>a</th></tr></thead><tbody><tr><td>b</td></tr></tbody></table>");
+  });
 });

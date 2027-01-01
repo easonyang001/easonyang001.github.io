@@ -8,7 +8,6 @@ export const site: SiteConfig = {
     "Advancing Quantum Information, Artificial Intelligence, and Intelligent Optimization.",
   aboutBlurb: "An independent research initiative co-founded across Taiwan and France in 2026.",
   foundedYear: 2026,
-  email: "contact@mrama-institute.org",
   githubUrl: "https://github.com/easonyang001",
   githubHandle: "github.com/easonyang001",
   location: "Taiwan",

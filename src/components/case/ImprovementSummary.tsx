@@ -40,7 +40,7 @@ function MetricRow({ entry, primary }: { entry: MetricEntry; primary?: boolean }
 
 export default function ImprovementSummary({ improvement }: { improvement: MramaCaseSchemaV1["improvement"] }) {
   return (
-    <div className="glass-card p-8">
+    <div className="surface-card p-8">
       <p className="text-h4 text-text-primary">{improvement.primary.name}</p>
       <div className="mt-3">
         <MetricRow entry={improvement.primary} primary />

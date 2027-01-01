@@ -23,12 +23,13 @@ export const QUBO_TEMPLATES: QuboTemplate[] = [
   {
     slug: "maxcut-triangle",
     name: "Max-Cut triangle",
-    description: "Three binary variables choose a graph partition. Lower energy means more cut edges.",
+    description: "Split three connected nodes into groups 0 and 1. The energy is minus the number of cut edges.",
     variables: ["A", "B", "C"],
+    // Each edge adds 2·xi·xj − xi − xj: −1 when its ends differ, otherwise 0.
     matrix: [
-      [0, 2, 2],
-      [0, 0, 2],
-      [0, 0, 0],
+      [-2, 2, 2],
+      [0, -2, 2],
+      [0, 0, -2],
     ],
   },
   {
@@ -46,7 +47,7 @@ export const QUBO_TEMPLATES: QuboTemplate[] = [
   {
     slug: "coverage",
     name: "Sensor coverage",
-    description: "Pick sensors with installation costs and overlap penalties.",
+    description: "Pick sensors with coverage rewards and overlap penalties.",
     variables: ["N", "E", "S", "W"],
     matrix: [
       [-4, 3, 1, 2],
@@ -135,4 +136,50 @@ export function greedyQubo(matrix: QuboMatrix): QuboSolution {
 
   const energy = quboEnergy(bits, matrix);
   return { bits, energy, objectiveEnergy: energy, penaltyEnergy: 0, feasible: true, violations: [] };
+}
+
+export interface QuboTerm {
+  /** Row and column in Q, with row ≤ col. Equal for a single-variable term. */
+  row: number;
+  col: number;
+  value: number;
+}
+
+/** The non-zero entries of Q that this assignment switches on. They sum to its energy. */
+export function activeTerms(bits: Bitstring, matrix: QuboMatrix): QuboTerm[] {
+  const terms: QuboTerm[] = [];
+  for (let row = 0; row < bits.length; row++) {
+    for (let col = row; col < bits.length; col++) {
+      if (bits[row] && bits[col] && matrix[row][col] !== 0) terms.push({ row, col, value: matrix[row][col] });
+    }
+  }
+  return terms;
+}
+
+export interface EnergyLevel {
+  energy: number;
+  /** How many assignments share this energy. */
+  degeneracy: number;
+}
+
+/** Sums of decimal coefficients can differ in the last digits; treat those as one level. */
+const LEVEL_TOLERANCE = 1e-9;
+
+export interface EnergySpectrum {
+  /** Distinct energies, lowest first. */
+  levels: EnergyLevel[];
+  /** Level index of each entry of the ranked list. */
+  levelOf: number[];
+}
+
+/** Groups a ranking from `evaluateQubo` into distinct energy levels. */
+export function energySpectrum(ranked: QuboSolution[]): EnergySpectrum {
+  const levels: EnergyLevel[] = [];
+  const levelOf = ranked.map(({ energy }) => {
+    const last = levels[levels.length - 1];
+    if (last && Math.abs(energy - last.energy) <= LEVEL_TOLERANCE) last.degeneracy += 1;
+    else levels.push({ energy, degeneracy: 1 });
+    return levels.length - 1;
+  });
+  return { levels, levelOf };
 }

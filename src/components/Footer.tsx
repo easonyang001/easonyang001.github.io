@@ -11,7 +11,7 @@ export default function Footer() {
               {site.name} {site.tagline}
             </p>
           </div>
-          <p className="font-mono text-mono-label uppercase text-text-muted">
+          <p className="font-mono text-mono-label uppercase text-text-secondary">
             &copy; 2026 Mrama Institute. All rights reserved.
           </p>
         </div>

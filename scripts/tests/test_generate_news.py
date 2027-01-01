@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 
 import pytest
@@ -12,6 +14,7 @@ def _translation_json(*, empty_section: bool = False) -> str:
     translation = {
         "title": "Title",
         "summary": "Summary",
+        "deepDiveSummary": "Deep dive summary",
         "sections": {
             "weeklyNews": "News",
             "selectedPapers": "" if empty_section else "Papers",
@@ -58,6 +61,18 @@ def test_generate_valid_translation_retries_after_a_bad_response(monkeypatch, ca
 
     assert translation["sections"]["selectedPapers"] == "Papers"
     assert "未通過驗證" in capsys.readouterr().out
+
+
+def test_generate_valid_translation_retries_after_markup_in_summary(monkeypatch, capsys) -> None:
+    bad = json.loads(_translation_json())
+    bad["summary"] = "This week:\n- First result"
+    responses = iter([json.dumps(bad), _translation_json()])
+    monkeypatch.setattr(generate_news, "generate_draft", lambda *args, **kwargs: next(responses))
+
+    translation = generate_news._generate_valid_translation("en", "prompt")
+
+    assert translation["summary"] == "Summary"
+    assert "must be plain text" in capsys.readouterr().out
 
 
 def test_generate_valid_translation_retries_when_generate_draft_itself_raises(monkeypatch) -> None:
@@ -324,3 +339,51 @@ def test_generate_valid_brief_propagates_a_translation_failure(monkeypatch) -> N
 
     with pytest.raises(ValueError, match="translation refused"):
         generate_news._generate_valid_brief({"zh-TW": "zh-TW prompt", "en": "en prompt", "fr": "fr prompt"})
+
+
+@pytest.mark.parametrize(
+    ("target", "stage"),
+    [
+        ("init_supabase_client", "Supabase connect"),
+        ("fetch_arxiv_papers", "arXiv"),
+        ("build_prompts", "OpenAI"),
+    ],
+)
+def test_failure_prints_traceback_and_stage_without_secrets(monkeypatch, capsys, target, stage) -> None:
+    fake_key = "fake-service-key-123456"
+    fake_url = "https://fakeproject.supabase.co"
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", fake_key)
+    monkeypatch.setenv("SUPABASE_URL", fake_url)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+
+    def fail(*args, **kwargs):
+        raise RuntimeError(f"boom 100%\n{fake_key} fakeproject.supabase.co sk-abcdef123456 https://x.test/a?key=hidden")
+
+    monkeypatch.setattr(sys, "argv", ["generate_news.py", "--force"])
+    monkeypatch.setattr(generate_news, "init_supabase_client", lambda: object())
+    monkeypatch.setattr(generate_news, "check_existing_draft", lambda supabase, week: None)
+    monkeypatch.setattr(generate_news, "fetch_arxiv_papers", lambda days_back: [])
+    monkeypatch.setattr(generate_news, "fetch_news_items", lambda: [])
+    monkeypatch.setattr(generate_news, "select_top_items", lambda papers, news: {"papers": [], "news": []})
+    monkeypatch.setattr(generate_news, target, fail)
+
+    assert generate_news.run() == 1
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    assert "Traceback (most recent call last)" in captured.err
+    assert f"::error::News automation failed at stage [{stage}]: RuntimeError: boom 100%25" in captured.out
+    for secret in (fake_key, "fakeproject", "sk-abcdef", "key=hidden"):
+        assert secret not in output
+
+
+def test_import_failure_prints_traceback_and_stage(tmp_path) -> None:
+    (tmp_path / "supabase.py").write_text("raise ImportError('broken dependency')\n", encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": str(tmp_path), "GITHUB_ACTIONS": "true"}
+
+    result = subprocess.run(
+        [sys.executable, generate_news.__file__, "--dry-run"], env=env, capture_output=True, text=True
+    )
+
+    assert result.returncode == 1
+    assert "Traceback (most recent call last)" in result.stderr
+    assert "::error::News automation failed at stage [import]: ImportError: broken dependency" in result.stdout

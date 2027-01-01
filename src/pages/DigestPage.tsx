@@ -37,10 +37,11 @@ export default function DigestPage() {
       filters={
         allKeywords.length > 1 && (
           <div>
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
+            <label htmlFor="digest-keyword" className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
               Keyword
             </label>
             <select
+              id="digest-keyword"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
@@ -64,7 +65,7 @@ export default function DigestPage() {
         <div className="space-y-12">
           {filteredWeeks.map((week) => (
             <div key={week.week}>
-              <p className="mb-6 font-mono text-mono-label uppercase text-accent">{week.week}</p>
+              <h2 className="mb-6 font-mono text-mono-label uppercase text-accent">{week.week}</h2>
               <div className="space-y-8 border-t border-border">
                 {week.papers.map((paper) => (
                   <div key={paper.arxivId} className="border-b border-border pt-6 pb-2">

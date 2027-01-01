@@ -9,6 +9,8 @@ import {
   VQC_NARRATIVE,
   VQE_NARRATIVE,
 } from "./LabNarrative.tsx";
+import { twoMoonsDataset } from "../lib/qml/datasets.ts";
+import { trainTrajectory } from "../lib/qml/trajectory.ts";
 
 const LABS = [
   BLOCH_NARRATIVE,
@@ -49,5 +51,13 @@ describe("interactive Lab learning experience", () => {
     expect(steps[1].completion({ p0: 0.5 })).toBe(true);
     expect(steps[2].completion({ p0: 0.5, phi: Math.PI / 2 })).toBe(true);
     expect(steps[3].completion({ p1: 1 })).toBe(true);
+  });
+
+  it("reaches the VQC accuracy challenge with the guided settings, not the default depth", () => {
+    const step = VQC_NARRATIVE.mission!.steps.find(({ id }) => id === "accuracy")!;
+    const accuracyAt80 = (layers: number) =>
+      trainTrajectory({ dataset: twoMoonsDataset(), layers, learningRate: 0.2, seed: 42, epochs: 80 }).accuracies[80];
+    expect(step.completion({ accuracy: accuracyAt80(3) })).toBe(true);
+    expect(step.completion({ accuracy: accuracyAt80(2) })).toBe(false);
   });
 });

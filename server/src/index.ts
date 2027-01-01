@@ -5,7 +5,9 @@ import { authRouter } from "./auth.js";
 import { githubRouter } from "./routes/github.js";
 import { imagesRouter } from "./routes/images.js";
 import { contentRouter } from "./routes/content.js";
+import { publishingRouter } from "./routes/publishing.js";
 import { newsAutomationRouter } from "./routes/newsAutomation.js";
+import { auditRouter } from "./routes/audit.js";
 
 const app = express();
 const port = process.env.PORT ?? 3001;
@@ -25,6 +27,8 @@ app.use(
         callback(new Error("Not allowed by CORS"));
       }
     },
+    // Otherwise the login page cannot tell how long a rate limit lasts.
+    exposedHeaders: ["Retry-After"],
   })
 );
 app.use((_req, res, next) => {
@@ -42,8 +46,10 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use("/api", authRouter);
 app.use("/api/github", githubRouter);
 app.use("/api/images", imagesRouter);
+app.use("/api/content", publishingRouter);
 app.use("/api/content", contentRouter);
 app.use("/api/news", newsAutomationRouter);
+app.use("/api/audit", auditRouter);
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Error && err.message === "Not allowed by CORS") {
@@ -55,6 +61,6 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 };
 app.use(errorHandler);
 
-app.listen(port, () => {
+export const server = app.listen(port, () => {
   console.log(`mrama-admin-server listening on port ${port}`);
 });

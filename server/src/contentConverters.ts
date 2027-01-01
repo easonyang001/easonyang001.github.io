@@ -94,7 +94,7 @@ export interface PersonRow {
 }
 
 /** Falls back to a two-letter initial when no avatar has been uploaded yet. */
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/);
   const first = parts[0]?.[0] ?? "";
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";

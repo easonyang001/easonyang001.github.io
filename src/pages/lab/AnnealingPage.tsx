@@ -1,284 +1,181 @@
 import { useMemo, useState } from "react";
-import LabNarrative, { ANNEALING_NARRATIVE } from "../../components/LabNarrative.tsx";
-import ToolPageLayout from "../../components/ToolPageLayout.tsx";
-import { Segmented, SegmentedButton } from "../../components/Segmented.tsx";
+import LabNarrative, { ANNEALING_NARRATIVE, type NarrativeConfig } from "../../components/LabNarrative.tsx";
+import LabShell from "../../components/lab/LabShell.tsx";
+import { EnsembleReadouts, EnsembleStage } from "../../components/lab/annealing/EnsembleStage.tsx";
+import PlaybackControls, { secondaryButton } from "../../components/lab/annealing/PlaybackControls.tsx";
+import SingleRun from "../../components/lab/annealing/SingleRun.tsx";
+import { useSettledStep } from "../../components/lab/annealing/useAnnealingStep.ts";
+import { LabSegmented } from "../../components/lab/controls/LabSegmented.tsx";
+import { LabSlider } from "../../components/lab/controls/LabSlider.tsx";
+import type { StageClock } from "../../components/lab/stage/stageClock.ts";
+import { useStageClockController } from "../../components/lab/stage/useStageClock.ts";
 import {
   ANNEALING_LANDSCAPES,
-  runAnnealing,
+  runEnsemble,
   sampleLandscape,
+  type AnnealingEnsemble,
+  type AnnealingLandscape,
+  type EnsembleStart,
 } from "../../lib/optimization/annealing.ts";
 
-const W = 720;
-const H = 320;
-const PAD = 36;
+/** Every run takes this long, however many steps it has. */
+const RUN_MS = 9000;
 
-function scaleX(x: number): number {
-  return PAD + (x / 100) * (W - PAD * 2);
+// The shell's next step follows labPath; the narrative's own link would point
+// back to the previous tool.
+const NARRATIVE: NarrativeConfig = {
+  ...ANNEALING_NARRATIVE,
+  mission: ANNEALING_NARRATIVE.mission && {
+    ...ANNEALING_NARRATIVE.mission,
+    conclusion: { ...ANNEALING_NARRATIVE.mission.conclusion, nextLab: undefined, nextLabHref: undefined },
+  },
+};
+
+const LANDSCAPE_OPTIONS = ANNEALING_LANDSCAPES.map((item) => ({ value: item.slug, label: item.name }));
+const START_OPTIONS: { value: EnsembleStart; label: string }[] = [
+  { value: "spread", label: "Spread out" },
+  { value: "trap", label: "False valley" },
+];
+
+interface GuidedTaskProps {
+  landscape: AnnealingLandscape;
+  ensemble: AnnealingEnsemble;
+  clock: StageClock;
+  initialTemperature: number;
+  coolingRate: number;
+  seed: number;
 }
 
-function scaleY(value: number, min: number, max: number): number {
-  if (max === min) return H / 2;
-  return H - PAD - ((value - min) / (max - min)) * (H - PAD * 2);
-}
-
-function pathFromPoints(points: { x: number; y: number }[]): string {
-  return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+/** The mission follows walker 1, and reads its state when playback stops. */
+function GuidedTask({ landscape, ensemble, clock, initialTemperature, coolingRate, seed }: GuidedTaskProps) {
+  const step = useSettledStep(clock, ensemble.steps);
+  const ctx = useMemo(() => {
+    const { lead } = ensemble;
+    const current = lead[step];
+    const energies = sampleLandscape(landscape).map((point) => point.energy);
+    const minEnergy = Math.min(...energies);
+    const maxEnergy = Math.max(...energies);
+    return {
+      step,
+      temperature: current.temperature,
+      acceptedRatio: lead.filter((point) => point.accepted).length / lead.length,
+      bestEnergyRatio: (current.bestEnergy - minEnergy) / (maxEnergy - minEnergy),
+      accepted: current.accepted,
+      currentEnergy: current.energy,
+      bestEnergy: current.bestEnergy,
+      landscapeSlug: landscape.slug,
+      initialTemperature,
+      coolingRate,
+      seed,
+    };
+  }, [landscape, ensemble, step, initialTemperature, coolingRate, seed]);
+  return <LabNarrative config={NARRATIVE} ctx={ctx} />;
 }
 
 export default function AnnealingPage() {
   const [landscapeSlug, setLandscapeSlug] = useState(ANNEALING_LANDSCAPES[0].slug);
+  const [start, setStart] = useState<EnsembleStart>("spread");
   const [initialTemperature, setInitialTemperature] = useState(2.5);
   const [coolingRate, setCoolingRate] = useState(0.965);
   const [steps, setSteps] = useState(160);
   const [seed, setSeed] = useState(7);
-  const [cursor, setCursor] = useState(160);
 
   const landscape =
     ANNEALING_LANDSCAPES.find((item) => item.slug === landscapeSlug) ?? ANNEALING_LANDSCAPES[0];
-  const landscapePoints = useMemo(() => sampleLandscape(landscape), [landscape]);
-  const trace = useMemo(
-    () => runAnnealing({ landscape, initialTemperature, coolingRate, steps, seed }),
-    [landscape, initialTemperature, coolingRate, steps, seed]
+  const ensemble = useMemo(
+    () => runEnsemble({ landscape, initialTemperature, coolingRate, steps, seed, start }),
+    [landscape, initialTemperature, coolingRate, steps, seed, start],
   );
-  const clampedCursor = Math.min(cursor, trace.length - 1);
-  const current = trace[clampedCursor];
+  const { clock, reducedMotion } = useStageClockController({ duration: RUN_MS, stepMs: RUN_MS / steps });
 
-  const allEnergyValues = [...landscapePoints.map((point) => point.energy), ...trace.map((point) => point.energy)];
-  const minEnergy = Math.min(...allEnergyValues);
-  const maxEnergy = Math.max(...allEnergyValues);
-  const landscapePath = pathFromPoints(
-    landscapePoints.map((point) => ({
-      x: scaleX(point.x),
-      y: scaleY(point.energy, minEnergy, maxEnergy),
-    }))
-  );
-  const tracePath = pathFromPoints(
-    trace.slice(0, clampedCursor + 1).map((point) => ({
-      x: scaleX(point.x),
-      y: scaleY(point.energy, minEnergy, maxEnergy),
-    }))
-  );
-  const bestPath = pathFromPoints(
-    trace.map((point) => ({
-      x: PAD + (point.step / steps) * (W - PAD * 2),
-      y: scaleY(point.bestEnergy, minEnergy, maxEnergy),
-    }))
-  );
-  const acceptedCount = trace.filter((point) => point.accepted).length;
-  const acceptedRatio = trace.length > 0 ? acceptedCount / trace.length : 0;
-  const currentTemperature = initialTemperature * Math.pow(coolingRate, clampedCursor);
-  const bestEnergyRatio =
-    maxEnergy > minEnergy ? (current.bestEnergy - minEnergy) / (maxEnergy - minEnergy) : 0;
-  const narrativeCtx = {
-    step: clampedCursor,
-    temperature: currentTemperature,
-    acceptedRatio,
-    bestEnergyRatio,
-    accepted: current.accepted,
-    currentEnergy: current.energy,
-    bestEnergy: current.bestEnergy,
-    landscapeSlug,
-    initialTemperature,
-    coolingRate,
-    seed,
-  };
-
-  const resetRun = () => {
-    setSeed((value) => value + 1);
-    setCursor(steps);
+  /** A new setting shows its outcome at once; Run replays how it came about. */
+  const change = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    clock.finish();
   };
 
   return (
-    <ToolPageLayout
-      eyebrow="Optimization Lab"
-      title="Annealing Simulator"
-      path="/lab/annealing"
+    <LabShell
+      slug="annealing"
+      modelLabel="Classical simulated annealing — a conceptual model, not quantum annealing."
       seoDescription="Explore how temperature controls stochastic search in simulated annealing, from exploration to exploitation."
-      description={
-        <p className="mt-3 text-small text-text-secondary">
-          Explore how temperature controls stochastic search. Accepted uphill moves help the solver
-          escape local minima early, while cooling gradually turns exploration into exploitation.
-        </p>
+      description="Heat lets 64 independent walkers climb between valleys; cooling makes them settle. The share that ends in the global basin is the success rate of your settings."
+      stage={
+        <div data-lab-visual="landscape" className="h-full">
+          <EnsembleStage landscape={landscape} ensemble={ensemble} clock={clock} />
+        </div>
       }
-      panel={
+      readouts={<EnsembleReadouts ensemble={ensemble} clock={clock} />}
+      controls={
         <>
-          <div data-lab-control="landscape">
-            <p className="mb-3 font-mono text-mono-label uppercase text-text-muted">Landscape</p>
-            <Segmented>
-              {ANNEALING_LANDSCAPES.map((item) => (
-                <SegmentedButton
-                  key={item.slug}
-                  active={landscapeSlug === item.slug}
-                  onClick={() => {
-                    setLandscapeSlug(item.slug);
-                    setCursor(steps);
-                  }}
-                >
-                  {item.name}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-            <p className="mt-3 text-small text-text-secondary">{landscape.description}</p>
-          </div>
-
-          <div className="mt-6" data-lab-control="temperature">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Initial T</label>
-              <span className="readout font-mono text-small text-text-primary">
-                {initialTemperature.toFixed(2)}
-              </span>
-            </div>
-            <input
-              type="range"
+          <PlaybackControls clock={clock} duration={RUN_MS} steps={steps} reducedMotion={reducedMotion} />
+          <div data-lab-control="temperature">
+            <LabSlider
+              label="Initial T"
+              value={initialTemperature}
               min={0.2}
               max={8}
               step={0.05}
-              value={initialTemperature}
-              onChange={(event) => setInitialTemperature(Number(event.target.value))}
-              className="slider"
+              onChange={change(setInitialTemperature)}
+              format={(value) => value.toFixed(2)}
             />
+            <p className="text-small text-text-secondary">
+              The T bar uses the energy scale: a climb that tall is accepted 37% of the time.
+            </p>
           </div>
-
-          <div className="mt-6" data-lab-control="cooling">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Cooling</label>
-              <span className="readout font-mono text-small text-text-primary">
-                {coolingRate.toFixed(3)}
-              </span>
-            </div>
-            <input
-              type="range"
+          <div data-lab-control="cooling">
+            <LabSlider
+              label="Cooling"
+              value={coolingRate}
               min={0.9}
               max={0.995}
               step={0.001}
-              value={coolingRate}
-              onChange={(event) => setCoolingRate(Number(event.target.value))}
-              className="slider"
+              onChange={change(setCoolingRate)}
+              format={(value) => value.toFixed(3)}
             />
           </div>
-
-          <div className="mt-6" data-lab-control="steps">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Steps</label>
-              <span className="readout font-mono text-small text-text-primary">{steps}</span>
-            </div>
-            <input
-              type="range"
-              min={40}
-              max={320}
-              step={1}
-              value={steps}
-              onChange={(event) => {
-                const next = Number(event.target.value);
-                setSteps(next);
-                setCursor(next);
-              }}
-              className="slider"
-            />
+          <div data-lab-control="steps">
+            <LabSlider label="Steps" value={steps} min={40} max={320} onChange={change(setSteps)} />
           </div>
-
-          <div className="mt-6" data-lab-control="trace">
-            <div className="mb-2 flex items-center justify-between">
-              <label className="font-mono text-mono-label uppercase text-text-muted">Trace</label>
-              <span className="readout font-mono text-small text-text-primary">
-                {clampedCursor} / {steps}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={steps}
-              step={1}
-              value={clampedCursor}
-              onChange={(event) => setCursor(Number(event.target.value))}
-              className="slider"
+          <div data-lab-control="landscape">
+            <LabSegmented
+              label="Landscape"
+              options={LANDSCAPE_OPTIONS}
+              value={landscapeSlug}
+              onChange={change(setLandscapeSlug)}
             />
+            <p className="mt-2 text-small text-text-secondary">{landscape.description}</p>
           </div>
-
-          <div className="mt-6">
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-muted">
-              Seed
-            </label>
-            <input
-              type="number"
-              value={seed}
-              onChange={(event) => setSeed(Number(event.target.value) || 0)}
-              className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-            />
-          </div>
-
-          <button
-            onClick={resetRun}
-            className="mt-6 w-full rounded-md bg-accent px-3 py-2 text-small font-medium text-text-primary transition-colors duration-150 hover:bg-accent-hover"
-          >
-            New Seed
-          </button>
-
-          <div className="mt-6 rounded-panel border border-panel-border divide-y divide-panel-divider">
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Current X</span>
-              <span className="readout font-mono text-small text-text-primary">{current.x}</span>
+          <LabSegmented label="Start" options={START_OPTIONS} value={start} onChange={change(setStart)} />
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="anneal-seed" className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
+                Seed
+              </label>
+              <input
+                id="anneal-seed"
+                type="number"
+                value={seed}
+                onChange={(event) => change(setSeed)(Number(event.target.value) || 0)}
+                className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-body text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
+              />
             </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Energy</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {current.energy.toFixed(3)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Best</span>
-              <span className="readout font-mono text-small text-text-primary">
-                x={current.bestX}, {current.bestEnergy.toFixed(3)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-2">
-              <span className="font-mono text-mono-label uppercase text-text-muted">Accepted</span>
-              <span className="readout font-mono text-small text-text-primary">
-                {acceptedCount} / {trace.length}
-              </span>
-            </div>
+            <button type="button" onClick={() => change(setSeed)(seed + 1)} className={secondaryButton}>
+              New Seed
+            </button>
           </div>
         </>
       }
     >
-      <LabNarrative config={ANNEALING_NARRATIVE} ctx={narrativeCtx}>
-        <section data-lab-visual="landscape">
-          <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Energy Landscape</p>
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Energy landscape. Current energy ${current.energy.toFixed(3)}, best ${current.bestEnergy.toFixed(3)}.`} className="w-full rounded-md border border-border bg-readout-bg">
-            <path d={landscapePath} fill="none" stroke="#64748B" strokeWidth="2" />
-            <path d={tracePath} fill="none" stroke="#D946EF" strokeWidth="2.5" strokeLinejoin="round" />
-            <circle
-              cx={scaleX(current.x)}
-              cy={scaleY(current.energy, minEnergy, maxEnergy)}
-              r="7"
-              fill="#8B5CF6"
-              stroke="#F8FAFC"
-              strokeWidth="1.5"
-            />
-            <circle
-              cx={scaleX(current.bestX)}
-              cy={scaleY(current.bestEnergy, minEnergy, maxEnergy)}
-              r="5"
-              fill="#FCFDBF"
-            />
-          </svg>
-          <div className="mt-4 grid gap-3 border-y border-border py-4 sm:grid-cols-4" aria-live="polite">
-            <div><p className="eyebrow">Delta E</p><p className="mt-1 font-mono text-small text-text-primary">{current.deltaEnergy.toFixed(3)}</p></div>
-            <div><p className="eyebrow">Temperature</p><p className="mt-1 font-mono text-small text-text-primary">{current.temperature.toFixed(3)}</p></div>
-            <div><p className="eyebrow">P(accept)</p><p className="mt-1 font-mono text-small text-text-primary">{current.acceptanceProbability.toFixed(3)}</p></div>
-            <div><p className="eyebrow">Result</p><p className={`mt-1 text-small font-medium ${current.accepted ? "text-accent" : "text-text-secondary"}`}>{current.accepted ? "Accepted" : "Rejected"}</p></div>
-          </div>
-        </section>
-
-        <section className="mt-10" data-lab-visual="best-trace">
-          <p className="mb-4 font-mono text-mono-label uppercase text-text-muted">Best Energy Trace</p>
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-md border border-border bg-readout-bg">
-            <path d={bestPath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" />
-            <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="#1E293B" />
-            <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke="#1E293B" />
-          </svg>
-        </section>
-      </LabNarrative>
-    </ToolPageLayout>
+      <SingleRun ensemble={ensemble} clock={clock} />
+      <GuidedTask
+        landscape={landscape}
+        ensemble={ensemble}
+        clock={clock}
+        initialTemperature={initialTemperature}
+        coolingRate={coolingRate}
+        seed={seed}
+      />
+    </LabShell>
   );
 }
