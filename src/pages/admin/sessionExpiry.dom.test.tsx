@@ -135,8 +135,8 @@ describe("a session that ends while editing", () => {
     expect(saves.map((r) => r.token)).toEqual(["old", "new"]);
     expect(saves[1].body).toBe(saves[0].body);
     expect(saves[1].body).toContain("[SAMPLE] edited");
-    // Saved, so the page returns to the list as usual.
-    expect(router.state.location.pathname).toBe("/admin/content/people");
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    expect(host.querySelector('form [role="status"]')!.textContent).toContain("已儲存");
   });
 
   it("does not reload over the edits when the retried save fails", async () => {

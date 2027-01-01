@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import {
@@ -10,6 +10,7 @@ import {
   type AdminNavItem,
 } from "../../../lib/admin/routes.ts";
 import { EXPIRY_NOTICE_MINUTES, formatMinutesLeft, useSessionMinutesLeft } from "../../../lib/admin/session.ts";
+import { UnsavedGuardContext } from "../../../lib/admin/useUnsavedGuard.ts";
 import ErrorBoundary from "../../ErrorBoundary.tsx";
 import Button from "./Button.tsx";
 import { FOCUS_RING } from "./fieldContext.ts";
@@ -43,6 +44,7 @@ interface AdminShellProps {
 export default function AdminShell({ token, onLogout, children }: AdminShellProps) {
   const minutesLeft = useSessionMinutesLeft(token);
   const { pathname } = useLocation();
+  const { leave } = useContext(UnsavedGuardContext);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -120,7 +122,7 @@ export default function AdminShell({ token, onLogout, children }: AdminShellProp
             {minutesLeft !== null && (
               <p className="px-3 pb-3 text-small text-text-secondary">{formatMinutesLeft(minutesLeft)}</p>
             )}
-            <Button variant="secondary" onClick={onLogout} className="w-full">
+            <Button variant="secondary" onClick={() => leave(onLogout)} className="w-full">
               登出
             </Button>
           </div>

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import "./lib/historyGuard.ts";
 import Layout from "./layouts/Layout.tsx";
 
 const HomePage = lazy(() => import("./pages/HomePage.tsx"));

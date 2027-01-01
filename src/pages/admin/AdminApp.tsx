@@ -3,6 +3,7 @@ import AdminShell from "../../components/admin/ui/AdminShell.tsx";
 import Button from "../../components/admin/ui/Button.tsx";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import ReauthDialog from "../../components/admin/ui/ReauthDialog.tsx";
+import UnsavedGuard from "../../components/admin/ui/UnsavedGuard.tsx";
 import { adminPageTitle } from "../../lib/admin/routes.ts";
 import { useAuth } from "../../lib/auth/useAuth.ts";
 import { useSeo } from "../../lib/seo/useSeo.ts";
@@ -24,9 +25,11 @@ function RequireAuth({ auth }: { auth: AdminAuth }) {
   }
   return (
     <>
-      <AdminShell token={auth.token} onLogout={auth.logout}>
-        <Outlet context={{ token: auth.token } satisfies AdminSession} />
-      </AdminShell>
+      <UnsavedGuard>
+        <AdminShell token={auth.token} onLogout={auth.logout}>
+          <Outlet context={{ token: auth.token } satisfies AdminSession} />
+        </AdminShell>
+      </UnsavedGuard>
       {auth.reauthRequired && (
         <ReauthDialog
           error={auth.error}

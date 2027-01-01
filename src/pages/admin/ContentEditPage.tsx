@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ContentForm, { contentFieldId } from "../../components/admin/ContentForm.tsx";
-import Button from "../../components/admin/ui/Button.tsx";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
+import SaveBar from "../../components/admin/ui/SaveBar.tsx";
 import { AdminApiError } from "../../lib/admin/apiClient.ts";
 import { createDraft, getDraft, updateDraft } from "../../lib/admin/content.ts";
 import { CONTENT_TYPES, type ContentTypeConfig } from "../../lib/admin/contentFields.ts";
+import { useUnsavedGuard } from "../../lib/admin/useUnsavedGuard.ts";
 import { validateContent, type FieldErrors } from "../../lib/admin/validation.ts";
 import { useAdminSession } from "./adminSession.ts";
 import AdminNotFoundPage from "./AdminNotFoundPage.tsx";
@@ -24,21 +25,45 @@ interface SaveError {
   details: string[];
 }
 
+/** An empty field counts as the same value however it is stored. */
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
+
 function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string }) {
   const { token } = useAdminSession();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [values, setValues] = useState<Record<string, unknown> | null>(() => (id ? null : config.emptyItem()));
+  /** What the backend has, or the empty form of a new item. */
+  const [savedValues, setSavedValues] = useState(values);
+  // A new item moves to its own URL when it is created, and brings the time along.
+  const [savedAt, setSavedAt] = useState<number | null>(() => (state as { savedAt?: number } | null)?.savedAt ?? null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   /** A failure that belongs to no single field. */
   const [saveError, setSaveError] = useState<SaveError | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const dirty = Object.entries(values ?? {}).some(([key, value]) => !sameValue(value, savedValues?.[key]));
+  const allowLeaving = useUnsavedGuard(dirty);
+
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!id) return;
     let current = true;
     getDraft(token, config.key, id).then(
-      (draft) => current && setValues(draft),
+      (draft) => {
+        if (!current) return;
+        setValues(draft);
+        setSavedValues(draft);
+      },
       (err) => current && setLoadError(err instanceof Error ? err.message : String(err)),
     );
     return () => {
@@ -48,11 +73,10 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
   }, [config.key, id]);
 
   const listPath = `/admin/content/${config.key}`;
-  const backToList = () => navigate(listPath);
 
-  // Every edit passes through here, so this is where unsaved changes can be tracked (A17).
   const changeValues = (patch: Record<string, unknown>) => {
     setValues((current) => ({ ...current, ...patch }));
+    setFailed(false);
     setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !(key in patch))));
   };
 
@@ -79,20 +103,35 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
     setSaveError(null);
     const errors = validateContent(config.key, values);
     showFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      setFailed(true);
+      return;
+    }
 
+    setFailed(false);
     setSaving(true);
     try {
       if (id) {
         await updateDraft(token, config.key, id, values);
       } else {
-        await createDraft(token, config.key, values);
+        const created = await createDraft(token, config.key, values);
+        if (!mounted.current) return;
+        allowLeaving();
+        // Replaced, so Back does not reopen the empty form.
+        navigate(`${listPath}/${created.id}`, { replace: true, state: { savedAt: Date.now() } });
+        return;
       }
-      backToList();
-    } catch (err) {
-      showSaveFailure(err);
-    } finally {
+      // Not the response: the form may have been edited while it was on its way.
+      setSavedValues(values);
+      setSavedAt(Date.now());
       setSaving(false);
+    } catch (err) {
+      // Rendered now, because an inert form cannot take the focus.
+      flushSync(() => {
+        setSaving(false);
+        setFailed(true);
+      });
+      showSaveFailure(err);
     }
   };
 
@@ -124,18 +163,22 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
             e.preventDefault();
             void save();
           }}
-          className="mt-8 max-w-prose space-y-8"
+          className="mt-8 max-w-prose"
         >
-          <ContentForm
-            config={config}
-            values={values}
-            errors={fieldErrors}
-            isNew={!id}
-            token={token}
-            onChange={changeValues}
-          />
+          {/* The scroll margin keeps a focused field clear of the save bar. Creating moves to
+              another URL, which would drop anything typed meanwhile. */}
+          <div className="space-y-8 pb-8 [&_*]:scroll-mb-32" {...(saving && !id && { inert: "" })}>
+            <ContentForm
+              config={config}
+              values={values}
+              errors={fieldErrors}
+              isNew={!id}
+              token={token}
+              onChange={changeValues}
+            />
+          </div>
 
-          <div className="space-y-4 border-t border-border pt-8">
+          <SaveBar saving={saving} failed={failed} dirty={dirty} savedAt={savedAt} onCancel={() => navigate(listPath)}>
             {errorCount > 0 && <InlineAlert title={`有 ${errorCount} 個欄位需要修正，尚未儲存`} />}
             {saveError && (
               <InlineAlert title={saveError.summary}>
@@ -148,15 +191,7 @@ function ContentEdit({ config, id }: { config: ContentTypeConfig; id?: string })
                 )}
               </InlineAlert>
             )}
-            <div className="flex gap-2">
-              <Button type="submit" busy={saving} busyLabel="儲存中…">
-                儲存草稿
-              </Button>
-              <Button variant="secondary" onClick={backToList}>
-                取消
-              </Button>
-            </div>
-          </div>
+          </SaveBar>
         </form>
       )}
     </>

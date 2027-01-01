@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   record = PUBLICATION;
   writes = [];
-  saveResponse = () => Response.json({});
+  saveResponse = () => Response.json({ id: "abc" });
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const path = url.slice(url.indexOf("/api/"));
     if (init.method === "POST" || init.method === "PUT" || init.method === "DELETE") {
@@ -157,7 +157,7 @@ describe("ContentEditPage", () => {
         },
       },
     ]);
-    expect(router.state.location.pathname).toBe("/admin/content/publications");
+    expect(router.state.location.pathname).toBe("/admin/content/publications/abc");
   });
 
   it("updates an item, keeping its slug read-only", async () => {
@@ -224,7 +224,8 @@ describe("ContentEditPage", () => {
 
     saveResponse = () => Response.json({});
     await click("儲存草稿");
-    expect(router.state.location.pathname).toBe("/admin/content/publications");
+    expect(alerts()).toEqual([]);
+    expect(host.querySelector('form [role="status"]')!.textContent).toContain("已儲存");
   });
 
   it("shows a stored value outside the list instead of the first option", async () => {

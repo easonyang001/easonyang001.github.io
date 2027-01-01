@@ -14,6 +14,7 @@ import {
   type PaperIntelligence,
   type QaReport,
 } from "../../lib/admin/newsDrafts.ts";
+import { useUnsavedGuard } from "../../lib/admin/useUnsavedGuard.ts";
 import { parseWeeklyBrief } from "../../lib/news/weeklyBrief.ts";
 import { useAdminSession } from "./adminSession.ts";
 import { NEWS_DRAFT_STATUS_CLASS } from "./newsDraftStatus.ts";
@@ -120,6 +121,10 @@ export default function NewsDraftReviewPage() {
     // Not keyed on token: loading again after a re-login would overwrite unsaved edits.
   }, [id]);
 
+  const editable = detail?.status === "draft";
+  const dirty = editable && (title !== detail.title || contentMd !== detail.content_md);
+  const allowLeaving = useUnsavedGuard(dirty);
+
   const saveEdits = async () => {
     setSaving(true);
     setActionError(null);
@@ -158,6 +163,7 @@ export default function NewsDraftReviewPage() {
     setActionError(null);
     try {
       await rejectNewsDraft(token, id);
+      allowLeaving();
       navigate("/admin/news-drafts");
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
@@ -166,7 +172,6 @@ export default function NewsDraftReviewPage() {
     }
   };
 
-  const editable = detail?.status === "draft";
   const weeklyBrief = parseWeeklyBrief(contentMd);
 
   return (
@@ -330,7 +335,7 @@ export default function NewsDraftReviewPage() {
       {confirmingReject && (
         <ConfirmDialog
           title="退回本週草稿？"
-          description="退回後，這份草稿不會發布。"
+          description={`退回後，這份草稿不會發布。${dirty ? "未儲存的變更也會遺失。" : ""}`}
           confirmLabel="退回"
           destructive
           onConfirm={() => void handleReject()}
