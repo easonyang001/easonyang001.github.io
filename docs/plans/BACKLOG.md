@@ -103,8 +103,8 @@
 - [ ] [lab] L32 `LabNarrative` 重複報讀與紫紅聚焦框 — LabNarrative 與 LabStage 各有一個 live region，狀態變更可能被唸兩次；任務聚焦框是紫紅色光暈（accent-2，L07 回報）；768 以上舊按鈕 31–38px — 只留一個 live region；聚焦框改 2px accent 外框；按鈕在所有寬度 ≥ 44px 或符合計畫的桌機規格
 - [x] [global] L33 主 chunk 預算只剩約 0.2 kB — L07 後主 chunk 323.77 / 324 kB，下一個共用改動就會超標 — 找出主 chunk 裡可延遲載入的模組（例如只在單一路由用到的元件、資料）並拆出，讓主 chunk ≤ 315 kB；`check-lab-budget` 通過
 - [x] [lab] L34 （作廢：大廳改用原型 B）3D 大廳提亮（待負責人確認） — 場景與海報都接近全黑（L27 回報；計畫 §11 第 5 點把燈光列為待決定） — 提高環境光／主光讓五個站點在 1440 首屏可辨識，文字對比 ≥ 4.5；重跑 `node scripts/capture-lobby-poster.mjs` 更新海報
-- [ ] [lab] L35 原型 B 正式成為 `/lab` 大廳 — 負責人選定抽象視覺化方向（取代 L27 掛上的 LAB01 場景；L28、L29、L34 隨之作廢） — 把 `src/prototypes/lab-abstract/` 搬進正式元件，由 L27 的 `LobbyGate` 載入（保留 poster＋路徑清單、條件載入、10 秒逾時）；重拍海報；平板寬度資訊卡不壓到節點；站點 01 hover 時大 Bloch 球同步亮起；three 共用 chunk 不變大、主 chunk 不變大；`/lab/prototype/abstract` 移除
-- [ ] [lab] L36 舊 LAB01 從大廳鏈拆開 — 大廳不再用 LAB01 場景 — `LobbyGate` 不再引用 `src/components/lab/lobby/`；`/lab/lab01-first-person` 照舊可玩；L22 改為「保留原網址」
+- [x] [lab] L35 原型 B 正式成為 `/lab` 大廳 — 負責人選定抽象視覺化方向（取代 L27 掛上的 LAB01 場景；L28、L29、L34 隨之作廢） — 把 `src/prototypes/lab-abstract/` 搬進正式元件，由 L27 的 `LobbyGate` 載入（保留 poster＋路徑清單、條件載入、10 秒逾時）；重拍海報；平板寬度資訊卡不壓到節點；站點 01 hover 時大 Bloch 球同步亮起；three 共用 chunk 不變大、主 chunk 不變大；`/lab/prototype/abstract` 移除
+- [x] [lab] L36 舊 LAB01 從大廳鏈拆開 — 大廳不再用 LAB01 場景 — `LobbyGate` 不再引用 `src/components/lab/lobby/`；`/lab/lab01-first-person` 照舊可玩；L22 改為「保留原網址」
 
 ## E. News 自動發布
 
