@@ -1,7 +1,13 @@
-// Geometry and settle dynamics for the abstract /lab prototype. Pure maths, no
+// Geometry and settle dynamics for the abstract /lab lobby. Pure maths, no
 // three.js. This is a concept picture, not a simulation of a device.
 
 export type Vec3 = [number, number, number];
+
+/** Seconds since load, and seconds of idle motion (held while a node is active). */
+export interface Clock {
+  settle: number;
+  drift: number;
+}
 
 export interface LatticeNode {
   /** Resting place in the settled lattice. */
@@ -84,7 +90,9 @@ function annealSpins(count: number, edges: [number, number][], random: () => num
 
 function buildLattice() {
   const random = seededRandom(11);
-  const lower = heavyHex(LOWER_Y, (x, z) => (x / 8.4) ** 2 + (z / 4.9) ** 2 <= 1);
+  // The lower sheet stops short behind the upper one, where the two would
+  // overlap on screen into a tangle of couplers.
+  const lower = heavyHex(LOWER_Y, (x, z) => (x / 8.4) ** 2 + (z / 4.9) ** 2 <= 1 && !(x > -1.6 && z < -3.2));
   const upper = heavyHex(UPPER_Y, (x, z) => ((x - 1.6) / 4.7) ** 2 + ((z + 1.6) / 2.9) ** 2 <= 1);
   const positions = [...lower.nodes, ...upper.nodes];
   const edges = [

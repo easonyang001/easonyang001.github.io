@@ -1,8 +1,7 @@
 import { useMemo, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { energy, unsettled } from "./model.ts";
-import type { Clock } from "./Scene.tsx";
+import { energy, unsettled, type Clock } from "./model.ts";
 
 export const LANDSCAPE_Y = -1.7;
 const WIDTH = 34;

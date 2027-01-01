@@ -31,9 +31,6 @@ const AnnealingPage = lazy(() => import("./pages/lab/AnnealingPage.tsx"));
 const QuantumKernelPage = lazy(() => import("./pages/lab/QuantumKernelPage.tsx"));
 const BarrenPlateauPage = lazy(() => import("./pages/lab/BarrenPlateauPage.tsx"));
 const LabToolPage = lazy(() => import("./pages/lab/LabToolPage.tsx"));
-// Visual prototype for review. Production builds drop the route and its chunk.
-const LabAbstractPrototype =
-  import.meta.env.MODE === "production" ? null : lazy(() => import("./prototypes/lab-abstract/LabAbstractPage.tsx"));
 const AdminApp = lazy(() => import("./pages/admin/AdminApp.tsx"));
 const SolutionsPage = lazy(() => import("./pages/solutions/SolutionsPage.tsx"));
 const SolutionDetailPage = lazy(() => import("./pages/solutions/SolutionDetailPage.tsx"));
@@ -74,7 +71,6 @@ export default function App() {
             <Route path="lab/annealing" element={<AnnealingPage />} />
             <Route path="lab/quantum-kernel" element={<QuantumKernelPage />} />
             <Route path="lab/barren-plateau" element={<BarrenPlateauPage />} />
-            {LabAbstractPrototype && <Route path="lab/prototype/abstract" element={<LabAbstractPrototype />} />}
             <Route path="lab/:toolSlug" element={<LabToolPage />} />
             <Route path="solutions" element={<SolutionsPage />} />
             <Route path="solutions/:slug" element={<SolutionDetailPage />} />

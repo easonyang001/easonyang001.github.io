@@ -4,19 +4,12 @@ import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import BlochSphere from "./BlochSphere.tsx";
 import Landscape, { LANDSCAPE_Y } from "./Landscape.tsx";
-import { energy, lattice, nodePosition, unsettled, type Vec3 } from "./model.ts";
+import { energy, lattice, nodePosition, unsettled, type Clock, type Vec3 } from "./model.ts";
 
-/** Seconds since load, and seconds of idle motion (held while a node is active). */
-export interface Clock {
-  settle: number;
-  drift: number;
-}
-
-export interface SceneProps {
+interface WorldProps {
   active: number | null;
-  /** Freezes idle motion: reduced motion, or the pause button. */
-  still: boolean;
-  reduced: boolean;
+  /** The visitor paused the idle motion. */
+  paused: boolean;
   /** HTML station anchors, moved to follow their nodes. */
   anchors: RefObject<(HTMLElement | null)[]>;
   onReady: () => void;
@@ -25,6 +18,8 @@ export interface SceneProps {
 const { nodes, edges, stationNodes } = lattice;
 const stationOf = new Map(stationNodes.map((node, station) => [node, station]));
 
+/** Station 01, "State", is about one qubit: the large sphere lights up with it. */
+const STATE_STATION = 0;
 const BLOCH_A = { position: [2.0, 5.75, -1.6] as Vec3, radius: 1.3, theta: 0.95, rate: 0.32 };
 const BLOCH_B = { position: [7.3, 4.55, -0.8] as Vec3, radius: 0.72, theta: Math.PI / 2, rate: 0.2 };
 
@@ -50,7 +45,7 @@ function haloTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-function Lattice({ clock, active, reduced, anchors }: Pick<SceneProps, "active" | "reduced" | "anchors"> & { clock: RefObject<Clock> }) {
+function Lattice({ clock, active, anchors }: Pick<WorldProps, "active" | "anchors"> & { clock: RefObject<Clock> }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const couplers = useRef<SegmentLine>(null);
   const activeCouplers = useRef<SegmentLine>(null);
@@ -82,8 +77,7 @@ function Lattice({ clock, active, reduced, anchors }: Pick<SceneProps, "active" 
       if (station === undefined) {
         color.copy(node.spin === 1 ? COLOR_UP : COLOR_DOWN);
       } else {
-        const target = station === active ? 1 : 0;
-        const e = reduced ? target : THREE.MathUtils.damp(emphasis.current[station], target, 10, delta);
+        const e = THREE.MathUtils.damp(emphasis.current[station], station === active ? 1 : 0, 10, delta);
         emphasis.current[station] = e;
         color.lerpColors(COLOR_STATION, COLOR_ACTIVE, e);
         radius = 0.17 + 0.05 * e;
@@ -202,13 +196,12 @@ function nearestNode(x: number, z: number): Vec3 {
 const LEADER_A = nearestNode(BLOCH_A.position[0], BLOCH_A.position[2]);
 const LEADER_B = nearestNode(BLOCH_B.position[0] - 0.8, BLOCH_B.position[2]);
 
-function World(props: SceneProps) {
-  const { active, still, reduced, onReady } = props;
-  const clock = useRef<Clock>({ settle: reduced ? 100 : 0, drift: 0 });
+function World({ active, paused, anchors, onReady }: WorldProps) {
+  const clock = useRef<Clock>({ settle: 0, drift: 0 });
   const speed = useRef(1);
   const pivot = useRef<THREE.Group>(null);
   const details = useRef<THREE.Group>(null);
-  const announced = useRef(false);
+  const frames = useRef(0);
   const parallax = useRef({ x: 0, y: 0 });
   const invalidate = useThree((state) => state.invalidate);
   const aspect = useThree((state) => state.size.width / state.size.height);
@@ -216,7 +209,7 @@ function World(props: SceneProps) {
   const fit = Math.min(1, aspect / 1.5);
   const pointer = useRef({ x: 0, y: 0 });
 
-  useEffect(() => invalidate(), [active, still, reduced, invalidate]);
+  useEffect(() => invalidate(), [active, paused, invalidate]);
   useEffect(() => {
     // Listen on the window: the HTML anchors sit above the canvas.
     const move = (event: PointerEvent) => {
@@ -231,25 +224,25 @@ function World(props: SceneProps) {
   useFrame(({ camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 1 / 20);
     const now = clock.current;
-    if (reduced) now.settle = 100;
-    else now.settle += delta;
+    now.settle += delta;
+    // Paused frames come on demand; let a settle that has begun run out first.
+    if (paused && now.settle < 2) invalidate();
     // Idle motion eases to a stop while a station is being read.
-    speed.current = THREE.MathUtils.damp(speed.current, still || active !== null ? 0 : 1, 4, delta);
-    if (!still) now.drift += delta * speed.current * (1 - unsettled(now.settle));
+    speed.current = THREE.MathUtils.damp(speed.current, paused || active !== null ? 0 : 1, 4, delta);
+    if (!paused) now.drift += delta * speed.current * (1 - unsettled(now.settle));
 
     pivot.current!.rotation.y = -0.1 + 0.16 * Math.sin(now.drift * 0.07);
     details.current!.visible = now.settle > 1.3;
 
     const p = parallax.current;
-    p.x = still ? 0 : THREE.MathUtils.damp(p.x, pointer.current.x, 2.5, delta);
-    p.y = still ? 0 : THREE.MathUtils.damp(p.y, pointer.current.y, 2.5, delta);
+    p.x = paused ? 0 : THREE.MathUtils.damp(p.x, pointer.current.x, 2.5, delta);
+    p.y = paused ? 0 : THREE.MathUtils.damp(p.y, pointer.current.y, 2.5, delta);
     camera.position.set(CAMERA[0] + p.x * 0.7, CAMERA[1] - p.y * 0.35, CAMERA[2]);
     camera.lookAt(0, 1.9, 0);
 
-    if (!announced.current) {
-      announced.current = true;
-      onReady();
-    }
+    // By the second frame the first one has compiled its shaders and drawn.
+    frames.current += 1;
+    if (frames.current === 2) onReady();
   }, -1);
 
   return (
@@ -260,8 +253,8 @@ function World(props: SceneProps) {
       <directionalLight position={[8, 3, -8]} intensity={1.6} color="#8B5CF6" />
       <group ref={pivot} position-x={aspect > 1.2 ? 1.3 : 0} scale={fit}>
         <Landscape clock={clock} />
-        <Lattice clock={clock} active={active} reduced={reduced} anchors={props.anchors} />
-        <BlochSphere clock={clock} {...BLOCH_A} />
+        <Lattice clock={clock} active={active} anchors={anchors} />
+        <BlochSphere clock={clock} {...BLOCH_A} active={active === STATE_STATION} />
         <BlochSphere clock={clock} {...BLOCH_B} />
         <group ref={details} visible={false}>
           {stationNodes.map((node, station) => (
@@ -275,13 +268,13 @@ function World(props: SceneProps) {
   );
 }
 
-export default function Scene(props: SceneProps & { visible: boolean }) {
-  const { visible, ...world } = props;
+/** `visible` is false while the drawn lobby is scrolled out of view: nothing is drawn. */
+export default function SceneCanvas({ visible, ...world }: WorldProps & { visible: boolean }) {
   return (
     <Canvas
       aria-hidden
       dpr={[1, 2]}
-      frameloop={!visible ? "never" : props.still ? "demand" : "always"}
+      frameloop={!visible ? "never" : world.paused ? "demand" : "always"}
       camera={{ position: CAMERA, fov: 32, near: 1, far: 60 }}
       gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
       style={{ pointerEvents: "none" }}
