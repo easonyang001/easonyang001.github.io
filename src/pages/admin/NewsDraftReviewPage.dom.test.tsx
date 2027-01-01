@@ -52,6 +52,13 @@ let failReload: boolean;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom does not implement modal dialogs.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   approvals = 0;
   failReload = false;
   draft = DRAFT;
@@ -88,22 +95,120 @@ async function open() {
   });
   await act(async () => root.render(<RouterProvider router={router} />));
 }
-const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+const button = (label: string, within = "form") =>
+  [...host.querySelectorAll<HTMLButtonElement>(`${within} button`)].find((b) => b.textContent === label);
 const approveButton = () => button("核准並發布")!;
+const dialog = () => host.querySelector("dialog");
+const confirm = () => act(async () => button("核准並發布", "dialog")!.click());
+/** Without unsaved edits, the dialog opens at once. */
+const approve = async () => {
+  await act(async () => approveButton().click());
+  await confirm();
+};
+const saveStatus = () => host.querySelector('form .sticky [role="status"]')?.textContent;
+const type = (value: string) =>
+  act(async () => {
+    const field = host.querySelector("main textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const pressSave = () =>
+  act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
+  });
+
+const TRANSLATION = {
+  title: "[SAMPLE] Weekly",
+  summary: "[SAMPLE] summary",
+  sections: { weeklyNews: "[SAMPLE] news", selectedPapers: "[SAMPLE] papers", literatureDeepDive: "[SAMPLE] dive" },
+};
+const BRIEF = JSON.stringify({
+  format: "mrama-weekly-brief-v1",
+  contentType: "markdown",
+  translations: { "zh-TW": TRANSLATION, en: TRANSLATION, fr: TRANSLATION },
+});
 
 describe("approving a news draft", () => {
   it("sends one request for two clicks before the page re-renders", async () => {
     await open();
+    await act(async () => approveButton().click());
     await act(async () => {
-      approveButton().click();
-      approveButton().click();
+      const yes = button("核准並發布", "dialog")!;
+      yes.click();
+      yes.click();
     });
     expect(approvals).toBe(1);
   });
 
-  it("disables the button while in flight and allows a retry after a failure", async () => {
+  it("asks first, and does nothing when cancelled", async () => {
+    await open();
+    approveButton().focus();
+    await act(async () => approveButton().click());
+    expect(dialog()!.textContent).toContain("核准並發布？");
+    expect(approvals).toBe(0);
+    await act(async () => button("取消", "dialog")!.click());
+    expect(dialog()).toBeNull();
+    expect(approvals).toBe(0);
+    expect(document.activeElement).toBe(approveButton());
+  });
+
+  it("lists the week, the entries, the languages and the QA results", async () => {
+    draft = {
+      ...DRAFT,
+      content_md: BRIEF,
+      qa_report: { "zh-TW": report(), en: report({ unsupported_claims: ["[SAMPLE] claim"] }) },
+    };
     await open();
     await act(async () => approveButton().click());
+    expect([...dialog()!.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
+      "週次2026-W01",
+      "將發布的條目（2）[SAMPLE] Weekly論文精讀｜[SAMPLE] Weekly",
+      "語言中文、English、Français（論文精讀只有中文）",
+      "QA 檢查中文 檢查通過English 需檢查Français 無報告",
+    ]);
+  });
+
+  it("lists one entry for a draft without translations", async () => {
+    await open();
+    await act(async () => approveButton().click());
+    expect(dialog()!.textContent).toContain("將發布的條目（1）[SAMPLE] Brief");
+    expect(dialog()!.textContent).toContain("單一版本");
+  });
+
+  it("saves unsaved edits before asking", async () => {
+    await open();
+    await type("edited");
+    let respond!: (response: Response) => void;
+    answerSave = () => new Promise((resolve) => (respond = resolve));
+    await act(async () => approveButton().click());
+    expect(saves).toEqual([{ title: "[SAMPLE] Brief", content_md: "edited" }]);
+    expect(dialog()).toBeNull();
+    // Nothing can be typed that would then be missing from what is published.
+    expect(host.querySelector("main textarea")).toHaveProperty("disabled", true);
+
+    await act(async () => respond(Response.json(draft)));
+    expect(dialog()).not.toBeNull();
+    expect(approvals).toBe(0);
+    await confirm();
+    expect(approvals).toBe(1);
+    expect(saves).toHaveLength(1);
+  });
+
+  it("does not ask or approve when saving fails", async () => {
+    await open();
+    await type("edited");
+    answerSave = () => Response.json({ error: "Failed to update news draft" }, { status: 502 });
+    await act(async () => approveButton().click());
+    expect(dialog()).toBeNull();
+    expect(approvals).toBe(0);
+    expect(saveStatus()).toBe("儲存失敗");
+    expect(host.querySelector("main textarea")).toMatchObject({ value: "edited", disabled: false });
+    expect(approveButton().disabled).toBe(false);
+  });
+
+  it("disables the button while in flight and allows a retry after a failure", async () => {
+    await open();
+    await approve();
     const busy = button("處理中…")!;
     expect(busy.disabled).toBe(true);
     await act(async () => busy.click());
@@ -111,14 +216,14 @@ describe("approving a news draft", () => {
 
     await act(async () => answerApproval(Response.json({ error: "Internal error" }, { status: 500 })));
     expect(approveButton().disabled).toBe(false);
-    await act(async () => approveButton().click());
+    await approve();
     expect(approvals).toBe(2);
   });
 
   it("stays disabled once the PR is open, even if reloading the draft fails", async () => {
     failReload = true;
     await open();
-    await act(async () => approveButton().click());
+    await approve();
     await act(async () => answerApproval(Response.json({ prUrl: PR_URL })));
     expect(host.querySelector(`a[href="${PR_URL}"]`)).not.toBeNull();
     expect(approveButton().disabled).toBe(true);
@@ -167,26 +272,14 @@ describe("the order of the page", () => {
 });
 
 describe("saving a news draft", () => {
-  const status = () => host.querySelector('form .sticky [role="status"]')?.textContent;
-  const type = (value: string) =>
-    act(async () => {
-      const field = host.querySelector("main textarea")!;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  const pressSave = () =>
-    act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
-    });
-
   it("saves on Ctrl+S and keeps the evidence on the page", async () => {
     draft = { ...DRAFT, paper_intelligence: PAPER };
     await open();
     await type("[SAMPLE] edited");
-    expect(status()).toBe("未儲存的變更");
+    expect(saveStatus()).toBe("未儲存的變更");
     await pressSave();
     expect(saves).toEqual([{ title: "[SAMPLE] Brief", content_md: "[SAMPLE] edited" }]);
-    expect(status()).toMatch(/^已儲存 \d\d:\d\d$/);
+    expect(saveStatus()).toMatch(/^已儲存 \d\d:\d\d$/);
     expect(host.textContent).toContain("[SAMPLE] question");
   });
 
@@ -196,14 +289,14 @@ describe("saving a news draft", () => {
     let respond!: (response: Response) => void;
     answerSave = () => new Promise((resolve) => (respond = resolve));
     await pressSave();
-    expect(status()).toBe("儲存中…");
+    expect(saveStatus()).toBe("儲存中…");
     expect(approveButton().disabled).toBe(true);
     await pressSave();
     expect(saves).toHaveLength(1);
     await type("two");
     await act(async () => respond(Response.json(draft)));
     expect(host.querySelector("main textarea")).toHaveProperty("value", "two");
-    expect(status()).toBe("未儲存的變更");
+    expect(saveStatus()).toBe("未儲存的變更");
   });
 
   it("reports a failure and keeps the edits", async () => {
@@ -211,14 +304,14 @@ describe("saving a news draft", () => {
     await type("edited");
     answerSave = () => Response.json({ error: "Failed to update news draft" }, { status: 502 });
     await pressSave();
-    expect(status()).toBe("儲存失敗");
+    expect(saveStatus()).toBe("儲存失敗");
     expect(host.querySelector('[role="alert"]')!.textContent).toContain("無法儲存新聞草稿，請稍後再試");
     expect(host.querySelector("main textarea")).toHaveProperty("value", "edited");
   });
 
   it("does not save while an approval is in flight", async () => {
     await open();
-    await act(async () => approveButton().click());
+    await approve();
     await pressSave();
     expect(saves).toEqual([]);
   });

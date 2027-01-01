@@ -1,13 +1,7 @@
-import type { NewsDraftRecord, QaReport } from "../../lib/admin/newsDrafts.ts";
+import { DRAFT_LANGUAGES, languageQaStatus, type NewsDraftRecord, type QaReport } from "../../lib/admin/newsDrafts.ts";
 import { FOCUS_RING } from "./ui/fieldContext.ts";
 import InlineAlert from "./ui/InlineAlert.tsx";
 import StatusBadge from "./ui/StatusBadge.tsx";
-
-const LANGUAGES = [
-  { key: "zh-TW", label: "中文" },
-  { key: "en", label: "English" },
-  { key: "fr", label: "Français" },
-] as const;
 
 const OTHER_ISSUES = [
   { key: "numerical_mismatches", label: "數字不一致" },
@@ -32,8 +26,7 @@ function IssueList({ label, items }: { label: string; items: string[] }) {
 }
 
 function LanguageReport({ label, report }: { label: string; report: QaReport }) {
-  // As the server and publish_gate.py read it: an unsupported claim is never a pass.
-  const status = report.unsupported_claims.length > 0 ? "needs_review" : report.status;
+  const status = languageQaStatus(report);
   return (
     <details open={status === "needs_review"}>
       <summary className={`min-h-11 cursor-pointer rounded-md py-2 text-small text-text-secondary ${FOCUS_RING}`}>
@@ -62,7 +55,7 @@ function LanguageReport({ label, report }: { label: string; report: QaReport }) 
 
 /** The automatic check of each language, with everything that needs a look already open. */
 export default function QaReportPanel({ report }: { report: NewsDraftRecord["qa_report"] }) {
-  const hasReport = LANGUAGES.some(({ key }) => report?.[key]);
+  const hasReport = DRAFT_LANGUAGES.some(({ key }) => report?.[key]);
   return (
     <section aria-labelledby="qa-heading">
       <h2 id="qa-heading" className="text-h4 text-text-primary">
@@ -71,7 +64,7 @@ export default function QaReportPanel({ report }: { report: NewsDraftRecord["qa_
       <div className="mt-4">
         {hasReport ? (
           <div className="divide-y divide-border border-y border-border">
-            {LANGUAGES.map(({ key, label }) => {
+            {DRAFT_LANGUAGES.map(({ key, label }) => {
               const languageReport = report?.[key];
               return languageReport ? (
                 <LanguageReport key={key} label={label} report={languageReport} />

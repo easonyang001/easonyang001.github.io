@@ -41,6 +41,19 @@ export interface QaReport {
   summary: string;
 }
 
+/** The languages of a weekly brief, in the order they are shown. */
+export const DRAFT_LANGUAGES = [
+  { key: "zh-TW", label: "中文" },
+  { key: "en", label: "English" },
+  { key: "fr", label: "Français" },
+] as const;
+
+/** One language's result, read as the server and publish_gate.py do: an unsupported claim is never a pass. */
+export function languageQaStatus(report: QaReport | undefined): QaStatus {
+  if (!report) return "none";
+  return report.unsupported_claims.length > 0 ? "needs_review" : report.status;
+}
+
 export interface PaperIntelligenceEvidence {
   claim: string;
   evidence: string;

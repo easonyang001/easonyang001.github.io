@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
+import ApproveDraftDialog from "../../components/admin/ApproveDraftDialog.tsx";
 import { EvidencePanel, SourcesPanel } from "../../components/admin/DraftEvidence.tsx";
 import QaReportPanel from "../../components/admin/QaReportPanel.tsx";
 import Button from "../../components/admin/ui/Button.tsx";
@@ -57,6 +59,8 @@ export default function NewsDraftReviewPage() {
   const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
   // State only disables the button on the next render; this stops a second click before that.
   const approving = useRef(false);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const [confirmingApproval, setConfirmingApproval] = useState(false);
   const [prUrl, setPrUrl] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -88,7 +92,7 @@ export default function NewsDraftReviewPage() {
     setSaveFailed(false);
   };
 
-  /** Resolves to whether the edits are stored, so that approving can save first (backlog A21). */
+  /** Resolves to whether the edits are stored, so that approving can save first. */
   const saveEdits = async (): Promise<boolean> => {
     setSaving(true);
     setSaveFailed(false);
@@ -108,7 +112,24 @@ export default function NewsDraftReviewPage() {
     }
   };
 
+  /** Approving publishes what is stored, so unsaved edits are saved before asking. */
+  const askToApprove = async () => {
+    if (approving.current) return;
+    if (dirty) {
+      approving.current = true;
+      setBusy("approve");
+      const saved = await saveEdits();
+      approving.current = false;
+      flushSync(() => setBusy(null));
+      // The button lost the focus while it was disabled. The dialog returns the focus to where it was.
+      if (document.activeElement === document.body) approveButton.current?.focus();
+      if (!saved) return;
+    }
+    setConfirmingApproval(true);
+  };
+
   const handleApprove = async () => {
+    setConfirmingApproval(false);
     if (approving.current) return;
     approving.current = true;
     setBusy("approve");
@@ -151,6 +172,8 @@ export default function NewsDraftReviewPage() {
   const weeklyBrief = parseWeeklyBrief(contentMd);
   // prUrl: the PR exists even if reloading the draft afterwards failed.
   const locked = busy !== null || prUrl !== null;
+  // Anything typed while approving would be missing from what is published.
+  const readOnly = !editable || locked;
 
   const notices = (
     <>
@@ -225,7 +248,7 @@ export default function NewsDraftReviewPage() {
                 {weeklyBrief ? (
                   <WeeklyBriefEditor
                     brief={weeklyBrief}
-                    disabled={!editable}
+                    disabled={readOnly}
                     onChange={(serialized, primaryTitle) => edit(primaryTitle, serialized)}
                   />
                 ) : (
@@ -233,7 +256,7 @@ export default function NewsDraftReviewPage() {
                     <Field label="標題">
                       <TextInput
                         value={title}
-                        disabled={!editable}
+                        disabled={readOnly}
                         onChange={(event) => edit(event.target.value, contentMd)}
                       />
                     </Field>
@@ -241,7 +264,7 @@ export default function NewsDraftReviewPage() {
                       <Textarea
                         rows={16}
                         value={contentMd}
-                        disabled={!editable}
+                        disabled={readOnly}
                         onChange={(event) => edit(title, event.target.value)}
                         className="font-mono"
                       />
@@ -270,7 +293,8 @@ export default function NewsDraftReviewPage() {
                     退回
                   </Button>
                   <Button
-                    onClick={() => void handleApprove()}
+                    ref={approveButton}
+                    onClick={() => void askToApprove()}
                     busy={busy === "approve"}
                     disabled={locked || saving}
                   >
@@ -287,6 +311,14 @@ export default function NewsDraftReviewPage() {
         </form>
       )}
 
+      {detail && confirmingApproval && (
+        <ApproveDraftDialog
+          draft={detail}
+          brief={weeklyBrief}
+          onConfirm={() => void handleApprove()}
+          onCancel={() => setConfirmingApproval(false)}
+        />
+      )}
       {confirmingReject && (
         <ConfirmDialog
           title="退回本週草稿？"
