@@ -269,5 +269,6 @@
 - [ ] [news] N37 新聞保存原始來源、發布者與類型 — 新聞連結全是 Google News 轉址，版面無法標「企業公告」與機構名（N33 回報） — 生成端解析並儲存原始網址、發布者、類型（企業公告／媒體報導等），不確定時留空；週報內頁據此標示；不得猜測
 - [x] [news] N38 消毒白名單允許 h2 與 table — teacher.py 會產出 `##` 標題與表格，但 `server/src/sanitize.ts` 與 `src/lib/sanitize.ts` 都不允許 h2／table，之後的精讀發布後標題會變普通文字、表格散掉（N34 回報，依程式碼判斷） — 兩份白名單加入 h2、h3、table、thead、tbody、tr、th、td（無屬性或僅限安全屬性）；有測試
 - [ ] [news] N39 精讀頁發布英、法文版 — `briefToEntries` 只取 zh-TW（N34 回報） — 精讀頁三語都有，語言切換同週報
-- [ ] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
+- [x] [news][簡單] N40 內文 h2 與表格的樣式 — N38 允許 h2／table 後，`NewsDetailPage.tsx` 的 `RICH_TEXT_CLASS` 沒有對應樣式，h2 像一般文字、表格無框線、手機可能溢出（N38 回報） — h2 用 h3 級標題樣式、表格 1px border、手機在自己的容器內橫捲；後台 TipTap 重新儲存不丟表格（若會丟，另記）
 - [ ] [admin][簡單] A35 瀏覽器上一頁的離開保護測試偶發失敗 — `src/pages/admin/unsavedChanges.dom.test.tsx`「asks before the browser's Back」在完整測試（--maxWorkers=1）時失敗一次，單獨跑 2 次都過 — 改用 `findBy*`／`waitFor` 等待，而不是固定時序；完整測試連跑 3 次都過
+- [ ] [admin] A36 後台富文本編輯器保留 h2 與表格 — `src/components/admin/RichTextEditor.tsx` 沒有表格擴充、標題只開 h3／h4，重新儲存精讀會丟掉表格、h2 降成段落（N40 回報，依程式碼判斷） — 編輯器支援 h2 與表格（TipTap table 擴充，若需新套件由協調者安裝），載入含表格的內容再儲存不變；有測試
