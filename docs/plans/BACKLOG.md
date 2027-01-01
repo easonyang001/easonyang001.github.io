@@ -281,5 +281,5 @@
 - [ ] [lab] L40 VQE 模型的「Exact」只涵蓋 |01⟩/|10⟩ 區塊 — 多數鍵長下 |00⟩ 能量更低（0.735 Å 約 −1.428 Ha vs Exact −1.137 Ha）；g1 = g2 使最佳 θ 永遠是 π/2；`VQE_NARRATIVE` 仍寫係數是「tabulated」（L16 回報） — 由負責人決定是否重新校準係數；至少把共用文案改成與實際模型一致
 - [x] [news] N41 精讀缺少預印本說明時由程式補上 — 2026-W53 三語精讀都缺「預印本、未經同行審查」說明，被 gate 擋下（issue #137） — 生成後、存檔前若精讀提到 arXiv 論文卻沒有說明，程式自動在第 1 節加上固定的三語說明句；gate 仍檢查；有測試
 - [x] [news] N42 解析模型 JSON 前修復公式裡的反斜線 — W53 英文「本週概念」的 `\text` 被 JSON 解成 Tab＋ext（gate 報 math_control_character） — 在 `json.loads` 之前，把公式分隔符內未跳脫的 `\t`、`\f`、`\b`、`\r`、`\n` 後接字母的情況改成雙反斜線；只動公式範圍；有測試（含 \text、\frac、\rangle、\nu）
-- [ ] [lab] L41 System Recovery 第 3 關說明框與標籤錯位 — 「Transport board」說明框蓋住離子阱地圖和部分節點，390 寬被裁切；System board 亮的標籤比實際步驟錯開一格（捕捉離子後亮 MOTION CONTROL）（L21 回報） — 說明框不遮地圖，390 完整顯示；每一步亮對應的子系統；有測試
+- [x] [lab] L41 System Recovery 第 3 關說明框與標籤錯位 — 「Transport board」說明框蓋住離子阱地圖和部分節點，390 寬被裁切；System board 亮的標籤比實際步驟錯開一格（捕捉離子後亮 MOTION CONTROL）（L21 回報） — 說明框不遮地圖，390 完整顯示；每一步亮對應的子系統；有測試
 - [x] [admin] A40 後台 News 內容編輯會弄壞週報與精讀（優先） — 週報與精讀的 `content` 是 JSON（weekly brief / `mrama-deep-dive-v1`），`server/src/routes/content.ts` 把整串當 HTML 消毒，連結 href 會消失；富文本編輯器也不認得這格式（N39 回報） — 這兩種條目在內容編輯頁改為唯讀並顯示「請從新聞草稿編輯」，或改用對應的結構化編輯器；伺服器對 JSON 內容不做 HTML 消毒而改做結構驗證；有測試確認存檔前後 JSON 不變
