@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NewsItem } from "../../types/index.ts";
+import { serializeWeeklyBrief, WEEKLY_BRIEF_FORMAT } from "./weeklyBrief.ts";
 import { getWeeklyQuestion } from "./weeklyQuestion.ts";
 
 function entry(overrides: Partial<NewsItem>): NewsItem {
@@ -16,6 +17,24 @@ function entry(overrides: Partial<NewsItem>): NewsItem {
     externalUrl: null,
     ...overrides,
   };
+}
+
+/** The weekly brief published with `entry`'s default deep dive. */
+function weekly(questionTitle: string | undefined, id = "2026-w01-aaaaaaaa"): NewsItem {
+  const translation = {
+    title: "Weekly",
+    summary: "Summary",
+    questionTitle,
+    sections: { weeklyNews: "News", selectedPapers: "Papers", literatureDeepDive: "Deep dive" },
+  };
+  return entry({
+    slug: `weekly-quantum-news-${id}`,
+    content: serializeWeeklyBrief({
+      format: WEEKLY_BRIEF_FORMAT,
+      contentType: "html",
+      translations: { "zh-TW": translation, en: translation, fr: translation },
+    }),
+  });
 }
 
 describe("getWeeklyQuestion", () => {
@@ -58,13 +77,15 @@ describe("getWeeklyQuestion", () => {
     ).toMatchObject({ headline: "A shorter circuit?", line: "Error falls to 0.5 in simulation." });
   });
 
-  it("uses questionTitle first, and does not restate the question below it", () => {
+  it("uses the questionTitle of the same draft's brief first, and does not restate the question below it", () => {
     const summary = "研究問題：如何有效路由？方法：建立管道。";
-    expect(getWeeklyQuestion([entry({ summary, questionTitle: "更短的電路？" })])).toMatchObject({
+    expect(getWeeklyQuestion([entry({ summary }), weekly("更短的電路？")])).toMatchObject({
       headline: "更短的電路？",
       line: "方法：建立管道。",
     });
-    expect(getWeeklyQuestion([entry({ summary, questionTitle: " " })])?.headline).toBe("如何有效路由？");
+    for (const other of [weekly(undefined), weekly("更短的電路？", "2026-w01-bbbbbbbb"), { ...weekly(""), content: null }]) {
+      expect(getWeeklyQuestion([entry({ summary }), other])?.headline).toBe("如何有效路由？");
+    }
   });
 
   it("omits the line when the summary has no complete sentence", () => {

@@ -257,7 +257,23 @@ def test_holds_selected_papers_without_links_or_disclaimer(translations, text):
     assert _codes(_draft(translations)) == ["preprint_disclaimer_missing"]
 
 
-@pytest.mark.parametrize("field", ["summary", "deepDiveSummary"])
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("更短的電路？", None),
+        ("字" * 36 + "？", "translation_incomplete"),
+        ("更短的電路。", "translation_incomplete"),
+        ("", "translation_incomplete"),
+        (None, "translation_incomplete"),
+        ("**更短**的電路？", "summary_not_plain_text"),
+    ],
+)
+def test_checks_the_question_title_only_when_present(translations, text, code):
+    translations["zh-TW"]["questionTitle"] = text
+    assert _codes(_draft(translations)) == ([code] if code else [])
+
+
+@pytest.mark.parametrize("field", ["summary", "deepDiveSummary", "questionTitle"])
 @pytest.mark.parametrize("text", ["**Bold** news.", "Depth $p$ matters.", f"詳見{PAPER_1}"])
 def test_holds_summary_with_markup(translations, field, text):
     translations["zh-TW"][field] = text

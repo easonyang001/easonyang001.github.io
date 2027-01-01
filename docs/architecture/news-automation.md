@@ -57,6 +57,7 @@ translations: { zh-TW, en, fr } 各含
   title            ≤ 200 字
   summary          ≤ 500 字，純文字
   deepDiveSummary  ≤ 300 字，純文字（「論文精讀」條目的導言）
+  questionTitle    選用，問句，純文字，≤ 60 字（zh-TW ≤ 36）；首頁研討問題的標題
   sections: weeklyNews, selectedPapers, literatureDeepDive
   conceptOfTheWeek 選用
 ```
@@ -82,7 +83,8 @@ exit 0 = pass、2 = hold、1 = 檢查本身無法執行（workflow 不得當成 
 
 - 週次格式錯誤，或該週已發布過
 - 來源清單空白或網址無效；內容不是有效的週報格式
-- 缺語言版本、欄位缺漏或超長；`summary`／`deepDiveSummary` 不是純文字或含連結
+- 缺語言版本、欄位缺漏或超長；`summary`／`deepDiveSummary`／`questionTitle` 不是純文字或含連結；
+  `questionTitle` 存在但不是問句
 - 連結、DOI、arXiv 編號不在本週來源中
 - arXiv 論文缺「預印本、未經同行審查」說明
 - 公式分隔符不成對，或公式內有控制字元（反斜線沒跳脫）
@@ -100,7 +102,8 @@ commit／PR，也**不**檢查 gate 與 `NEWS_AUTOPUBLISH`。用法、拒絕發�
 
 轉換規則與後台核准共用（`server/src/newsEntries.ts`、
 `server/src/weeklyBrief.ts`）：一份草稿產生週報與「論文精讀」兩個條目；
-TeX 先以佔位符保護再交給 `marked`，消毒前放回。
+TeX 先以佔位符保護再交給 `marked`，消毒前放回。`questionTitle` 留在週報條目的
+`content` JSON（不需要新的資料庫欄位），首頁由同一份草稿的週報條目讀取。
 
 ### 3.3 Workflow（`.github/workflows/weekly_news.yml`，名稱 `weekly-quantum-news`）
 

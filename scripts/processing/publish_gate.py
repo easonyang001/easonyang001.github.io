@@ -269,10 +269,10 @@ def _check_translations(translations: dict) -> list[dict]:
                 validate_plain_text(where, text)
             except ValueError as error:
                 reported.add(str(error))
-                reasons.append(_reason("summary_not_plain_text", where, f"摘要必須是純文字：{error}"))
+                reasons.append(_reason("summary_not_plain_text", where, f"{field} 必須是純文字：{error}"))
             else:
                 if _find_links(text):
-                    reasons.append(_reason("summary_not_plain_text", where, "摘要必須是純文字，不得含連結"))
+                    reasons.append(_reason("summary_not_plain_text", where, f"{field} 必須是純文字，不得含連結"))
         try:
             validate_translation(language, translation)
         except ValueError as error:

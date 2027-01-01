@@ -97,6 +97,36 @@ it.each([
   expect(field().getAttribute("aria-invalid")).not.toBe("true");
 });
 
+it("edits the question title with a limit per language, and removes it when cleared", () => {
+  const input = () => {
+    const label = [...host.querySelectorAll("label")].find((l) => l.textContent === "問句標題")!;
+    return document.getElementById(label.htmlFor) as HTMLInputElement;
+  };
+  const typeTitle = (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const hint = () => document.getElementById(`${input().id}-hint`)!.textContent;
+  const error = () => document.getElementById(`${input().id}-error`)?.textContent;
+
+  typeTitle("更短的電路？");
+  expect(saved()["zh-TW"].questionTitle).toBe("更短的電路？");
+  expect(saved().en).not.toHaveProperty("questionTitle");
+  expect(hint()).toContain("6／36 字");
+  expect(error()).toBeUndefined();
+  typeTitle("更短的電路");
+  expect(error()).toBe("請用問號結尾。");
+  typeTitle(`${"字".repeat(36)}？`);
+  expect(error()).toBe("請縮短到 36 字以內。");
+  typeTitle("");
+  expect(saved()["zh-TW"]).not.toHaveProperty("questionTitle");
+  expect(error()).toBeUndefined();
+
+  act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "English")!.click());
+  expect(hint()).toContain("0／60 字");
+});
+
 it("stays a form when the title is cleared, and publishing validation still fails", () => {
   const label = [...host.querySelectorAll("label")].find((l) => l.textContent === "標題")!;
   const input = document.getElementById(label.htmlFor) as HTMLInputElement;

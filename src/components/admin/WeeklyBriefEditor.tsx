@@ -7,6 +7,7 @@ import {
   countChars,
   DEEP_DIVE_SUMMARY_MAX_CHARS,
   findMarkup,
+  QUESTION_TITLE_MAX_CHARS,
   serializeWeeklyBrief,
   type WeeklyBriefDocument,
   type WeeklyBriefLanguage,
@@ -25,10 +26,16 @@ const SECTIONS: Array<{ key: WeeklyBriefSectionKey; label: string }> = [
   { key: "literatureDeepDive", label: "論文文獻精讀" },
 ];
 
-function deepDiveSummaryError(value: string): string | undefined {
+function plainTextError(value: string, maxChars: number): string | undefined {
   const markup = findMarkup(value);
   if (markup) return `只能填純文字，請移除：${markup}。`;
-  if (countChars(value) > DEEP_DIVE_SUMMARY_MAX_CHARS) return `請縮短到 ${DEEP_DIVE_SUMMARY_MAX_CHARS} 字以內。`;
+  if (countChars(value) > maxChars) return `請縮短到 ${maxChars} 字以內。`;
+}
+
+function questionTitleError(value: string, maxChars: number): string | undefined {
+  const error = plainTextError(value, maxChars);
+  if (error) return error;
+  if (value.trim() && !/[?？]$/.test(value.trim())) return "請用問號結尾。";
 }
 
 const requiredError = (value: string) => (value.trim() ? undefined : "必填");
@@ -43,6 +50,8 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
   const [language, setLanguage] = useState<WeeklyBriefLanguage>("zh-TW");
   const translation = brief.translations[language];
   const deepDiveSummary = translation.deepDiveSummary ?? "";
+  const questionTitle = translation.questionTitle ?? "";
+  const questionTitleMaxChars = QUESTION_TITLE_MAX_CHARS[language];
 
   const updateField = (field: "title" | "summary", value: string) => {
     const next = structuredClone(brief);
@@ -50,11 +59,11 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
     onChange(serializeWeeklyBrief(next), next.translations["zh-TW"].title);
   };
 
-  const updateDeepDiveSummary = (value: string) => {
+  const updateOptionalField = (field: "deepDiveSummary" | "questionTitle", value: string) => {
     const next = structuredClone(brief);
     // A present-but-empty value is invalid, so clearing the field removes it.
-    if (value.trim()) next.translations[language].deepDiveSummary = value;
-    else delete next.translations[language].deepDiveSummary;
+    if (value.trim()) next.translations[language][field] = value;
+    else delete next.translations[language][field];
     onChange(serializeWeeklyBrief(next), next.translations["zh-TW"].title);
   };
 
@@ -106,13 +115,25 @@ export default function WeeklyBriefEditor({ brief, disabled, onChange }: Props) 
       <Field
         label="論文精讀摘要"
         hint={`${countChars(deepDiveSummary)}／${DEEP_DIVE_SUMMARY_MAX_CHARS} 字，純文字。留空時改用本週摘要。`}
-        error={deepDiveSummaryError(deepDiveSummary)}
+        error={plainTextError(deepDiveSummary, DEEP_DIVE_SUMMARY_MAX_CHARS)}
       >
         <Textarea
           rows={3}
           value={deepDiveSummary}
           disabled={disabled}
-          onChange={(event) => updateDeepDiveSummary(event.target.value)}
+          onChange={(event) => updateOptionalField("deepDiveSummary", event.target.value)}
+        />
+      </Field>
+
+      <Field
+        label="問句標題"
+        hint={`${countChars(questionTitle)}／${questionTitleMaxChars} 字，純文字。改寫論文的研究問題，用於首頁；留空時首頁改用精讀摘要的問句或精讀標題。`}
+        error={questionTitleError(questionTitle, questionTitleMaxChars)}
+      >
+        <TextInput
+          value={questionTitle}
+          disabled={disabled}
+          onChange={(event) => updateOptionalField("questionTitle", event.target.value)}
         />
       </Field>
 

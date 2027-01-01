@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 
-from scripts.generation.brief import DEEP_DIVE_SUMMARY_MAX_CHARS, LANGUAGES
+from scripts.generation.brief import DEEP_DIVE_SUMMARY_MAX_CHARS, LANGUAGES, QUESTION_TITLE_MAX_CHARS
 from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES  # $...$ is math, money is USD
 
 ABSTRACT_MAX_CHARS = 800
@@ -43,6 +43,7 @@ Use this exact shape and include every field:
   "title": "{language_label} issue title",
   "summary": "2-3 sentence issue summary, plain text only",
   "deepDiveSummary": "1-2 sentence introduction to literatureDeepDive, plain text only",
+  "questionTitle": "short question-style title for literatureDeepDive, plain text only",
   "sections": {{
     "weeklyNews": "Markdown",
     "selectedPapers": "Markdown",
@@ -53,7 +54,8 @@ Use this exact shape and include every field:
 PLAIN-TEXT FIELDS
 - summary: 2-3 complete sentences in one paragraph.
 - deepDiveSummary: 1-2 complete sentences, at most 35 words and never more than {deep_dive_summary_max_chars} characters, saying what the paper(s) covered in literatureDeepDive ask and why they are worth reading. It is shown as the introduction of the standalone "Paper Deep Dive" article, so do not copy or paraphrase the opening of literatureDeepDive, and do not describe the rest of the issue.
-- Both summary and deepDiveSummary must be plain text. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- write amounts as "USD 5 million". The Markdown-link rule above applies only to the section values. A response that breaks this rule is rejected.
+- questionTitle: the research question of the paper covered in literatureDeepDive (the first one, if it covers several), paraphrased as a short title for a general reader. At most {question_title_max_chars} characters including spaces; aim for fewer. It must be in question form and end with a question mark; a short phrase followed by a question is fine. Example of the style only, never of the content: "Fewer CNOT gates. A shorter circuit?". Ask only what the supplied source itself asks. Do not add a claim, result, number or comparison that is absent from the source, and do not word the question so that it presumes an answer the source does not report.
+- summary, deepDiveSummary and questionTitle must all be plain text. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- write amounts as "USD 5 million". The Markdown-link rule above applies only to the section values. A response that breaks this rule is rejected.
 
 {math_and_currency_rules}
 
@@ -211,6 +213,7 @@ def build_prompts(
             deep_dive_block=deep_dive_block,
             literature_deep_dive_instruction=literature_deep_dive_instruction,
             deep_dive_summary_max_chars=DEEP_DIVE_SUMMARY_MAX_CHARS,
+            question_title_max_chars=QUESTION_TITLE_MAX_CHARS[language],
             math_and_currency_rules=MATH_AND_CURRENCY_RULES,
         )
         for language in LANGUAGES

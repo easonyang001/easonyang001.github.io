@@ -280,6 +280,31 @@ describe("PATCH /drafts/:id/approve", () => {
     expectNothingWritten();
   });
 
+  it("keeps questionTitle in the published brief, and leaves it out when the draft has none", async () => {
+    onMain("live");
+    const published = () => JSON.parse(rows.find((r) => r.news_id === WEEKLY)?.content ?? "").translations;
+    draft.content_md = briefDraft({ questionTitle: " A shorter circuit? " });
+    expect((await approve()).status).toBe(200);
+    for (const language of ["zh-TW", "en", "fr"]) expect(published()[language].questionTitle).toBe("A shorter circuit?");
+
+    Object.assign(draft, { status: "draft", content_md: briefDraft() });
+    expect((await approve()).status).toBe(200);
+    expect(published()["zh-TW"]).not.toHaveProperty("questionTitle");
+  });
+
+  it.each([
+    ["empty", " "],
+    ["too long", "x".repeat(61)],
+    ["not text", 1],
+  ])("refuses a questionTitle that is %s", async (_name, questionTitle) => {
+    onMain("live");
+    draft.content_md = briefDraft({ questionTitle });
+    const res = await approve();
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("questionTitle");
+    expectNothingWritten();
+  });
+
   it("replaces the entry left by an earlier failed attempt", async () => {
     onMain("live", WEEKLY);
     rows.push(row(WEEKLY));

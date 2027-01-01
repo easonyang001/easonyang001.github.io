@@ -11,6 +11,7 @@ CANONICAL_BRIEF = {
     "title": "Title",
     "summary": "Summary",
     "deepDiveSummary": "Deep dive summary",
+    "questionTitle": "A shorter circuit?",
     "sections": {
         "weeklyNews": "News",
         "selectedPapers": "Papers",
@@ -39,7 +40,7 @@ def test_build_brief_translation_prompt_includes_source_and_rules() -> None:
 
 def test_build_brief_translation_prompt_requires_plain_text_summaries() -> None:
     prompt = translator.build_brief_translation_prompt(CANONICAL_BRIEF, "fr")
-    assert "summary and deepDiveSummary must stay plain text" in prompt
+    assert "summary, deepDiveSummary and questionTitle must stay plain text" in prompt
     assert 'never turn "USD" back into "$"' in prompt
     assert "deepDiveSummary must not exceed 300 characters" in prompt
     assert '"deepDiveSummary": "..."' in prompt
@@ -49,6 +50,33 @@ def test_parse_brief_translation_rejects_a_missing_deep_dive_summary() -> None:
     brief = {key: value for key, value in CANONICAL_BRIEF.items() if key != "deepDiveSummary"}
     with pytest.raises(ValueError, match=r"fr\.deepDiveSummary must be a non-empty string"):
         translator.parse_brief_translation(json.dumps(brief), "fr")
+
+
+@pytest.mark.parametrize(("language", "limit"), [("zh-TW", 36), ("fr", 60)])
+def test_build_brief_translation_prompt_limits_the_question_title(language: str, limit: int) -> None:
+    prompt = translator.build_brief_translation_prompt(CANONICAL_BRIEF, language)
+    assert f"ends with a question mark, at most {limit} characters" in prompt
+    assert "add no claim, result or number" in prompt
+    assert '"questionTitle": "..."' in prompt
+
+
+def test_translate_brief_translation_drops_a_bad_question_title_after_retrying(monkeypatch, capsys) -> None:
+    calls = []
+    bad = json.dumps({**CANONICAL_BRIEF, "questionTitle": "Not a question"})
+    monkeypatch.setattr(translator, "generate_draft", lambda *args, **kwargs: calls.append(1) or bad)
+
+    result = translator.translate_brief_translation(CANONICAL_BRIEF, "fr")
+
+    assert len(calls) == translator.MAX_TRANSLATE_ATTEMPTS
+    assert "questionTitle" not in result
+    assert result["summary"] == "Summary"
+    assert "問句標題不合格" in capsys.readouterr().out
+
+
+def test_translate_brief_translation_ignores_a_question_title_the_source_lacks(monkeypatch) -> None:
+    monkeypatch.setattr(translator, "generate_draft", lambda *args, **kwargs: _brief_json())
+    canonical = {key: value for key, value in CANONICAL_BRIEF.items() if key != "questionTitle"}
+    assert "questionTitle" not in translator.translate_brief_translation(canonical, "fr")
 
 
 def test_build_markdown_translation_prompt_includes_source_and_rules() -> None:

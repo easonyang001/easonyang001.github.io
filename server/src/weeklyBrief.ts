@@ -15,6 +15,9 @@ interface Translation {
   // older drafts don't have it. Only read at publish time, so
   // renderWeeklyBrief leaves it out of the published brief.
   deepDiveSummary?: string;
+  // Plain-text question for the homepage block, which reads it from the
+  // published brief. Optional: older drafts don't have it.
+  questionTitle?: string;
   sections: Record<Section, string>;
   // Optional, not part of `Section`/`SECTIONS`: added after brief-format
   // articles were already published, so it must stay optional or those
@@ -62,6 +65,9 @@ export function parseWeeklyBrief(raw: string): WeeklyBrief | null {
     }
     if (translation.deepDiveSummary !== undefined && !isTextWithin(translation.deepDiveSummary, 500)) {
       throw new Error(`Weekly brief ${language}.deepDiveSummary must be 1-500 characters when present`);
+    }
+    if (translation.questionTitle !== undefined && !isTextWithin(translation.questionTitle, 60)) {
+      throw new Error(`Weekly brief ${language}.questionTitle must be 1-60 characters when present`);
     }
     if (!isRecord(translation.sections)) throw new Error(`Weekly brief ${language} sections are missing`);
     for (const section of SECTIONS) {
@@ -134,6 +140,7 @@ export async function renderWeeklyBrief(brief: WeeklyBrief): Promise<WeeklyBrief
     translations[language] = {
       title: source.title.trim(),
       summary: source.summary.trim(),
+      ...(source.questionTitle !== undefined && { questionTitle: source.questionTitle.trim() }),
       sections,
       ...(source.conceptOfTheWeek !== undefined && {
         conceptOfTheWeek: await markdownToHtml(source.conceptOfTheWeek),

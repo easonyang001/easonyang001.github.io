@@ -19,7 +19,13 @@ from __future__ import annotations
 
 import json
 
-from scripts.generation.brief import DEEP_DIVE_SUMMARY_MAX_CHARS, SUMMARY_MAX_CHARS, validate_translation
+from scripts.generation.brief import (
+    DEEP_DIVE_SUMMARY_MAX_CHARS,
+    QUESTION_TITLE_MAX_CHARS,
+    SUMMARY_MAX_CHARS,
+    settle_question_title,
+    validate_translation,
+)
 from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES
 from scripts.generation.writer import generate_draft
 
@@ -43,8 +49,9 @@ BRIEF_TRANSLATION_TEMPLATE = """You are translating a finished weekly quantum re
 {translation_rules}
 
 PLAIN-TEXT FIELDS
-- summary and deepDiveSummary must stay plain text. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- keep amounts in the "USD 5 million" form and never turn "USD" back into "$". A response that breaks this rule is rejected.
+- summary, deepDiveSummary and questionTitle must stay plain text. No Markdown (lists, headings, bold/italic, backticks), no links or URLs, no HTML, no LaTeX or math notation, and no $ character -- keep amounts in the "USD 5 million" form and never turn "USD" back into "$". A response that breaks this rule is rejected.
 - In {language_label}, summary must not exceed {summary_max_chars} characters and deepDiveSummary must not exceed {deep_dive_summary_max_chars} characters. If a translation runs long, use more concise wording without dropping a claim or caveat.
+- questionTitle must stay a short question that ends with a question mark, at most {question_title_max_chars} characters in {language_label} including spaces. Ask the same question as the source: add no claim, result or number. If the source has no questionTitle, leave the field out.
 
 SOURCE (English)
 {source_json}
@@ -54,6 +61,7 @@ Return one JSON object only, in {language_label}. Do not wrap it in a Markdown c
   "title": "...",
   "summary": "...",
   "deepDiveSummary": "...",
+  "questionTitle": "...",
   "sections": {{
     "weeklyNews": "...",
     "selectedPapers": "...",
@@ -87,6 +95,7 @@ def build_brief_translation_prompt(canonical: dict, target_language: str) -> str
         translation_rules=_rules(target_language),
         summary_max_chars=SUMMARY_MAX_CHARS,
         deep_dive_summary_max_chars=DEEP_DIVE_SUMMARY_MAX_CHARS,
+        question_title_max_chars=QUESTION_TITLE_MAX_CHARS[target_language],
         source_json=json.dumps(canonical, ensure_ascii=False, indent=2),
     )
 
@@ -111,7 +120,9 @@ def _strip_code_fence(raw: str) -> str:
     return text
 
 
-def parse_brief_translation(raw: str, target_language: str) -> dict:
+def parse_brief_translation(
+    raw: str, target_language: str, *, has_question_title: bool = True, last_attempt: bool = False
+) -> dict:
     text = _strip_code_fence(raw)
     try:
         data = json.loads(text)
@@ -120,6 +131,10 @@ def parse_brief_translation(raw: str, target_language: str) -> dict:
 
     if not isinstance(data, dict):
         raise ValueError(f"{target_language} translation must be a JSON object")
+    if has_question_title:
+        settle_question_title(target_language, data, last_attempt=last_attempt)
+    else:
+        data.pop("questionTitle", None)
     validate_translation(target_language, data)
     return data
 
@@ -150,7 +165,12 @@ def translate_brief_translation(canonical: dict, target_language: str) -> dict:
     for attempt in range(1, MAX_TRANSLATE_ATTEMPTS + 1):
         try:
             generated = generate_draft(prompt, model=TRANSLATOR_MODEL)
-            return parse_brief_translation(generated, target_language)
+            return parse_brief_translation(
+                generated,
+                target_language,
+                has_question_title="questionTitle" in canonical,
+                last_attempt=attempt == MAX_TRANSLATE_ATTEMPTS,
+            )
         except ValueError as error:
             last_error = error
             print(f"{target_language} 翻譯未通過驗證（第 {attempt} 次嘗試）：{error}")

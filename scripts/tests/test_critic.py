@@ -136,6 +136,15 @@ def test_build_critic_prompt_asks_for_source_support_of_both_summaries() -> None
     assert 'Go through "summary" and "deepDiveSummary" one factual claim at a time' in prompt
 
 
+def test_build_critic_prompt_reviews_the_question_title() -> None:
+    translation = _translation("Issue summary.", "Dive intro.")
+    assert "=== questionTitle ===\n(none)" in critic.build_critic_prompt(translation, PAPERS, NEWS, None, "en")
+    translation["questionTitle"] = "A wider gap?"
+    prompt = critic.build_critic_prompt(translation, PAPERS, NEWS, None, "en")
+    assert "=== questionTitle ===\nA wider gap?" in prompt
+    assert '"questionTitle" (if present) is a headline' in prompt
+
+
 @pytest.mark.parametrize(
     ("text", "opening"),
     [
