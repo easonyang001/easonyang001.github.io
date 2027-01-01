@@ -206,7 +206,7 @@
 ### 階段 3：發布狀態與稽核
 
 - [x] [admin] A22 內容同步狀態端點 — 修改或封存已發布項目後不會產生 PR，也看不出落差 — `GET /api/content/sync` 回傳四個類型的 `in_sync / pending_changes / pr_open`、新增與移除的 slug、對應 PR；需 JWT；有單元測試（新檔 `server/src/routes/publishing.ts`、`server/src/index.ts`）
-- [ ] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
+- [x] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
 - [ ] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
 - [ ] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `014_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
 - [ ] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
