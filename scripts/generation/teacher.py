@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 
 from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES  # $...$ is math, money is USD
+from scripts.generation.tex import loads_model_json
 from scripts.generation.writer import generate_draft
 
 MAX_WRITE_ATTEMPTS = 3
@@ -125,7 +126,7 @@ def _strip_code_fence(raw: str) -> str:
 def parse_deep_dive(raw: str) -> str:
     text = _strip_code_fence(raw)
     try:
-        data = json.loads(text)
+        data = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError("OpenAI returned invalid deep-dive JSON") from error
 

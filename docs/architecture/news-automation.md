@@ -65,6 +65,12 @@ translations: { zh-TW, en, fr } 各含
 公式寫成 `$…$` / `$$…$$`，金額寫 `USD 5 million`
 （`scripts/generation/style_rules.py`）。
 
+存檔前有兩項程式修復，gate 仍照常檢查：
+
+- 解析模型 JSON 前，補上公式內沒跳脫的反斜線（`scripts/generation/tex.py`）
+- 當週有 arXiv 論文、精讀卻完全沒有預印本說明時，在第 1 節開頭加上固定句
+  （`scripts/generation/disclaimer.py`）
+
 ## 3. 檢查與發布
 
 ### 3.1 決定性檢查（`scripts/processing/publish_gate.py`）

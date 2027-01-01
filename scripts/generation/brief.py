@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 
+from scripts.generation.tex import loads_model_json
+
 BRIEF_FORMAT = "mrama-weekly-brief-v1"
 LANGUAGES = ("zh-TW", "en", "fr")
 SECTION_KEYS = ("weeklyNews", "selectedPapers", "literatureDeepDive")
@@ -122,7 +124,7 @@ def parse_generated_translation(language: str, raw: str, *, last_attempt: bool =
     """
     text = _strip_code_fence(raw)
     try:
-        translation = json.loads(text)
+        translation = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError(f"OpenAI returned invalid {language} translation JSON") from error
 

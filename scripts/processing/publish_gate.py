@@ -34,6 +34,7 @@ from scripts.generation.brief import (
     validate_plain_text,
     validate_translation,
 )
+from scripts.generation.tex import CODE_OR_TEX
 
 EXIT_PASS, EXIT_ERROR, EXIT_HOLD = 0, 1, 2
 CRITIC_LANGUAGES = ("zh-TW", "en")
@@ -63,7 +64,7 @@ _ARXIV_MENTION = re.compile(
 )
 _ARXIV_ID_ONLY = re.compile(_ARXIV_ID, re.IGNORECASE)
 
-_NOT_PEER_REVIEWED = {
+NOT_PEER_REVIEWED = {
     "zh-TW": re.compile(r"(?:未|沒有)[^。；\n]{0,8}(?:同行|同儕|同業)[^。；\n]{0,4}[審評]"),
     "en": re.compile(
         r"(?:\b(?:not|never|without|awaiting|yet to|no)\b|n['\u2019]t\b)[^.\n]{0,40}\bpeer[\s\u2010-\u2015-]*review"
@@ -75,18 +76,6 @@ _NOT_PEER_REVIEWED = {
     ),
 }
 
-# Same rules as CODE / TEX in server/src/weeklyBrief.ts, which decides what
-# the site treats as a formula. Keep the two in step.
-_CODE_OR_TEX = re.compile(
-    r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*(?P=fence)[`~]*[ \t\r]*$|\Z)"
-    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t\r]*\n)[\s\S])+?(?<!`)(?P=ticks)(?!`)"
-    r"|\$\$(?:\\.|(?!\n[ \t\r]*\n)[^$\\]|\\\n)+?\$\$"
-    r"|\\\[(?:(?!\n[ \t\r]*\n)[\s\S])+?\\\]"
-    r"|\\\((?:(?!\n[ \t\r]*\n)[\s\S])+?\\\)"
-    r"|(?<![A-Za-z0-9_$])\$(?![\s$])(?:\\.|(?!\n[ \t\r]*\n)[^$\\])+?(?<!\s)\$(?![A-Za-z0-9_$])"
-    r"|\\(?P<escaped>[^\n])",
-    re.MULTILINE,
-)
 # Left behind when a model does not escape TeX backslashes in its JSON:
 # "\text" is read as TAB + "ext", "\rangle" as CR + "angle". A line break is
 # normal in display math; inline math has no reason to contain one.
@@ -237,7 +226,7 @@ def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
             positions = _paper_positions(text, papers, match_titles=is_paper_list)
             if section == "literatureDeepDive" and not positions:
                 # A deep dive is about a paper even when it does not link to it.
-                if not _NOT_PEER_REVIEWED[language].search(text):
+                if not NOT_PEER_REVIEWED[language].search(text):
                     reasons.append(_reason(
                         "preprint_disclaimer_missing", where, "精讀缺少「預印本、未經同行審查」說明"
                     ))
@@ -245,7 +234,7 @@ def _check_disclaimers(translations: dict, sources: list[dict]) -> list[dict]:
                 reasons.append(_reason(
                     "preprint_disclaimer_missing", where, "找不到任何可對應到來源的 arXiv 論文，無法確認預印本警語"
                 ))
-            for paper in _missing_disclaimers(text, positions, _NOT_PEER_REVIEWED[language]):
+            for paper in _missing_disclaimers(text, positions, NOT_PEER_REVIEWED[language]):
                 reasons.append(_reason(
                     "preprint_disclaimer_missing", where, f"arXiv 論文缺少「預印本、未經同行審查」說明：{paper}"
                 ))
@@ -287,7 +276,7 @@ def _check_translations(translations: dict) -> list[dict]:
 def _find_control_characters(text: str) -> list[tuple[str, str]]:
     """Return each formula that contains control characters, with their codes."""
     found = []
-    for match in _CODE_OR_TEX.finditer(_BROKEN_OPENING.sub("\ufffd", text)):
+    for match in CODE_OR_TEX.finditer(_BROKEN_OPENING.sub("\ufffd", text)):
         if match["fence"] or match["ticks"] or match["escaped"]:
             continue
         formula = text[match.start():match.end()]
@@ -307,7 +296,7 @@ def _has_unbalanced_math(text: str) -> bool:
         stray_delimiter |= (match["escaped"] or " ") in "()[]"
         return " "
 
-    rest = _AMOUNT.sub(" ", _CODE_OR_TEX.sub(drop, text))
+    rest = _AMOUNT.sub(" ", CODE_OR_TEX.sub(drop, text))
     return stray_delimiter or "$" in rest
 
 

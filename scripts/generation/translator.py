@@ -27,6 +27,7 @@ from scripts.generation.brief import (
     validate_translation,
 )
 from scripts.generation.style_rules import MATH_AND_CURRENCY_RULES
+from scripts.generation.tex import loads_model_json
 from scripts.generation.writer import generate_draft
 
 MAX_TRANSLATE_ATTEMPTS = 3
@@ -125,7 +126,7 @@ def parse_brief_translation(
 ) -> dict:
     text = _strip_code_fence(raw)
     try:
-        data = json.loads(text)
+        data = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError(f"OpenAI returned invalid {target_language} translation JSON") from error
 
@@ -142,7 +143,7 @@ def parse_brief_translation(
 def parse_markdown_translation(raw: str, target_language: str) -> str:
     text = _strip_code_fence(raw)
     try:
-        data = json.loads(text)
+        data = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError(f"OpenAI returned invalid {target_language} translation JSON") from error
 

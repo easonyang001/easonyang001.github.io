@@ -20,6 +20,7 @@ import re
 import unicodedata
 
 from scripts.generation.prompt import format_deep_dive, format_news, format_papers
+from scripts.generation.tex import loads_model_json
 from scripts.generation.writer import generate_draft
 
 MAX_REVIEW_ATTEMPTS = 3
@@ -163,7 +164,7 @@ def _strip_code_fence(raw: str) -> str:
 def parse_qa_report(raw: str) -> dict:
     text = _strip_code_fence(raw)
     try:
-        data = json.loads(text)
+        data = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError("OpenAI returned invalid QA report JSON") from error
 
