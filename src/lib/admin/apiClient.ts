@@ -102,6 +102,8 @@ const KNOWN_ERRORS = new Map<string, string>([
   ["Failed to load news draft", "無法載入這份新聞草稿，請稍後再試"],
   ["Failed to update news draft", "無法儲存新聞草稿，請稍後再試"],
   ["Failed to reject news draft", "無法退回新聞草稿，請稍後再試"],
+  ["Failed to reopen news draft", "無法重新開啟新聞草稿，請稍後再試"],
+  ["Not found, or not rejected", "找不到這份草稿，或它已不是退回狀態"],
   ["Nothing to update", "沒有需要儲存的變更"],
   ["Not found, or not in draft status", "找不到這份草稿，或它已不是草稿狀態"],
   ["This draft has already been reviewed", "這份草稿已經審核過了"],

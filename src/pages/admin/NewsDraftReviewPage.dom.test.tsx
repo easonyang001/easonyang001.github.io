@@ -17,6 +17,15 @@ const DRAFT: Record<string, unknown> = {
   paper_intelligence: null,
 };
 
+const APPROVED = {
+  status: "approved",
+  reviewed_by: "sample",
+  reviewed_at: "2027-01-01T01:00:00Z",
+  published_at: null,
+  pr_number: 1,
+  pr_url: PR_URL,
+};
+
 const report = (patch = {}) => ({
   status: "pass",
   score: 0.9,
@@ -49,6 +58,8 @@ let approvals: number;
 /** Answers the approve request that is in flight. */
 let answerApproval: (response: Response) => void;
 let failReload: boolean;
+let checks: number;
+let answerCheck: () => Response;
 let previews: unknown[];
 let answerPreview: () => Response;
 
@@ -63,6 +74,8 @@ beforeEach(() => {
   };
   approvals = 0;
   failReload = false;
+  checks = 0;
+  answerCheck = () => Response.json(APPROVED);
   previews = [];
   answerPreview = () => Response.json({ entries: [] });
   draft = DRAFT;
@@ -74,6 +87,11 @@ beforeEach(() => {
       approvals += 1;
       return new Promise<Response>((resolve) => (answerApproval = resolve));
     }
+    if (url.endsWith("/status")) {
+      checks += 1;
+      return answerCheck();
+    }
+    if (url.endsWith("/reopen")) return Response.json({ ...draft, status: "draft", reviewed_by: null, reviewed_at: null });
     if (approvals > 0 && failReload) return Response.json({ error: "Internal error" }, { status: 500 });
     if (url.endsWith("/preview")) {
       previews.push(JSON.parse(init.body as string));
@@ -235,6 +253,78 @@ describe("approving a news draft", () => {
     await act(async () => answerApproval(Response.json({ prUrl: PR_URL })));
     expect(host.querySelector(`a[href="${PR_URL}"]`)).not.toBeNull();
     expect(approveButton().disabled).toBe(true);
+  });
+});
+
+describe("following the pull request", () => {
+  const check = () => button("重新檢查");
+  const clickCheck = () =>
+    act(async () => {
+      check()!.focus();
+      check()!.click();
+    });
+  const returnToTab = () => act(async () => document.dispatchEvent(new Event("visibilitychange")));
+
+  it("shows the draft as being published right after approving", async () => {
+    await open();
+    await approve();
+    draft = { ...DRAFT, ...APPROVED };
+    await act(async () => answerApproval(Response.json({ prUrl: PR_URL, prNumber: 1 })));
+    expect(host.querySelector("form")!.textContent).toContain("發布中");
+    expect([...host.querySelectorAll(`a[href="${PR_URL}"]`)].map((a) => a.textContent)).toEqual(["PR #1"]);
+    expect(approveButton()).toBeUndefined();
+    expect(checks).toBe(0);
+  });
+
+  it("says when it is still open, and published once merged", async () => {
+    draft = { ...DRAFT, ...APPROVED };
+    await open();
+    await clickCheck();
+    expect(host.textContent).toContain("尚未合併");
+    expect(document.activeElement).toBe(check());
+
+    answerCheck = () => Response.json({ ...APPROVED, status: "published", published_at: "2027-01-01T02:00:00Z" });
+    await clickCheck();
+    expect(check()).toBeUndefined();
+    expect(document.activeElement!.textContent).toContain("已發布");
+    expect(host.querySelector("main textarea")).toHaveProperty("disabled", true);
+  });
+
+  it("opens the draft for review again when the pull request was closed, and says why", async () => {
+    draft = { ...DRAFT, ...APPROVED };
+    answerCheck = () => Response.json({ ...APPROVED, status: "draft", reviewed_by: null, reviewed_at: null });
+    await open();
+    await clickCheck();
+    expect(document.activeElement!.textContent).toContain("PR #1 已關閉，沒有合併");
+    expect(host.querySelector("main textarea")).toHaveProperty("disabled", false);
+    expect(approveButton().disabled).toBe(false);
+  });
+
+  it("checks once on returning to the tab, only while publishing", async () => {
+    draft = { ...DRAFT, ...APPROVED };
+    answerCheck = () => Response.json({ ...APPROVED, status: "published" });
+    await open();
+    await returnToTab();
+    expect(checks).toBe(1);
+    await returnToTab();
+    expect(checks).toBe(1);
+  });
+
+  it("reports a failed check and can try again", async () => {
+    draft = { ...DRAFT, ...APPROVED };
+    answerCheck = () => Response.json({ error: "無法檢查發布狀態，請稍後再試。" }, { status: 502 });
+    await open();
+    await clickCheck();
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("無法檢查發布狀態");
+    expect(check()!.disabled).toBe(false);
+  });
+
+  it("reopens a rejected draft", async () => {
+    draft = { ...DRAFT, status: "rejected", reviewed_by: "sample", reviewed_at: "2027-01-01T01:00:00Z" };
+    await open();
+    await act(async () => button("重新開啟")!.click());
+    expect(host.querySelector("main textarea")).toHaveProperty("disabled", false);
+    expect(approveButton().disabled).toBe(false);
   });
 });
 

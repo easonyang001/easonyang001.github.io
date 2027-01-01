@@ -4,11 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import ApproveDraftDialog from "../../components/admin/ApproveDraftDialog.tsx";
 import { EvidencePanel, SourcesPanel } from "../../components/admin/DraftEvidence.tsx";
 import DraftPreview from "../../components/admin/DraftPreview.tsx";
+import PublishProgress, { PullLink } from "../../components/admin/PublishProgress.tsx";
 import QaReportPanel from "../../components/admin/QaReportPanel.tsx";
 import Button from "../../components/admin/ui/Button.tsx";
 import ConfirmDialog from "../../components/admin/ui/ConfirmDialog.tsx";
 import Field from "../../components/admin/ui/Field.tsx";
-import { FOCUS_RING } from "../../components/admin/ui/fieldContext.ts";
 import InlineAlert from "../../components/admin/ui/InlineAlert.tsx";
 import PageHeader from "../../components/admin/ui/PageHeader.tsx";
 import SaveBar from "../../components/admin/ui/SaveBar.tsx";
@@ -19,11 +19,14 @@ import WeeklyBriefEditor from "../../components/admin/WeeklyBriefEditor.tsx";
 import { Segmented, SegmentedButton } from "../../components/Segmented.tsx";
 import {
   approveNewsDraft,
+  checkPublishStatus,
   getNewsDraft,
   rejectNewsDraft,
+  reopenNewsDraft,
   updateNewsDraft,
   type NewsDraftRecord,
 } from "../../lib/admin/newsDrafts.ts";
+import { useOnReturn } from "../../lib/admin/useOnReturn.ts";
 import { useUnsavedGuard } from "../../lib/admin/useUnsavedGuard.ts";
 import { parseWeeklyBrief } from "../../lib/news/weeklyBrief.ts";
 import { useAdminSession } from "./adminSession.ts";
@@ -59,7 +62,7 @@ export default function NewsDraftReviewPage() {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
 
-  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const [busy, setBusy] = useState<"approve" | "reject" | "reopen" | null>(null);
   // State only disables the button on the next render; this stops a second click before that.
   const approving = useRef(false);
   const approveButton = useRef<HTMLButtonElement>(null);
@@ -67,6 +70,11 @@ export default function NewsDraftReviewPage() {
   const [prUrl, setPrUrl] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
+
+  const [checking, setChecking] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<number | null>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const noticeArea = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -172,6 +180,46 @@ export default function NewsDraftReviewPage() {
     }
   };
 
+  const handleReopen = async () => {
+    setBusy("reopen");
+    setError(null);
+    try {
+      const { status, reviewed_by, reviewed_at } = await reopenNewsDraft(token, id);
+      setDetail((current) => current && { ...current, status, reviewed_by, reviewed_at });
+    } catch (err) {
+      setError(actionError("無法重新開啟", err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const checkStatus = async () => {
+    if (checking) return;
+    const fromButton = document.activeElement === checkButton.current;
+    setChecking(true);
+    setError(null);
+    let showResult: () => void;
+    try {
+      const result = await checkPublishStatus(token, id);
+      showResult = () => {
+        setDetail((current) => current && { ...current, ...result });
+        setPrUrl(null);
+        setCheckedAt(Date.now());
+      };
+    } catch (err) {
+      showResult = () => setError(actionError("無法檢查發布狀態", err));
+    }
+    flushSync(() => {
+      showResult();
+      setChecking(false);
+    });
+    // The button was disabled meanwhile, and is gone once the draft has moved on.
+    if (fromButton) (checkButton.current ?? noticeArea.current)?.focus();
+  };
+  useOnReturn(() => {
+    if (detail?.status === "approved") void checkStatus();
+  });
+
   const weeklyBrief = parseWeeklyBrief(contentMd, { forEditing: true });
   // prUrl: the PR exists even if reloading the draft afterwards failed.
   const locked = busy !== null || prUrl !== null;
@@ -179,23 +227,30 @@ export default function NewsDraftReviewPage() {
   const readOnly = !editable || locked;
 
   const notices = (
-    <>
+    <div ref={noticeArea} tabIndex={-1} className="space-y-4 outline-none">
       {error && <InlineAlert title={error.title}>{error.message}</InlineAlert>}
-      {prUrl && (
+      {/* Approved, but the draft could not be reloaded or its backend cannot track the pull request. */}
+      {prUrl && detail?.status !== "approved" ? (
         <InlineAlert tone="info" title="已核准">
-          已開啟{" "}
-          <a
-            href={prUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={`inline-flex min-h-11 items-center rounded-md font-medium text-accent-hover underline underline-offset-4 md:min-h-0 ${FOCUS_RING}`}
-          >
-            Pull Request
-          </a>
-          ，合併後才會出現在網站上。
+          已開啟 <PullLink url={prUrl} />，合併後才會出現在網站上。
         </InlineAlert>
+      ) : (
+        detail && (
+          <PublishProgress
+            ref={checkButton}
+            draft={detail}
+            checking={checking}
+            checkedAt={checkedAt}
+            onCheck={() => void checkStatus()}
+          />
+        )
       )}
-    </>
+      {detail?.status === "rejected" && (
+        <Button variant="secondary" className="bg-background" busy={busy === "reopen"} onClick={() => void handleReopen()}>
+          重新開啟
+        </Button>
+      )}
+    </div>
   );
 
   return (
@@ -325,7 +380,7 @@ export default function NewsDraftReviewPage() {
               {notices}
             </SaveBar>
           ) : (
-            (error || prUrl) && <div className="sticky bottom-4 z-10 space-y-4">{notices}</div>
+            <div className="sticky bottom-4 z-10">{notices}</div>
           )}
         </form>
       )}

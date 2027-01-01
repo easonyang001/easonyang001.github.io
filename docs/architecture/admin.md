@@ -129,6 +129,8 @@ PATCH  /api/news/drafts/:id                   修改
 POST   /api/news/drafts/:id/preview           以送來的內容產生發布後的 HTML，不寫入任何資料
 PATCH  /api/news/drafts/:id/approve           核准 → 開 PR
 PATCH  /api/news/drafts/:id/reject            退回
+PATCH  /api/news/drafts/:id/reopen            重新開啟已退回的草稿
+GET    /api/news/drafts/:id/status            向 GitHub 查核准時開的 PR，並更新草稿狀態
 
 GET    /api/audit?page=&action=&type=         活動紀錄（唯讀，新到舊，每頁 30 筆）
 ```
@@ -153,7 +155,18 @@ main 的檔案快取 60 秒，PR 與資料庫不快取。
 
 `GET /api/news/drafts` 另外回傳 `qa_status`（由 `qa_report` 彙總：`pass` / `needs_review` / `none`）
 與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行
-`supabase/migrations/013_news_drafts_pull_request.sql`；執行前列表照常運作，只是沒有 PR 連結。
+`supabase/migrations/013_news_drafts_pull_request.sql`；執行前列表照常運作，只是沒有 PR 連結，
+而且核准會直接標為 `published`（沒有 PR 編號就無法追蹤）。
+
+核准後草稿是 `approved`（後台顯示「發布中」），由 `GET /api/news/drafts/:id/status` 推進：
+
+- PR 開啟中：不變。
+- PR 已合併：改為 `published`，`published_at` 是合併時間。
+- PR 關閉但未合併：內容已由另一個 News PR 上線時同樣改為 `published`；否則回到 `draft`，
+  並把核准時寫入 `content_news` 的條目改回 `draft`，以免跟著下一次 News 發布上線。
+  PR 編號保留，後台據此說明草稿為何回到待審。
+
+沒有輪詢：審核頁與列表有重新檢查按鈕，回到該分頁時也會檢查一次。
 
 週報與精讀在 `content_news.content` 存的是 JSON（`mrama-weekly-brief-v1`／`mrama-deep-dive-v1`）。
 `POST`／`PUT` 驗證它的結構，只消毒其中的 HTML 欄位（`server/src/structuredNews.ts`），格式錯誤回 400；
@@ -161,9 +174,9 @@ main 的檔案快取 60 秒，PR 與資料庫不快取。
 
 ## 稽核紀錄
 
-登入（成功與失敗）、內容的新增／修改／發布／送出／封存／刪除、週報草稿的修改／核准／退回、
+登入（成功與失敗）、內容的新增／修改／發布／送出／封存／刪除、週報草稿的修改／核准／退回／重新開啟、
 刪除圖片，每次請求在 `admin_audit_log` 留一筆，成功或失敗都記（`server/src/audit.ts` 的 `audited()`）。
-被登入限流擋下的請求不記。
+被登入限流擋下的請求不記；檢查發布狀態只在草稿狀態因此改變時記。
 
 - 欄位：時間、操作者、動作、對象類型與 id、結果、request id、少量 metadata
   （HTTP 狀態碼、slug、變更的欄位名稱、PR 編號）。

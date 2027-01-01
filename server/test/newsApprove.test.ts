@@ -37,6 +37,8 @@ let mainFile: string | null = null;
 let committed: string | null = null;
 let pulls = 0;
 let upserts = 0;
+/** What GitHub says about pull request 1; null makes it answer 500. */
+let pull: Record<string, unknown> | null = null;
 /** Whether migration 013 has run. */
 let hasPrColumns = true;
 
@@ -50,6 +52,10 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (url.origin === env.SUPABASE_URL && url.pathname === "/rest/v1/news_drafts") {
     if (method === "GET") return json(draftExists ? [draft] : []);
     if (method === "PATCH") {
+      const matches = [...url.searchParams].every(
+        ([column, filter]) => !filter.startsWith("eq.") || String(draft[column]) === filter.slice(3)
+      );
+      if (!matches) return json([]);
       const updates = JSON.parse(String(init.body));
       if (!hasPrColumns && "pr_url" in updates) return json({ code: "PGRST204", message: "no such column" }, 400);
       return json([Object.assign(draft, updates)]);
@@ -66,8 +72,16 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
       rows = [entry, ...rows.filter((r) => r.news_id !== entry.news_id)];
       return new Response(null, { status: 201 });
     }
+    if (method === "PATCH") {
+      expect(url.searchParams.get("status")).toBe("eq.published");
+      const updates = JSON.parse(String(init.body));
+      const slugs = url.searchParams.get("news_id")!;
+      rows = rows.map((r) => (slugs.includes(r.news_id) && r.status === "published" ? { ...r, ...updates } : r));
+      return new Response(null, { status: 204 });
+    }
   }
   if (url.origin === "https://api.github.com") {
+    if (url.pathname === "/repos/owner/repo/pulls/1") return pull ? json(pull) : json({ message: "boom" }, 500);
     if (mainFile === null) return json({ message: "boom" }, 500);
     const path = url.pathname.replace("/repos/owner/repo/", "");
     if (path === `contents/${FILE_PATH}` && method === "GET") {
@@ -140,6 +154,7 @@ beforeEach(() => {
   pulls = 0;
   upserts = 0;
   hasPrColumns = true;
+  pull = null;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -237,16 +252,20 @@ describe("POST /drafts/:id/preview", () => {
 describe("PATCH /drafts/:id/approve", () => {
   it("publishes when nothing on main is removed", async () => {
     onMain("live");
-    expect(await approve()).toEqual({ status: 200, body: { prUrl: "https://example.test/pr/1" } });
+    expect(await approve()).toEqual({ status: 200, body: { prUrl: "https://example.test/pr/1", prNumber: 1 } });
     expect(extractSlugs(committed ?? "")).toEqual([WEEKLY, "live"]);
-    expect(draft).toMatchObject({ status: "published", pr_number: 1, pr_url: "https://example.test/pr/1" });
+    expect(draft).toMatchObject({ status: "approved", pr_number: 1, pr_url: "https://example.test/pr/1" });
+    expect(draft).not.toHaveProperty("published_at");
+    expect((await approve()).status).toBe(409);
+    expect(pulls).toBe(1);
   });
 
-  it("still marks the draft published before migration 013", async () => {
+  it("marks the draft published before migration 013, when the pull request cannot be tracked", async () => {
     onMain("live");
     hasPrColumns = false;
     expect((await approve()).status).toBe(200);
     expect(draft.status).toBe("published");
+    expect(draft.published_at).toEqual(expect.any(String));
     expect(draft).not.toHaveProperty("pr_url");
   });
 
@@ -369,5 +388,101 @@ describe("PATCH /drafts/:id/approve", () => {
     expect(res.status).toBe(502);
     expect(JSON.stringify(res.body)).not.toContain("GitHub API");
     expectNothingWritten();
+  });
+});
+
+describe("GET /drafts/:id/status", () => {
+  const ENDED = "2027-01-03T02:00:00Z";
+  const OPEN = { state: "open", merged_at: null, closed_at: null };
+  const MERGED = { state: "closed", merged_at: ENDED, closed_at: ENDED };
+  const CLOSED = { state: "closed", merged_at: null, closed_at: ENDED };
+
+  async function check(authorization = `Bearer ${token}`) {
+    const res = await realFetch(`${base}/${DRAFT_ID}/status`, { headers: { authorization } });
+    return { status: res.status, body: await res.json() };
+  }
+  async function approved() {
+    onMain("live");
+    draft.content_md = briefDraft();
+    expect((await approve()).status).toBe(200);
+  }
+  const storedStatus = (slug: string) => rows.find((r) => r.news_id === slug)?.status;
+
+  it("leaves the draft approved while the pull request is open", async () => {
+    await approved();
+    pull = OPEN;
+    expect(await check()).toMatchObject({ status: 200, body: { status: "approved", pr_state: "open", pr_number: 1 } });
+    expect(draft.status).toBe("approved");
+  });
+
+  it("marks the draft published, at the time of the merge", async () => {
+    await approved();
+    pull = MERGED;
+    const { body } = await check();
+    expect(body).toMatchObject({ status: "published", published_at: ENDED, pr_state: "merged", reviewed_by: "tester" });
+    expect(draft).toMatchObject({ status: "published", published_at: ENDED });
+  });
+
+  it("returns the draft to review when the pull request was closed, and keeps its entries off the site", async () => {
+    await approved();
+    pull = CLOSED;
+    const { body } = await check();
+    expect(body).toMatchObject({ status: "draft", reviewed_by: null, reviewed_at: null, pr_state: "closed", pr_number: 1 });
+    expect([WEEKLY, DEEP_DIVE, "live"].map(storedStatus)).toEqual(["draft", "draft", "published"]);
+
+    // It can be approved again.
+    expect((await approve()).status).toBe(200);
+    expect(draft.status).toBe("approved");
+    expect([WEEKLY, DEEP_DIVE].map(storedStatus)).toEqual(["published", "published"]);
+  });
+
+  it("counts a closed pull request as published when another one put its content on main", async () => {
+    await approved();
+    pull = CLOSED;
+    onMain("live", WEEKLY, DEEP_DIVE);
+    expect((await check()).body).toMatchObject({ status: "published", published_at: ENDED });
+    expect(storedStatus(WEEKLY)).toBe("published");
+  });
+
+  it.each([
+    ["GitHub fails", null, "live"],
+    ["main cannot be read for a closed pull request", CLOSED, null],
+  ])("changes nothing when %s", async (_name, answer, main) => {
+    await approved();
+    pull = answer;
+    if (main === null) mainFile = null;
+    const res = await check();
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(res.body)).not.toContain("GitHub API");
+    expect(draft.status).toBe("approved");
+    expect(storedStatus(WEEKLY)).toBe("published");
+  });
+
+  it.each(["draft", "published", "rejected"])("does not ask GitHub about a draft that is %s", async (status) => {
+    Object.assign(draft, { status, pr_number: 1 });
+    expect(await check()).toMatchObject({ status: 200, body: { status, pr_state: null } });
+  });
+
+  it("requires a valid token and an existing draft", async () => {
+    expect((await check("Bearer nope")).status).toBe(401);
+    draftExists = false;
+    expect((await check()).status).toBe(404);
+  });
+});
+
+describe("PATCH /drafts/:id/reopen", () => {
+  const reopen = () =>
+    realFetch(`${base}/${DRAFT_ID}/reopen`, { method: "PATCH", headers: { authorization: `Bearer ${token}` } });
+
+  it("returns a rejected draft to review", async () => {
+    Object.assign(draft, { status: "rejected", reviewed_by: "tester", reviewed_at: "2027-01-01T00:00:00Z" });
+    expect((await reopen()).status).toBe(200);
+    expect(draft).toMatchObject({ status: "draft", reviewed_by: null, reviewed_at: null });
+  });
+
+  it.each(["draft", "approved", "published"])("refuses a draft that is %s", async (status) => {
+    draft.status = status;
+    expect((await reopen()).status).toBe(404);
+    expect(draft.status).toBe(status);
   });
 });

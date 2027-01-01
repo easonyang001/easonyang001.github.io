@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import Button from "../../components/admin/ui/Button.tsx";
 import Field from "../../components/admin/ui/Field.tsx";
@@ -9,11 +10,14 @@ import PageHeader from "../../components/admin/ui/PageHeader.tsx";
 import Select from "../../components/admin/ui/Select.tsx";
 import StatusBadge from "../../components/admin/ui/StatusBadge.tsx";
 import {
+  checkPublishStatus,
   listNewsDrafts,
   type NewsDraftListItem,
   type NewsDraftStatus,
+  type PublishStatus,
   type QaStatus,
 } from "../../lib/admin/newsDrafts.ts";
+import { useOnReturn } from "../../lib/admin/useOnReturn.ts";
 import { useAdminSession } from "./adminSession.ts";
 
 // sv-SE formats as YYYY-MM-DD.
@@ -25,6 +29,21 @@ function weekText(item: NewsDraftListItem, items: NewsDraftListItem[]): string {
   return earlier.length > 0 ? `${item.week_label} · 同週第 ${earlier.length + 1} 份` : item.week_label;
 }
 
+const OUTCOME_TEXT: Partial<Record<NewsDraftStatus, string>> = {
+  published: "份已發布",
+  draft: "份的 PR 已關閉，回到待審",
+  approved: "份尚未合併",
+};
+
+/** E.g. "1 份已發布、2 份尚未合併". */
+function outcomeText(results: PublishStatus[]): string {
+  return Object.entries(OUTCOME_TEXT)
+    .map(([status, text]) => ({ text, count: results.filter((result) => result.status === status).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ text, count }) => `${count} ${text}`)
+    .join("、");
+}
+
 export default function NewsDraftsListPage() {
   const { token } = useAdminSession();
   const [items, setItems] = useState<NewsDraftListItem[] | null>(null);
@@ -34,6 +53,11 @@ export default function NewsDraftsListPage() {
   const [status, setStatus] = useState<NewsDraftStatus | "">("draft");
   const [qa, setQa] = useState<QaStatus | "">("");
 
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState("");
+  const [checkError, setCheckError] = useState<string | null>(null);
+
+  const checkButton = useRef<HTMLButtonElement>(null);
   const statusSelect = useRef<HTMLSelectElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
 
@@ -56,6 +80,35 @@ export default function NewsDraftsListPage() {
   }, []);
 
   const all = items ?? [];
+  const publishing = all.filter((item) => item.status === "approved");
+
+  const checkPublishing = async () => {
+    if (checking || publishing.length === 0) return;
+    const fromButton = document.activeElement === checkButton.current;
+    setChecking(true);
+    setCheckError(null);
+    const results = new Map<string, PublishStatus>();
+    let failure: string | null = null;
+    await Promise.all(
+      publishing.map(async ({ id }) => {
+        try {
+          results.set(id, await checkPublishStatus(token, id));
+        } catch (error) {
+          failure = error instanceof Error ? error.message : String(error);
+        }
+      }),
+    );
+    flushSync(() => {
+      setItems((current) => current && current.map((item) => ({ ...item, ...results.get(item.id) })));
+      setCheckResult(outcomeText([...results.values()]));
+      setCheckError(failure);
+      setChecking(false);
+    });
+    // The button was disabled meanwhile, and is gone once nothing is being published.
+    if (fromButton) (checkButton.current ?? summary.current)?.focus();
+  };
+  useOnReturn(() => void checkPublishing());
+
   const visible = all.filter((item) => (!status || item.status === status) && (!qa || item.qa_status === qa));
 
   const showAll = () => {
@@ -119,6 +172,24 @@ export default function NewsDraftsListPage() {
           </>
         )}
 
+        {checkError !== null && <InlineAlert title="無法檢查發布狀態">{checkError}</InlineAlert>}
+        {(publishing.length > 0 || checkResult) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-md border border-border bg-surface px-4 py-3 text-small text-text-secondary">
+            <p role="status">{checkResult ? `檢查結果：${checkResult}` : `${publishing.length} 份草稿發布中，等待 PR 合併`}</p>
+            {publishing.length > 0 && (
+              <Button
+                ref={checkButton}
+                variant="secondary"
+                busy={checking}
+                busyLabel="檢查中…"
+                onClick={() => void checkPublishing()}
+              >
+                重新檢查
+              </Button>
+            )}
+          </div>
+        )}
+
         <p ref={summary} role="status" tabIndex={-1} className="min-h-5 text-small text-text-secondary outline-none">
           {summaryText}
         </p>
@@ -165,6 +236,7 @@ export default function NewsDraftsListPage() {
                         {item.pr_number ? `PR #${item.pr_number}` : "Pull Request"}
                       </a>
                     )}
+                    {item.pr_url && item.status === "draft" && <span>已關閉，未合併</span>}
                   </p>
                   <span className="shrink-0 md:col-start-2 md:row-span-2 md:row-start-1">
                     <StatusBadge status={item.status} label={item.status === "draft" ? "待審" : undefined} />

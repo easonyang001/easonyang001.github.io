@@ -14,8 +14,12 @@ export const AUDIT_ACTIONS = [
   "delete",
   "approve",
   "reject",
+  "reopen",
+  "refresh",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+const OUTCOMES = ["in_sync", "opened", "updated", "merged", "closed"] as const;
 
 /**
  * What a handler may add to its entry. Names and numbers only: never a field's
@@ -30,10 +34,12 @@ export interface AuditDetails {
   /** Names of the fields that changed. */
   fields?: string[];
   prNumber?: number;
-  /** What submitting a content type did. */
-  outcome?: "in_sync" | "opened" | "updated";
+  /** What submitting a content type did, or what a refresh found the pull request had become. */
+  outcome?: (typeof OUTCOMES)[number];
   /** The admin confirmed that entries would disappear from the site. */
   confirmedRemovals?: boolean;
+  /** Writes no entry. For a request that turned out to change nothing. */
+  skip?: boolean;
 }
 
 type AuditedHandler = (req: AuthedRequest, res: Response, audit: AuditDetails) => unknown;
@@ -49,7 +55,7 @@ export function auditMetadata(status: number, details: AuditDetails): Record<str
   if (typeof slug === "string" && slug.length <= MAX_SLUG_LENGTH && isSlug(slug)) metadata.slug = slug;
   if (Array.isArray(fields)) metadata.fields = fields.filter((name) => FIELD_NAME_RE.test(name));
   if (Number.isInteger(prNumber)) metadata.prNumber = prNumber;
-  if (outcome === "in_sync" || outcome === "opened" || outcome === "updated") metadata.outcome = outcome;
+  if (outcome && OUTCOMES.includes(outcome)) metadata.outcome = outcome;
   if (confirmedRemovals === true) metadata.confirmedRemovals = true;
   return metadata;
 }
@@ -76,7 +82,7 @@ async function writeEntry(entry: Record<string, unknown>): Promise<void> {
 
 /**
  * Wraps a route handler so that every request reaching it leaves one entry,
- * success or not. The entry is written after the handler has answered, so it
+ * success or not, unless the handler sets `skip`. The entry is written after the handler has answered, so it
  * neither delays nor changes the response.
  */
 export function audited(
@@ -96,6 +102,7 @@ export function audited(
       next(err);
     }
 
+    if (details.skip) return;
     const routeId = req.params.id;
     await writeEntry({
       actor: req.user?.username ?? details.actor ?? null,

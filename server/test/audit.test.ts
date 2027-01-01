@@ -36,6 +36,7 @@ let newsRow: NewsRow & { id: string; status: string };
 let draft: Record<string, unknown>;
 let mainFile = "";
 let githubFails = false;
+let pullMerged = false;
 
 async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input);
@@ -71,6 +72,7 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
     }
     if (path === "git/ref/heads/main") return Response.json({ object: { sha: "s" } });
     if (path === "git/refs") return Response.json({});
+    if (path === "pulls/7") return Response.json({ state: pullMerged ? "closed" : "open", merged_at: pullMerged ? "2027-01-01T00:00:00Z" : null });
     if (path === "pulls") {
       return Response.json(method === "GET" ? [] : { html_url: "https://example.test/pr/7", number: 7 });
     }
@@ -201,6 +203,7 @@ describe("actions", () => {
     ["update", "PATCH", `/news/drafts/${ID}`, { title: "Weekly", content_md: BODY_TEXT }, "news_draft", { status: 200, fields: ["content_md"] }],
     ["approve", "PATCH", `/news/drafts/${ID}/approve`, undefined, "news_draft", { status: 200, prNumber: 7 }],
     ["reject", "PATCH", `/news/drafts/${ID}/reject`, undefined, "news_draft", { status: 200 }],
+    ["reopen", "PATCH", `/news/drafts/${ID}/reopen`, undefined, "news_draft", { status: 200 }],
   ])("records %s (%s %s)", async (action, method, path, body, entityType, metadata) => {
     const res = await call(method, path, body === "edited" ? edited() : body);
     expect(res.status).toBe(metadata.status);
@@ -225,6 +228,19 @@ describe("actions", () => {
       entity_id: null,
       result: "success",
       metadata: { status: 200, outcome: "opened", prNumber: 7, confirmedRemovals: true },
+    });
+  });
+
+  it("records checking a draft's pull request only when that moved the draft on", async () => {
+    Object.assign(draft, { status: "approved", pr_number: 7 });
+    pullMerged = false;
+    await call("GET", `/news/drafts/${ID}/status`);
+    pullMerged = true;
+    await call("GET", `/news/drafts/${ID}/status`);
+    expect(await onlyEntry()).toMatchObject({
+      action: "refresh",
+      entity_id: ID,
+      metadata: { status: 200, outcome: "merged", prNumber: 7 },
     });
   });
 

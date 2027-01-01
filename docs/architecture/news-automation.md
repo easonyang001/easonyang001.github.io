@@ -166,7 +166,8 @@ TeX 先以佔位符保護再交給 `marked`，消毒前放回。`questionTitle` 
 
 1. 到 `/admin` 開草稿，看 critic 報告，修改標題或內容。
 2. 按核准（`PATCH /api/news/drafts/:id/approve`）：後端寫入 `content_news`
-   並開 `content/news-*` PR。核准會移除既有條目時回 409，不寫入任何資料。
+   並開 `content/news-*` PR，草稿變成 `approved`（發布中）。核准會移除既有條目時回
+   409，不寫入任何資料。PR 合併後草稿才變成 `published`，見 [admin.md](admin.md)。
 3. `news_pr_automerge.yml` 檢查並合併該 PR，觸發部署（見下）。沒有自動合併時，
    PR 上會有留言說明原因，由人到 GitHub 處理。
 4. 關閉該週的 `news-review` issue。
