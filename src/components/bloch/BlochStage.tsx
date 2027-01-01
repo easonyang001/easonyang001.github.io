@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import LabStage from "../lab/stage/LabStage.tsx";
 import WebGLGate from "../lab/stage/WebGLGate.tsx";
+import BlochProjection from "./BlochProjection.tsx";
 import { turnMotion, turnLabel, turnStaysPut, type BlochViewProps } from "./blochModel.ts";
 
 const BlochCanvas = lazy(() => import("./BlochCanvas.tsx"));
@@ -14,8 +15,7 @@ export default function BlochStage({ description, ...view }: BlochStageProps) {
   const last = view.turns[view.turns.length - 1];
   return (
     <LabStage label="Bloch sphere" description={description} clock={view.clock} className="h-full">
-      {/* L12: pass a 2D projection of the same `view` as the fallback. */}
-      <WebGLGate allowReducedMotion fallback={null}>
+      <WebGLGate allowReducedMotion fallback={<BlochProjection {...view} />}>
         <BlochCanvas {...view} />
       </WebGLGate>
       {last && (

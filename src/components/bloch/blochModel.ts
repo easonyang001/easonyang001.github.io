@@ -25,6 +25,14 @@ export const NAMED_STATES: readonly NamedState[] = [
   { label: "|−i⟩", theta: Math.PI / 2, phi: (3 * Math.PI) / 2 },
 ];
 
+/** Labelled ends of the axes. Mission targets are all among them. */
+export const AXES: { name?: string; ket: string; end: BlochVector }[] = [
+  { ket: "|0⟩", end: [0, 0, 1] },
+  { ket: "|1⟩", end: [0, 0, -1] },
+  { name: "X", ket: "|+⟩", end: [1, 0, 0] },
+  { name: "Y", ket: "|+i⟩", end: [0, 1, 0] },
+];
+
 const namedState = (label: string) => NAMED_STATES.find((state) => state.label === label)!;
 
 /** One state that satisfies each BLOCH_NARRATIVE step; the steps accept others too. */
@@ -138,3 +146,32 @@ export function trailSegments(turns: readonly GateTurn[]): TrailSegment[] {
     };
   });
 }
+
+/** Where both views look from: +X points at the viewer and a little left, +Y to the right, |0⟩ up. */
+export const HOME_VIEW: BlochVector = [3.1, 2.05, 1.6];
+
+export interface ProjectedPoint {
+  /** Right and up on the screen, in sphere radii. */
+  x: number;
+  y: number;
+  /** Towards the viewer; negative is the far side of the sphere. */
+  depth: number;
+}
+
+const unit = (v: BlochVector, length = Math.hypot(...v)): BlochVector => [v[0] / length, v[1] / length, v[2] / length];
+const dot = (a: BlochVector, b: BlochVector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+const TOWARDS = unit(HOME_VIEW);
+const RIGHT = unit([-TOWARDS[1], TOWARDS[0], 0]);
+const UPWARDS: BlochVector = [
+  -TOWARDS[2] * RIGHT[1],
+  TOWARDS[2] * RIGHT[0],
+  TOWARDS[0] * RIGHT[1] - TOWARDS[1] * RIGHT[0],
+];
+
+/** Orthographic projection along `HOME_VIEW`. */
+export const projectPoint = (v: BlochVector): ProjectedPoint => ({
+  x: dot(v, RIGHT),
+  y: dot(v, UPWARDS),
+  depth: dot(v, TOWARDS),
+});

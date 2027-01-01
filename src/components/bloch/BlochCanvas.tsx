@@ -7,6 +7,8 @@ import type { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { anglesToVector, type BlochVector } from "../../lib/quantum/bloch.ts";
 import { labPalette } from "../../lib/viz/labPalette.ts";
 import {
+  AXES,
+  HOME_VIEW,
   currentVector,
   isSameState,
   trailSegments,
@@ -22,8 +24,7 @@ type Point = [number, number, number];
 /** Bloch (x, y, z) to three.js, with z up. A proper rotation, so right-handed turns stay right-handed. */
 const toThree = ([x, y, z]: BlochVector, scale = 1): Point => [x * scale, z * scale, -y * scale];
 
-// +X points at the viewer and a little left, +Y to the right, |0⟩ up.
-const HOME = new THREE.Vector3(...toThree([3.1, 2.05, 1.6]));
+const HOME = new THREE.Vector3(...toThree(HOME_VIEW));
 const UP = new THREE.Vector3(0, 1, 0);
 const KEY_TURN = Math.PI / 12;
 
@@ -63,13 +64,6 @@ const GREAT_CIRCLES = [
   circle((a) => [Math.cos(a), Math.sin(a), 0]),
   circle((a) => [Math.cos(a), 0, Math.sin(a)]),
   circle((a) => [0, Math.cos(a), Math.sin(a)]),
-];
-
-const AXES: { name?: string; ket: string; end: BlochVector }[] = [
-  { ket: "|0⟩", end: [0, 0, 1] },
-  { ket: "|1⟩", end: [0, 0, -1] },
-  { name: "X", ket: "|+⟩", end: [1, 0, 0] },
-  { name: "Y", ket: "|+i⟩", end: [0, 1, 0] },
 ];
 
 function Sphere() {
