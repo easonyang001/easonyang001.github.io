@@ -34,6 +34,7 @@ from scripts.generation.brief import (
     validate_plain_text,
     validate_translation,
 )
+from scripts.generation.tex import CODE_OR_TEX
 
 EXIT_PASS, EXIT_ERROR, EXIT_HOLD = 0, 1, 2
 CRITIC_LANGUAGES = ("zh-TW", "en")
@@ -75,18 +76,6 @@ _NOT_PEER_REVIEWED = {
     ),
 }
 
-# Same rules as CODE / TEX in server/src/weeklyBrief.ts, which decides what
-# the site treats as a formula. Keep the two in step.
-_CODE_OR_TEX = re.compile(
-    r"^[ \t]*(?P<fence>`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*(?P=fence)[`~]*[ \t\r]*$|\Z)"
-    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t\r]*\n)[\s\S])+?(?<!`)(?P=ticks)(?!`)"
-    r"|\$\$(?:\\.|(?!\n[ \t\r]*\n)[^$\\]|\\\n)+?\$\$"
-    r"|\\\[(?:(?!\n[ \t\r]*\n)[\s\S])+?\\\]"
-    r"|\\\((?:(?!\n[ \t\r]*\n)[\s\S])+?\\\)"
-    r"|(?<![A-Za-z0-9_$])\$(?![\s$])(?:\\.|(?!\n[ \t\r]*\n)[^$\\])+?(?<!\s)\$(?![A-Za-z0-9_$])"
-    r"|\\(?P<escaped>[^\n])",
-    re.MULTILINE,
-)
 # Left behind when a model does not escape TeX backslashes in its JSON:
 # "\text" is read as TAB + "ext", "\rangle" as CR + "angle". A line break is
 # normal in display math; inline math has no reason to contain one.
@@ -287,7 +276,7 @@ def _check_translations(translations: dict) -> list[dict]:
 def _find_control_characters(text: str) -> list[tuple[str, str]]:
     """Return each formula that contains control characters, with their codes."""
     found = []
-    for match in _CODE_OR_TEX.finditer(_BROKEN_OPENING.sub("\ufffd", text)):
+    for match in CODE_OR_TEX.finditer(_BROKEN_OPENING.sub("\ufffd", text)):
         if match["fence"] or match["ticks"] or match["escaped"]:
             continue
         formula = text[match.start():match.end()]
@@ -307,7 +296,7 @@ def _has_unbalanced_math(text: str) -> bool:
         stray_delimiter |= (match["escaped"] or " ") in "()[]"
         return " "
 
-    rest = _AMOUNT.sub(" ", _CODE_OR_TEX.sub(drop, text))
+    rest = _AMOUNT.sub(" ", CODE_OR_TEX.sub(drop, text))
     return stray_delimiter or "$" in rest
 
 

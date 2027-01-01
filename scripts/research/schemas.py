@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 
+from scripts.generation.tex import loads_model_json
+
 PAPER_INTELLIGENCE_FORMAT = "mrama-paper-intelligence-v1"
 
 REQUIRED_TEXT_FIELDS = (
@@ -66,7 +68,7 @@ def parse_paper_intelligence(raw: str) -> dict:
     """Parse and validate a single analyze_paper model response."""
     text = _strip_code_fence(raw)
     try:
-        data = json.loads(text)
+        data = loads_model_json(text)
     except json.JSONDecodeError as error:
         raise ValueError("OpenAI returned invalid paper intelligence JSON") from error
 
