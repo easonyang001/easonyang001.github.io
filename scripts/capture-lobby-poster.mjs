@@ -17,16 +17,11 @@ try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.goto(`${baseUrl}/lab`);
   await page.waitForSelector('[data-lobby="ready"]', { timeout: 60_000 });
-  // Only the rendered scene, full window: no HUD, no HTML labels above it.
+  // Only the rendered scene, which fills the window: no navbar, text or labels.
   await page.addStyleTag({
-    content: `
-      div:has(> canvas) { position: fixed !important; inset: 0; z-index: 2147483647; }
-      div:has(canvas) { overflow: visible !important; }
-      div:has(> canvas) ~ div, body *:not(:has(canvas)):not(canvas) { visibility: hidden !important; }
-    `,
+    content: "body *:not(:has(canvas)):not(canvas) { visibility: hidden !important; }",
   });
-  await page.waitForFunction((width) => document.querySelector("[data-lobby] canvas").clientWidth === width, WIDTH);
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(4000); // the lattice settles first
   const shot = await page.screenshot();
   const base64 = await page.evaluate(
     async ({ source, quality }) => {
