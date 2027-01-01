@@ -77,7 +77,7 @@
 - [x] [lab] L15 QUBO：圖與矩陣對照 + 能譜階梯 — 矩陣數字和「決策」之間沒有視覺連結 — Stage 左側節點圖（點節點翻位元，鍵盤可操作）、右側 2ⁿ 狀態能譜階梯並標出目前狀態與最低能量；能量讀數與 `quboEnergy` 一致；CSV 匯出仍可用；`qubo.test.ts` 通過；第 8 節全部通過
 - [ ] [lab] L16 VQE-H₂：拖曳鍵長 + 最佳化滾球 — 2 個控制項沒有名稱，圖內文字在 390 寬只有 8px，且頁面未標示哈密頓量是校準模型 — 可拖曳（與方向鍵）的雙原子圖控制鍵長；E(θ) 上的球依 `optimizeVQE` 的步驟移動；顯示與 `exactDiagonalize` 的差距及 1.6 mHa 帶；標示「calibrated model」；圖內文字 ≥ 11px；無 `accent2`；`vqe.test.ts` 通過
 - [x] [lab] L17 VQC：邊界顯影 + 訓練時間軸 — 訓練過程只看得到最後結果 — 訓練時熱圖逐步更新；結束後時間軸可回放任一步（保存權重、重算畫面）；兩個類別以顏色 + 形狀區分；`DecisionBoundary.tsx` 無 `accent2`；`vqc.test.ts` 通過；第 8 節全部通過
-- [ ] [lab] L18 Kernel：Canvas 矩陣 + 與散佈圖連動 — `main` 內 1612 個 tab 停駐點，鍵盤使用者無法通過這一頁 — 矩陣改為單一 Canvas、單一停駐點 + 方向鍵 + `aria-live`；指到格子時散佈圖標出對應兩點；RBF 與量子核並排；`main` 內停駐點 ≤ 40；無 `accent2`
+- [x] [lab] L18 Kernel：Canvas 矩陣 + 與散佈圖連動 — `main` 內 1612 個 tab 停駐點，鍵盤使用者無法通過這一頁 — 矩陣改為單一 Canvas、單一停駐點 + 方向鍵 + `aria-live`；指到格子時散佈圖標出對應兩點；RBF 與量子核並排；`main` 內停駐點 ≤ 40；無 `accent2`
 - [x] [lab] L19 Barren Plateau：標示模型 + 坍縮直方圖 — 梯度是公式加高斯取樣，頁面沒有說明，容易被當成模擬結果 — Stage 顯示梯度直方圖與對數座標變異數曲線（local / global）；畫面上固定顯示「Illustrative scaling model — not computed from circuits」；無 `accent2`；第 8 節全部通過
 - [ ] [lab] L20 Barren Plateau：n ≤ 4 改用實際電路計算 — 讓至少一部分資料點是真的算出來的 — `barrenPlateau.ts` 新增以模擬器 + parameter-shift 取樣的純函式與測試（固定種子可重現、變異數隨 n 下降）；圖上「computed」與「model」用不同標記；若無法在 16ms 分批預算內完成則回報並維持 L19，不強行上線（依賴 L19，同檔案）
 
@@ -277,3 +277,4 @@
 - [ ] [admin][簡單] A38 週報欄位清空時不要退成原始 JSON — 把標題、摘要或任一段落清空，`parseWeeklyBrief` 不接受空字串，編輯器變成整份 JSON（A20 回報） — 空字串視為「待填」並在欄位顯示必填錯誤，編輯器維持表單；有測試
 - [x] [lab][簡單] L38 VQC 任務在預設設定下達不到 — 預設（Two Moons、2 層、學習率 0.2）準確率停在約 75–80%，任務要求 80%（L17 回報） — 任務提示引導到可達成的設定（如 3 層），或把門檻改成預設可達的值並說明；預設設定下實測任務可完成
 - [ ] [global][簡單] A39 `SegmentedButton` 加 `aria-pressed` — 螢幕報讀器分不出目前選的是哪一個（A21/A37 回報；公開頁語言切換也用它） — 選取中的按鈕 `aria-pressed="true"`，其他為 false；有測試
+- [ ] [lab][簡單] L39 Kernel 任務最後一步幾乎達不到 — 要求 alignment ≥ 0.45，只有 Linear 資料集＋深度 5 達得到（0.454），提示沒講（L18 回報） — 提示引導到可達設定，或調整門檻並說明；固定種子測試確認可完成
