@@ -317,10 +317,12 @@ export default function SystemRecoveryPage() {
   const recovered = completedCount === 7;
   const readiness = Math.round((completedCount / 7) * 100);
 
+  // Same order as missionLabels. Opening the machine counts toward readiness but has no
+  // subsystem of its own, so RECOVER stands for the whole chain being back.
   const missionState = useMemo(() => missionLabels.map((label, index) => ({
     label,
-    done: [openProgress >= 100, captureSuccess, coolSuccess, isRouteReady, isPulseReady, isReadoutReady, diagnosticSolved || bossDone][index],
-  })), [captureSuccess, coolSuccess, diagnosticSolved, isPulseReady, isReadoutReady, isRouteReady, openProgress, bossDone]);
+    done: [captureSuccess, coolSuccess, isRouteReady, isPulseReady, isReadoutReady, diagnosticSolved, recovered][index],
+  })), [captureSuccess, coolSuccess, diagnosticSolved, isPulseReady, isReadoutReady, isRouteReady, recovered]);
 
   useEffect(() => {
     if (recovered) completeLab(SLUG);
@@ -456,7 +458,6 @@ export default function SystemRecoveryPage() {
         if (step === "TRANSPORT") {
           setOpenProgress(100);
           setCaptureSuccess(true);
-          setCoolSuccess(true);
           routeBoth();
         }
         if (step === "MOTION CONTROL") autoCool();
@@ -677,13 +678,13 @@ export default function SystemRecoveryPage() {
               <span className="rounded-md border border-white/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-white/50">guided route</span>
             </div>
             <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-white/10 bg-[linear-gradient(180deg,rgba(4,8,14,0.42),rgba(6,10,16,0.96))]">
-              <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full">
                 {trapEdges.map((edge) => {
                   const from = nodeMap[edge.from];
                   const to = nodeMap[edge.to];
                   const preview = (selectedIon ? shortestPath(ions[selectedIon], "gA") : null) ?? undefined;
                   const previewMatch = preview?.some((node, index) => index < preview.length - 1 && node === edge.from && preview[index + 1] === edge.to) || preview?.some((node, index) => index < preview.length - 1 && node === edge.to && preview[index + 1] === edge.from);
-                  return <line key={`${edge.from}-${edge.to}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={previewMatch ? "rgba(125,243,255,0.95)" : "rgba(255,255,255,0.12)"} strokeWidth={previewMatch ? 1.7 : 1} strokeLinecap="round" strokeDasharray={previewMatch ? "0" : "1.4 2.2"} />;
+                  return <line key={`${edge.from}-${edge.to}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={previewMatch ? "rgba(125,243,255,0.95)" : "rgba(255,255,255,0.12)"} strokeWidth={previewMatch ? 3 : 2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeDasharray={previewMatch ? "0" : "3 5"} />;
                 })}
               </svg>
               {trapNodes.map((node) => {
@@ -704,23 +705,16 @@ export default function SystemRecoveryPage() {
                   />
                 );
               })}
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-[84%] rounded-lg border border-white/8 bg-black/20 px-5 py-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.42em] text-white/42">Transport board</p>
-                    <span className="rounded-md border border-white/10 px-3 py-1 text-[11px] text-white/72">
-                      {movingIon ? `Moving ${movingIon}` : routeMessage}
-                    </span>
-                  </div>
-                  <div className="mt-4 flex flex-col items-start gap-3 md:flex-row md:items-end">
-                    <div className="h-20 w-20 rounded-full border border-cyan-200/18 bg-[radial-gradient(circle,rgba(216,245,255,0.94)_0%,rgba(107,210,255,0.55)_22%,rgba(26,56,80,0.24)_52%,rgba(9,13,20,0.05)_72%)] shadow-[0_0_40px_rgba(112,214,255,0.22)]" />
-                    <div className="flex-1">
-                      <p className="text-lg font-medium tracking-[-0.03em] text-white">Selected ion: {selectedIon}</p>
-                      <p className="mt-2 max-w-xl text-sm leading-6 text-white/64">Tap a route button, or let the helper finish the transport in one go.</p>
-                    </div>
-                  </div>
-                </div>
+            </div>
+            <div data-testid="transport-board" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.42em] text-white/60">Transport board</p>
+                <span className="rounded-md border border-white/10 px-3 py-1 text-[11px] text-white/72">
+                  {movingIon ? `Moving ${movingIon}` : routeMessage}
+                </span>
               </div>
+              <p className="mt-3 text-lg font-medium tracking-[-0.03em] text-white">Selected ion: {selectedIon}</p>
+              <p className="mt-1 text-sm leading-6 text-white/64">Tap a route button, or let the helper finish the transport in one go.</p>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => setSelectedIon("Q1")} className={`rounded-md border px-4 py-2 text-sm ${selectedIon === "Q1" ? "border-cyan-300/20 bg-cyan-300/10 text-cyan-50" : "border-white/10 bg-white/5 text-white/82"}`}>Select Q1</button>
