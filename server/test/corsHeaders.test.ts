@@ -17,9 +17,14 @@ vi.hoisted(() => {
   });
 });
 
+const realFetch = globalThis.fetch;
 let server: Server;
 
 beforeAll(async () => {
+  // The audit log is the only thing here that would reach the database.
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).startsWith("http://supabase.test") ? Promise.resolve(new Response(null, { status: 201 })) : realFetch(input, init)
+  );
   vi.spyOn(console, "log").mockImplementation(() => {});
   ({ server } = await import("../src/index.js"));
   if (!server.listening) await new Promise((resolve) => server.once("listening", resolve));

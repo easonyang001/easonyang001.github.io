@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
+import { audited } from "./audit.js";
 import { findUserByUsername } from "./db.js";
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -24,7 +25,8 @@ const loginLimiter = rateLimit({
 
 export const authRouter = Router();
 
-authRouter.post("/login", loginLimiter, async (req, res) => {
+// The typed username stays out of the audit log: it may be a password entered in the wrong field.
+authRouter.post("/login", loginLimiter, audited("login", null, async (req, res, audit) => {
   const { username, password } = req.body ?? {};
   if (
     typeof username !== "string" ||
@@ -56,12 +58,13 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
       algorithm: "HS256",
       expiresIn: TOKEN_EXPIRY,
     });
+    audit.actor = user.username;
     res.json({ token });
   } catch (err) {
     console.error("Login failed:", err);
     res.status(500).json({ error: "Internal error" });
   }
-});
+}));
 
 authRouter.get("/verify", (req, res) => {
   const header = req.header("authorization");

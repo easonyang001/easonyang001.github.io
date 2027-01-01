@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { marked } from "marked";
-import { requireAuth, type AuthedRequest } from "../middleware/requireAuth.js";
+import { audited, changedFields } from "../audit.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
 import { findRemovedSlugs } from "../publishGuard.js";
@@ -99,7 +100,7 @@ newsAutomationRouter.get("/drafts/:id", async (req, res) => {
   res.json({ ...data, paper_intelligence: paperIntelligence });
 });
 
-newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id", audited("update", "news_draft", async (req, res, audit) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const updates: Record<string, unknown> = {};
 
@@ -124,7 +125,7 @@ newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
 
   const { data: existing, error: readError } = await supabase
     .from("news_drafts")
-    .select("status")
+    .select("status, title, content_md")
     .eq("id", req.params.id)
     .maybeSingle();
 
@@ -154,13 +155,14 @@ newsAutomationRouter.patch("/drafts/:id", async (req, res) => {
     res.status(502).json({ error: "Failed to update news draft" });
     return;
   }
+  audit.fields = changedFields(existing, updates, Object.keys(updates));
   res.json(data);
-});
+}));
 
-newsAutomationRouter.patch("/drafts/:id/reject", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id/reject", audited("reject", "news_draft", async (req, res) => {
   const { data, error } = await supabase
     .from("news_drafts")
-    .update({ status: "rejected", reviewed_by: (req as AuthedRequest).user?.username, reviewed_at: new Date().toISOString() })
+    .update({ status: "rejected", reviewed_by: req.user?.username, reviewed_at: new Date().toISOString() })
     .eq("id", req.params.id)
     .eq("status", "draft")
     .select()
@@ -176,9 +178,9 @@ newsAutomationRouter.patch("/drafts/:id/reject", async (req, res) => {
     return;
   }
   res.json(data);
-});
+}));
 
-newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
+newsAutomationRouter.patch("/drafts/:id/approve", audited("approve", "news_draft", async (req, res, audit) => {
   const { data: draft, error: readError } = await supabase
     .from("news_drafts")
     .select("*")
@@ -274,11 +276,13 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
       "Published via News Drafts (weekly automation). Review before merging — this never writes to main directly."
     );
 
+    audit.prNumber = result.prNumber;
+
     await supabase
       .from("news_drafts")
       .update({
         status: "published",
-        reviewed_by: (req as AuthedRequest).user?.username,
+        reviewed_by: req.user?.username,
         reviewed_at: new Date().toISOString(),
         published_at: new Date().toISOString(),
       })
@@ -301,4 +305,4 @@ newsAutomationRouter.patch("/drafts/:id/approve", async (req, res) => {
       error: "News entry created, but failed to open the pull request. Retry publishing it from Content -> News.",
     });
   }
-});
+}));

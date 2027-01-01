@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { audited, changedFields, type AuditAction } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
 import { getFile, publishFileChange } from "../github.js";
@@ -230,6 +231,10 @@ contentRouter.param("type", (_req, res, next, type) => {
   next();
 });
 
+/** The :type is safe to record: the param check above has already refused unknown ones. */
+const auditedContent = (action: AuditAction, handler: Parameters<typeof audited>[2]) =>
+  audited(action, (req) => req.params.type, handler);
+
 contentRouter.get("/:type/drafts", async (req, res) => {
   const spec = SPECS[req.params.type];
   const { data, error } = await supabase
@@ -261,7 +266,7 @@ contentRouter.get("/:type/drafts/:id", async (req, res) => {
   res.json(data);
 });
 
-contentRouter.post("/:type/drafts", async (req, res) => {
+contentRouter.post("/:type/drafts", auditedContent("create", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const body = (req.body ?? {}) as Record<string, unknown>;
   const errors = spec.validate(body);
@@ -285,10 +290,12 @@ contentRouter.post("/:type/drafts", async (req, res) => {
     res.status(502).json({ error: "Failed to create content" });
     return;
   }
+  audit.entityId = data.id;
+  audit.slug = data[spec.idColumn];
   res.status(201).json(data);
-});
+}));
 
-contentRouter.put("/:type/drafts/:id", async (req, res) => {
+contentRouter.put("/:type/drafts/:id", auditedContent("update", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const body = (req.body ?? {}) as Record<string, unknown>;
   const errors = spec.validate(body);
@@ -296,6 +303,9 @@ contentRouter.put("/:type/drafts/:id", async (req, res) => {
     res.status(400).json({ error: "Invalid content", details: errors });
     return;
   }
+
+  // Only to record which fields changed, so a failure here does not stop the update.
+  const { data: before } = await supabase.from(spec.table).select("*").eq("id", req.params.id).maybeSingle();
 
   const { data, error } = await supabase
     .from(spec.table)
@@ -317,14 +327,16 @@ contentRouter.put("/:type/drafts/:id", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = data[spec.idColumn];
+  if (before) audit.fields = changedFields(before, data, spec.writableFields);
   res.json(data);
-});
+}));
 
-contentRouter.delete("/:type/drafts/:id", async (req, res) => {
+contentRouter.delete("/:type/drafts/:id", auditedContent("delete", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const { data: existing, error: readError } = await supabase
     .from(spec.table)
-    .select("status")
+    .select("*")
     .eq("id", req.params.id)
     .maybeSingle();
 
@@ -337,6 +349,7 @@ contentRouter.delete("/:type/drafts/:id", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = existing[spec.idColumn];
   if (existing.status !== "draft") {
     res.status(403).json({ error: "Only drafts can be deleted" });
     return;
@@ -349,12 +362,13 @@ contentRouter.delete("/:type/drafts/:id", async (req, res) => {
     return;
   }
   res.status(204).end();
-});
+}));
 
-contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
+contentRouter.patch("/:type/drafts/:id/publish", auditedContent("publish", async (req, res, audit) => {
   const type = req.params.type;
   const spec = SPECS[type];
   const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;
+  audit.confirmedRemovals = confirmRemovals;
 
   const { data: rows, error: listError } = await supabase
     .from(spec.table)
@@ -366,10 +380,12 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     res.status(502).json({ error: "Failed to publish content" });
     return;
   }
-  if (!rows.some((row) => row.id === req.params.id)) {
+  const target = rows.find((row) => row.id === req.params.id);
+  if (!target) {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = target[spec.idColumn];
 
   // The file as it will be once this row is published. Nothing has been
   // written yet, so a refusal below leaves the row's status untouched.
@@ -412,6 +428,8 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     return;
   }
 
+  audit.prNumber = pr.prNumber;
+
   // Only now that the PR exists does the row count as published.
   const { data: published, error: publishError } = await supabase
     .from(spec.table)
@@ -431,9 +449,9 @@ contentRouter.patch("/:type/drafts/:id/publish", async (req, res) => {
     return;
   }
   res.json({ prUrl: pr.prUrl, prNumber: pr.prNumber });
-});
+}));
 
-contentRouter.patch("/:type/drafts/:id/archive", async (req, res) => {
+contentRouter.patch("/:type/drafts/:id/archive", auditedContent("archive", async (req, res, audit) => {
   const spec = SPECS[req.params.type];
   const { data, error } = await supabase
     .from(spec.table)
@@ -451,5 +469,6 @@ contentRouter.patch("/:type/drafts/:id/archive", async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  audit.slug = data[spec.idColumn];
   res.json(data);
-});
+}));

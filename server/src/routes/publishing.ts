@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { audited } from "../audit.js";
 import { CONTENT_TYPES, diffContent, type ContentItem, type ContentType, type DbRow } from "../contentDiff.js";
 import { getFile, listOpenPulls, publishFileChange, updatePullFile, type OpenPull } from "../github.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -81,15 +82,19 @@ publishingRouter.get("/sync", requireAuth, async (_req, res) => {
   }
 });
 
+const knownType = (value: string) => CONTENT_TYPES.find((type) => type === value);
+const auditedType = (req: Request) => knownType(req.params.type) ?? null;
+
 /** Rebuilds the type's data file from every published row, and opens a PR or updates the one already open. */
-publishingRouter.post("/:type/submit", requireAuth, async (req, res) => {
-  const type = CONTENT_TYPES.find((t) => t === req.params.type);
+publishingRouter.post("/:type/submit", requireAuth, audited("submit", auditedType, async (req, res, audit) => {
+  const type = knownType(req.params.type);
   if (!type) {
     res.status(400).json({ error: "Unknown content type" });
     return;
   }
   const { filePath, toTypeScript } = SPECS[type];
   const confirmRemovals = (req.body as Record<string, unknown> | undefined)?.confirmRemovals === true;
+  audit.confirmedRemovals = confirmRemovals;
   // The next sync check should compare with the same main as this does.
   mainCache.delete(type);
 
@@ -98,6 +103,7 @@ publishingRouter.post("/:type/submit", requireAuth, async (req, res) => {
   try {
     const [main, rows] = await Promise.all([getFile(filePath), readRows(type)]);
     if (pendingChanges(type, parseEntries(main.content), rows).pendingCount === 0) {
+      audit.outcome = "in_sync";
       res.json({ result: "in_sync" });
       return;
     }
@@ -121,6 +127,8 @@ publishingRouter.post("/:type/submit", requireAuth, async (req, res) => {
     const openPull = (await listOpenPulls()).find((pull) => isAdminPull(type, pull.branch));
     if (openPull) {
       await updatePullFile(openPull.branch, filePath, fileContent, message);
+      audit.outcome = "updated";
+      audit.prNumber = openPull.number;
       res.json({ result: "updated", prUrl: openPull.url, prNumber: openPull.number });
       return;
     }
@@ -132,9 +140,11 @@ publishingRouter.post("/:type/submit", requireAuth, async (req, res) => {
       message,
       "Submitted via the /admin panel: every published entry of this type. Review before merging — this never writes to main directly."
     );
+    audit.outcome = "opened";
+    audit.prNumber = pr.prNumber;
     res.json({ result: "opened", prUrl: pr.prUrl, prNumber: pr.prNumber });
   } catch (err) {
     console.error("Content submit (GitHub PR) failed:", err);
     res.status(502).json({ error: "無法開啟或更新 Pull Request，變更尚未送出。請稍後再試。" });
   }
-});
+}));

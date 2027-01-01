@@ -152,6 +152,23 @@ main 的檔案快取 60 秒，PR 與資料庫不快取。
 與核准時開的 PR（`pr_number`、`pr_url`）。PR 欄位需要先在 Supabase SQL Editor 執行
 `supabase/migrations/013_news_drafts_pull_request.sql`；執行前列表照常運作，只是沒有 PR 連結。
 
+## 稽核紀錄
+
+登入（成功與失敗）、內容的新增／修改／發布／送出／封存／刪除、週報草稿的修改／核准／退回、
+刪除圖片，每次請求在 `admin_audit_log` 留一筆，成功或失敗都記（`server/src/audit.ts` 的 `audited()`）。
+被登入限流擋下的請求不記。
+
+- 欄位：時間、操作者、動作、對象類型與 id、結果、request id、少量 metadata
+  （HTTP 狀態碼、slug、變更的欄位名稱、PR 編號）。
+- **不記內文、不記憑證**；登入失敗不記輸入的帳號（可能是誤填的密碼）。metadata 只收白名單欄位。
+- 在回應送出後才寫入；寫入失敗只記 log，不影響原本的操作。
+- request id 同時放在回應標頭 `X-Request-Id`。
+- 後端只能新增與讀取，不能改或刪；要清理舊紀錄請在 Supabase SQL Editor 執行。
+
+需要先在 Supabase SQL Editor 執行 `supabase/migrations/014_admin_audit_log.sql`；
+執行前後台照常運作，只是沒有紀錄，每次操作會在 log 留一行錯誤。
+新增會改變資料的後台端點時，用 `audited()` 包起來。
+
 ## 寫入流程
 
 ```

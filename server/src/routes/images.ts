@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { audited } from "../audit.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { supabase } from "../supabase.js";
 
@@ -71,13 +72,15 @@ imagesRouter.post("/upload-url", async (req, res) => {
 
 // Wildcard so the path segments (type/filename) arrive as one param.
 // Express 4's path-to-regexp puts an unnamed "*" capture in params[0].
-imagesRouter.delete("/*", async (req, res) => {
+imagesRouter.delete("/*", audited("delete", "image", async (req, res, audit) => {
   const path = (req.params as Record<string, string>)[0];
 
   if (!path || !STORED_IMAGE_PATH_RE.test(path)) {
     res.status(400).json({ error: "Invalid path" });
     return;
   }
+
+  audit.entityId = path;
 
   try {
     const { error } = await supabase.storage.from(BUCKET).remove([path]);
@@ -87,4 +90,4 @@ imagesRouter.delete("/*", async (req, res) => {
     console.error("Image delete failed:", err);
     res.status(502).json({ error: "Failed to delete image" });
   }
-});
+}));
