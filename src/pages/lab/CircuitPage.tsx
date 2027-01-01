@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import LabNarrative, { CIRCUIT_NARRATIVE, type NarrativeConfig } from "../../components/LabNarrative.tsx";
 import AmplitudeTable from "../../components/circuit/AmplitudeTable.tsx";
 import { CircuitReadouts, CircuitStage, VISIBLE_PROBABILITY } from "../../components/circuit/CircuitStage.tsx";
+import PhaseDiscs from "../../components/circuit/PhaseDiscs.tsx";
 import LabShell from "../../components/lab/LabShell.tsx";
 import { LabSegmented } from "../../components/lab/controls/LabSegmented.tsx";
 import { LabSlider } from "../../components/lab/controls/LabSlider.tsx";
@@ -217,11 +218,15 @@ export default function CircuitPage() {
         </>
       }
     >
-      {/* L14: the phase discs read the same `result`, above this list. */}
       <section aria-labelledby="statevector-title" className="mb-12">
-        <h2 id="statevector-title" className="mb-4 text-h3 text-text-primary">
+        <h2 id="statevector-title" className="mb-2 text-h3 text-text-primary">
           State after column {inspectColumn + 1}
         </h2>
+        <p className="mb-6 max-w-prose text-small text-text-secondary">
+          The filled area is the probability. The needle is the phase: 0° points right and angles turn
+          counterclockwise.
+        </p>
+        <PhaseDiscs basisLabels={result.basisLabels} statevector={result.statevector} />
         <AmplitudeTable
           basisLabels={result.basisLabels}
           statevector={result.statevector}
