@@ -79,7 +79,7 @@ const TAG_STYLES: Record<Insight["tag"], { bg: string; text: string; label: stri
   discovery: { bg: "bg-accent-subtle", text: "text-accent-hover", label: "Discovery" },
   warning: { bg: "bg-[rgba(234,88,12,0.12)]", text: "text-[#EA580C]", label: "Watch out" },
   tip: { bg: "bg-[rgba(139,92,246,0.12)]", text: "text-accent-hover", label: "Tip" },
-  milestone: { bg: "bg-[rgba(217,70,239,0.12)]", text: "text-[#D946EF]", label: "Milestone" },
+  milestone: { bg: "bg-accent-subtle", text: "text-accent-hover", label: "Milestone" },
 };
 
 const MODE_LABELS: Record<LabMode, string> = {
