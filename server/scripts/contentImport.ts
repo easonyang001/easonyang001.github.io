@@ -247,13 +247,21 @@ export interface ImportOptions {
   repo: Record<ContentType, ContentItem[]>;
   log: (text: string) => void;
   now?: number;
+  /** Types to leave untouched (e.g. placeholder [SAMPLE] projects the owner does not want imported). */
+  skip?: readonly ContentType[];
 }
 
-/** All four types run in one transaction: either everything is written or nothing is. */
-export async function runImport(client: Queryable, { apply, repo, log, now = Date.now() }: ImportOptions): Promise<void> {
+/** All selected types run in one transaction: either everything is written or nothing is. */
+export async function runImport(client: Queryable, { apply, repo, log, now = Date.now(), skip = [] }: ImportOptions): Promise<void> {
   const planAll = async () => {
     const plans: ImportPlan[] = [];
-    for (const type of CONTENT_TYPES) plans.push(planImport(type, repo[type], await readRows(client, type), now));
+    for (const type of CONTENT_TYPES) {
+      if (skip.includes(type)) {
+        log(`== ${type}：略過（--skip）\n`);
+        continue;
+      }
+      plans.push(planImport(type, repo[type], await readRows(client, type), now));
+    }
     return plans;
   };
 
