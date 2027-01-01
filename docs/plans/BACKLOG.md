@@ -84,7 +84,7 @@
 ### 階段 3：遊戲
 
 - [ ] [lab] L21 System Recovery 接上路徑 — 遊戲完成後沒有記錄也沒有下一步，390 寬頁高 7125px — 套用外殼標頭與 `LabNextStep`；通關時經 `progress.ts` 寫入完成；說明區塊可收合，390 寬頁高 ≤ 4000px；外框圓角 8px / 6px（依賴 L01、L07）
-- [ ] [lab] L22 舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
+- [x] [lab] L22 （作廢：負責人決定 LAB01 保留原網址，之後依規格重做）舊 LAB01 網址導向大廳 — 大廳就是 LAB01 的場景，留兩個入口等於維護兩份頁面 — `/lab/lab01-first-person` 以 `<Navigate replace>` 導向 `/lab`；`src/` 內除了這條路由以外 grep 不到 `lab01-first-person`；`Lab01FirstPersonPage.tsx` 已刪除；prerender 與 sitemap 的路由清單同步（依賴 L29）
 
 ### 階段 4：收尾
 
@@ -114,7 +114,7 @@
 
 ### 第 0 階段：先讓排程活過來
 
-- [ ] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
+- [x] [news] N01 查明排程第 6 步失敗的真正原因（負責人操作） — 18 週連續失敗（run `33396530553`…`52332844974`），8 秒內結束，log 需登入才看得到 — 計畫或本檔記下 log 中的實際錯誤訊息與處置（Supabase 恢復／更新 secret／修依賴）
 - [x] [news][簡單] N02 生成失敗時輸出 traceback 與 `::error::` 註記 — 現在只有 `Process completed with exit code 1`，無法從 API 判斷原因 — `scripts/generate_news.py` 的例外處理印出 traceback，並在有 `GITHUB_ACTIONS` 時輸出 `::error::`；`pytest scripts/tests/test_generate_news.py` 通過
 - [x] [news][簡單] N03 鎖定 Python 依賴版本 — `scripts/requirements.txt` 全為 `>=`，排程每週裝到不同版本 — 每個套件有上限或固定版本；`pip install -r scripts/requirements.txt && pytest scripts/tests` 通過
 - [x] [news] N04 失敗時自動開／更新 issue — 18 次失敗沒有任何通知 — `weekly_news.yml` 有 `if: failure()` 步驟，使用 `issues: write`，重複失敗只在同一個 open issue 留言；`grep -n "news-automation-failure" .github/workflows/weekly_news.yml` 有結果
@@ -145,9 +145,9 @@
 
 ### 第 4 階段：清理與 Digest
 
-- [ ] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
+- [x] [news] N20 關閉過期的通知 PR 與重複 PR（負責人操作） — #66、#85、#91、#111（通知用）、#69、#93（重複）仍 open — 這 6 個 PR 已關閉、對應分支已刪除
 - [ ] [news] N21 決定 W35 草稿要不要補發（負責人操作） — 08-24 產生、未核准，內容已是 4 個月前 — 在 `/admin` 核准或拒絕
-- [ ] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
+- [x] [digest] N22 合併 20 個未合併的 digest PR（負責人或協調者操作） — #84–#134 全部 open；負責人決定全部合併；執行者沒有 GitHub 寫入權限 — 20 個 PR 都已合併、分支已刪除；由舊到新合併，`data/digest/seen-ids.json` 衝突時保留兩邊的 id；合併後 `npm run build` 通過並已部署
 - [x] [digest] N23 之後的 digest PR 自動合併並部署 — 每週一個 PR 沒人合併，20 週積了 20 個 — 新檔 `.github/workflows/digest_pr_automerge.yml` 符合 §4.4；只合併同 repo `digest/*` 分支、且只改 `src/data/digest/*.ts` 與 `data/digest/seen-ids.json` 的 PR；build 通過才合併並觸發 deploy；改到其他檔案的 PR 不會被合併
 
 **並行分組（E）**
@@ -207,7 +207,7 @@
 
 - [x] [admin] A22 內容同步狀態端點 — 修改或封存已發布項目後不會產生 PR，也看不出落差 — `GET /api/content/sync` 回傳四個類型的 `in_sync / pending_changes / pr_open`、新增與移除的 slug、對應 PR；需 JWT；有單元測試（新檔 `server/src/routes/publishing.ts`、`server/src/index.ts`）
 - [x] [admin] A23 類型層級的「送出變更」 — 同上；目前只能對非 published 的單筆按發布 — `POST /api/content/:type/publish` 以現有 published 列重新產生檔案並開 PR；該類型已有 open PR 時更新同一分支而不另開；套用 A03 的移除檢查（在 A22 之後）
-- [ ] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
+- [x] [admin] A24 發布狀態頁 — 後端有 `GET /api/github/pulls`，前端沒有任何畫面使用 — `/admin/publishing` 顯示待合併 PR、四個類型的同步狀態與「送出變更」；會移除既有條目時需勾選確認；有手動重新整理，不自動輪詢（在 A23 之後）
 - [x] [admin] A25 稽核紀錄資料表與寫入 — 沒有任何操作紀錄 — 新 migration `014_admin_audit_log.sql`（RLS 啟用、無 anon policy）；登入、建立、修改、發布、封存、刪除、核准、退回都寫入一筆；紀錄不含內文與憑證；寫入失敗不阻擋原操作但會記 log（新檔 `server/src/audit.ts`、各 route）
 - [x] [admin] A26 活動紀錄頁 — 同上 — `GET /api/audit`（分頁、可依動作與類型篩選，需 JWT）；`/admin/activity` 顯示列表、篩選、分頁與空狀態（在 A25 之後）
 - [ ] [admin] A27 總覽頁 — 登入後直接掉進內容列表，看不到有什麼待處理 — `/admin` 顯示待處理、發布狀態摘要、最近活動三個區塊；各區塊獨立載入與錯誤重試；沒有統計數字或圖表（在 A24、A26 之後）
