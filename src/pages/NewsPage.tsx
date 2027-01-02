@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import ListPageLayout from "../components/ListPageLayout.tsx";
+import { useSeo } from "../lib/seo/useSeo.ts";
+import { parseWeeklyBrief } from "../lib/news/weeklyBrief.ts";
 import EmptyState from "../components/EmptyState.tsx";
 import { news } from "../data/news.ts";
 import { toPlainText } from "../lib/plainText.ts";
@@ -17,6 +18,7 @@ function listSummary(summary: string): string | null {
 }
 
 export default function NewsPage() {
+  useSeo({ title: "News", description: "Weekly quantum research briefs, paper discussions and institute news.", path: "/news" });
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -25,44 +27,45 @@ export default function NewsPage() {
     return [...matched].sort((a, b) => b.date.localeCompare(a.date));
   }, [query]);
 
+  const latest = !query.trim() && filtered.find((item) => item.content && item.slug.startsWith("weekly-quantum-news-"));
+  const paired = latest && listedNews.find((item) => item.content && item.slug === latest.slug.replace("weekly-quantum-news-", "weekly-quantum-paper-deep-dive-"));
+  const archive = filtered.filter((item) => item !== latest && item !== paired);
+  const lead = latest && parseWeeklyBrief(latest.content)?.translations["zh-TW"].questionTitle;
+
   return (
-    <ListPageLayout
-      title="News"
-      description="Announcements, research updates, and project milestones from Mrama Institute."
-      path="/news"
-      resultCount={filtered.length}
-      filters={
-        <div className="space-y-6">
+    <section className="section-container section-container--page !max-w-[1440px]">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <h1 className="text-h2 md:text-h2-lg">News</h1>
+        <input type="search" aria-label="Search news by title" placeholder="Search by title" value={query}
+          onChange={(event) => setQuery(event.target.value)} className="rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary" />
+      </div>
+      {latest && (
+        <div className="grid gap-8 border-b border-border py-8 md:grid-cols-[3fr_2fr] md:items-center md:py-12">
           <div>
-            <label className="mb-2 block font-mono text-mono-label uppercase text-text-secondary">
-              Search
-            </label>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by title"
-              className="w-full rounded-md border border-border bg-surface px-4 py-2 text-small text-text-primary outline-none transition-colors duration-150 focus:border-accent focus:ring-2 focus:ring-accent/50"
-            />
+            <time dateTime={latest.date} className="text-small text-text-secondary">{latest.date}</time>
+            <h2 className="mt-3 max-w-prose text-h2"><Link to={`/news/${latest.slug}`}>{lead || latest.title}</Link></h2>
+            {listSummary(latest.summary) && <p className="mt-4 line-clamp-3 max-w-prose text-body text-text-secondary">{listSummary(latest.summary)}</p>}
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-small text-accent">
+              <Link to={`/news/${latest.slug}`} className="underline underline-offset-4">Read weekly brief</Link>
+              {paired && <Link to={`/news/${paired.slug}`} className="underline underline-offset-4">Journal Club</Link>}
+            </div>
           </div>
-          <Link
-            to="/digest"
-            className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden inline-block text-small font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
-          >
-            arXiv Digest &rarr;
+          <Link to="/digest" className="group relative block overflow-hidden rounded-md">
+            <img src="/visuals/11-papers-768.webp" alt="" width={768} height={432} className="aspect-[2/1] w-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-5 pb-4 pt-8 text-white group-hover:underline">arXiv Digest &rarr;</span>
           </Link>
         </div>
-      }
-    >
+      )}
+      {!latest && <Link to="/digest" className="my-5 inline-block text-small text-accent">arXiv Digest &rarr;</Link>}
       {filtered.length === 0 ? (
         <EmptyState title="No matches" description="Try a different search term." />
       ) : (
-        <div className="border-l border-border pl-8">
-          {filtered.map((item) => {
+        <div className="divide-y divide-border">
+          {archive.map((item) => {
             const summary = listSummary(item.summary);
             return (
-              <div key={item.slug} className="mb-8 last:mb-0">
-                <div className="flex flex-wrap items-center gap-3 font-mono text-mono-label uppercase text-text-secondary">
+              <div key={item.slug} className="py-6 md:grid md:grid-cols-[12rem_minmax(0,1fr)] md:gap-x-8">
+                <div className="flex flex-wrap items-baseline gap-2 self-start text-small text-text-secondary">
                   <time>
                     {new Date(item.date).toLocaleDateString("en-US", {
                       year: "numeric",
@@ -85,21 +88,14 @@ export default function NewsPage() {
                   )}
                 </h2>
                 {summary && (
-                  <p className="mt-2 line-clamp-3 text-small text-text-secondary">{summary}</p>
+                  <p className="md:col-start-2 mt-2 line-clamp-2 text-small text-text-secondary">{summary}</p>
                 )}
-                {item.content && (
-                  <Link
-                    to={`/news/${item.slug}`}
-                    className="relative after:absolute after:inset-x-0 after:-top-3 after:-bottom-4 md:after:hidden mt-3 inline-block text-small font-medium text-accent transition-colors hover:text-accent-hover"
-                  >
-                    Read article &rarr;
-                  </Link>
-                )}
+
               </div>
             );
           })}
         </div>
       )}
-    </ListPageLayout>
+    </section>
   );
 }

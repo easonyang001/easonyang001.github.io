@@ -1,5 +1,4 @@
 import AboutHero from "../components/about/AboutHero.tsx";
-import AboutGlance from "../components/about/AboutGlance.tsx";
 import AboutVisionMission from "../components/about/AboutVisionMission.tsx";
 import AboutPrinciples from "../components/about/AboutPrinciples.tsx";
 import AboutNetwork from "../components/about/AboutNetwork.tsx";
@@ -20,13 +19,12 @@ export default function AboutPage() {
   return (
     <div className="overflow-x-clip">
       <AboutHero />
-      <AboutGlance />
 
-      <AboutVisionMission />
       <AboutPrinciples />
-      <AboutNetwork />
+      <AboutVisionMission />
       <AboutOpenScience />
       <AboutFounder />
+      <AboutNetwork />
       <AboutCollaboration />
       <AboutFAQ />
     </div>
