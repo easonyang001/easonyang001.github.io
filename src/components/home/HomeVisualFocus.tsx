@@ -5,18 +5,21 @@ import ScrollReveal from "./ScrollReveal.tsx";
 
 const hardwareLinks = [
   {
-    title: "Quantum chip 1",
-    image: "/visuals/03-chip-1600.webp",
+    title: "Quantum Chip",
+    image: "/visuals/hardware-v3/01-quantum-chip",
+    alt: "An exposed superconducting circuit in an open gold-colored package.",
     accent: "rgba(168, 85, 247, 0.42)",
   },
   {
-    title: "Quantum chip 2",
-    image: "/visuals/quantum-chip-2.png",
+    title: "Quantum Processor Module",
+    image: "/visuals/hardware-v3/02-quantum-processor-module",
+    alt: "A packaged quantum processor with a dark cover and microwave connections on both sides.",
     accent: "rgba(59, 130, 246, 0.34)",
   },
   {
-    title: "Quantum processor",
-    image: "/visuals/quantum-processor.png",
+    title: "Dilution Refrigerator",
+    image: "/visuals/hardware-v3/03-dilution-refrigerator",
+    alt: "A suspended stack of cryogenic cooling stages and microwave lines.",
     accent: "rgba(34, 197, 94, 0.30)",
   },
 ];
@@ -59,13 +62,15 @@ export default function HomeVisualFocus() {
             </a>
           </ScrollReveal>
 
-          <div className="grid gap-5 lg:grid-cols-3">
-            {hardwareLinks.map((item) => (
+          <figure>
+            <figcaption className="mb-4 text-small text-text-secondary">Concept illustrations of superconducting quantum hardware.</figcaption>
+            <div className="grid gap-5 lg:grid-cols-3">
+            {hardwareLinks.map((item, index) => (
               <ScrollReveal
                 key={item.title}
-                variant={item.title === "Quantum chip 1" ? "fade-left" : item.title === "Quantum chip 2" ? "fade-up" : "fade-right"}
+                variant={index === 0 ? "fade-left" : index === 1 ? "fade-up" : "fade-right"}
                 duration={1}
-                delay={item.title === "Quantum chip 1" ? 0 : item.title === "Quantum chip 2" ? 0.3 : 0.6}
+                delay={index === 0 ? 0 : index === 1 ? 0.3 : 0.6}
               >
                 <Link
                   to="/projects"
@@ -73,9 +78,13 @@ export default function HomeVisualFocus() {
                   className="home-visual-chip group overflow-hidden rounded-lg border border-border bg-surface transition-colors duration-150 hover:border-border-strong hover:bg-surface-raised"
                 >
                   <img
-                    src={item.image}
-                    alt=""
-                    className="home-visual-chip__image h-56 w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                    src={`${item.image}-800.webp`}
+                    srcSet={`${item.image}-800.webp 800w, ${item.image}-1600.webp 1600w`}
+                    sizes="(min-width: 1480px) 448px, (min-width: 1024px) 33vw, 100vw"
+                    width={800}
+                    height={400}
+                    alt={item.alt}
+                    className="home-visual-chip__image h-auto w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                   />
                   <div className="home-visual-chip__panel p-6">
                     <h3 className="mt-4 text-h3 text-text-primary">{item.title}</h3>
@@ -91,7 +100,8 @@ export default function HomeVisualFocus() {
                 </Link>
               </ScrollReveal>
             ))}
-          </div>
+            </div>
+          </figure>
         </div>
       </div>
     </section>

@@ -3,6 +3,11 @@ import { useSeo } from "../../lib/seo/useSeo.ts";
 import { researchAreas } from "../../data/research.ts";
 
 const topicImages: Partial<Record<string, string>> = {
+  "quantum-information": "/visuals/21-information-768.webp",
+  "quantum-theory": "/visuals/22-theory-768.webp",
+  "quantum-security": "/visuals/23-security-768.webp",
+  "artificial-intelligence": "/visuals/24-ai-768.webp",
+  "operations-research": "/visuals/25-operations-768.webp",
   "quantum-machine-learning": "/visuals/07-classifier-768.webp",
   "quantum-optimization-annealing": "/visuals/06-annealing-768.webp",
   "hybrid-quantum-classical-computing": "/visuals/09-qubits-768.webp",
@@ -39,18 +44,10 @@ export default function ResearchPage() {
 
   return (
     <section className="section-container section-container--page">
-      <header className="relative isolate mb-10 overflow-hidden rounded-lg bg-violet-100 px-5 py-10 text-slate-950 sm:px-10 md:py-16">
-        <img
-          src="/visuals/05-wave-768.webp"
-          srcSet="/visuals/05-wave-768.webp 768w, /visuals/05-wave-1600.webp 1600w"
-          sizes="(min-width: 1200px) 1104px, 100vw"
-          alt=""
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-right"
-        />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-violet-50/95 via-violet-50/70 to-transparent" />
+      <header className="mb-10 text-text-primary">
         <h1 className="font-display text-[clamp(2.7rem,6vw,5rem)] font-semibold leading-none tracking-tight">Research Areas</h1>
         <p className="mt-4 max-w-md">{description}</p>
-        <Link to="/projects" className="mt-5 inline-block text-small font-semibold text-violet-950 underline underline-offset-4">Applied Projects &rarr;</Link>
+        <Link to="/projects" className="mt-5 inline-block text-small font-semibold text-accent underline underline-offset-4">Applied Projects &rarr;</Link>
       </header>
       <p className="mb-4 text-small text-text-secondary">{researchAreas.length} research areas</p>
       <div className="space-y-10 border-t border-border pt-2">
@@ -81,7 +78,7 @@ export default function ResearchPage() {
                           width={768}
                           height={432}
                           loading="lazy"
-                          className="h-auto w-24 shrink-0 rounded-md sm:w-44"
+                          className="h-auto w-[108px] shrink-0 rounded-[7px] sm:w-[198px]"
                         />
                       ) : (
                         <Icon size={20} className="shrink-0 text-accent" />
