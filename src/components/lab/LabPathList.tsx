@@ -13,6 +13,18 @@ import { readPathProgress, type PathProgress } from "./lobby-abstract/stationPro
 /** Target for in-page links such as the lobby's "skip to path list". */
 export const LAB_PATH_LIST_ID = "lab-path";
 
+const toolArt: Partial<Record<string, string>> = {
+  "bloch-sphere": "10-bloch",
+  circuit: "29-circuit",
+  "system-recovery": "30-ion-trap",
+  qubo: "31-qubo",
+  annealing: "27-annealing",
+  "vqe-h2": "32-hydrogen",
+  vqc: "33-classifier",
+  "quantum-kernel": "34-kernel",
+  "barren-plateau": "35-plateau",
+};
+
 function Station({ station, progress }: { station: LabStation; progress: PathProgress }) {
   const { completed, next, started } = progress;
   const doneCount = station.tools.filter((tool) => completed.has(tool.slug)).length;
@@ -56,8 +68,8 @@ function Station({ station, progress }: { station: LabStation; progress: PathPro
                       <ArrowRight size={16} aria-hidden="true" />
                     </span>
                   )}
-                  {slug === "bloch-sphere" && (
-                    <img src="/visuals/10-bloch-768.webp" alt="" width={768} height={432} loading="lazy" className="mb-3 h-auto w-full rounded-md" />
+                  {toolArt[slug] && (
+                    <img src={`/visuals/${toolArt[slug]}-768.webp`} alt="" width={768} height={432} loading="lazy" className="mb-3 h-auto w-full rounded-md" />
                   )}
                   <span className="flex items-start justify-between gap-2 font-medium text-text-primary">
                     {tool.name}
@@ -89,8 +101,11 @@ function Station({ station, progress }: { station: LabStation; progress: PathPro
               <li key={link.href}>
                 <Link
                   to={link.href}
-                  className="flex min-h-11 items-center text-small font-medium text-text-primary underline decoration-border-strong underline-offset-4 transition-colors duration-150 hover:text-accent-hover"
+                  className="flex min-h-11 flex-col items-start justify-center text-small font-medium text-text-primary underline decoration-border-strong underline-offset-4 transition-colors duration-150 hover:text-accent-hover"
                 >
+                  {link.href === "/solutions" && (
+                    <img src="/visuals/28-truck-drone-768.webp" alt="" width={768} height={432} loading="lazy" className="my-2 h-auto w-full max-w-56 rounded-md" />
+                  )}
                   {link.label}
                 </Link>
               </li>

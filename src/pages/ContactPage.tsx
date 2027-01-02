@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, BriefcaseBusiness, Code2, FileText, GraduationCap, Lightbulb, MessagesSquare } from "lucide-react";
+import { ArrowRight, BookOpen, Code2, FileText, Lightbulb } from "lucide-react";
 import { Link } from "react-router-dom";
 import PageShell from "../components/PageShell.tsx";
 import ContactInfo from "../components/ContactInfo.tsx";
@@ -6,22 +6,18 @@ import { site } from "../data/site.ts";
 
 const INQUIRY_TYPES = [
   {
-    icon: MessagesSquare,
     title: "General inquiry",
     description: "Questions about Mrama Institute, current work, public materials, or where to direct a request.",
   },
   {
-    icon: GraduationCap,
     title: "Student message",
     description: "Include your background, interests, availability, and a link to your portfolio, GitHub, or CV.",
   },
   {
-    icon: Code2,
     title: "Code or lab issue",
     description: "Share the page, expected behavior, actual behavior, browser, screenshots, or a reproducible example.",
   },
   {
-    icon: BriefcaseBusiness,
     title: "Project request",
     description: "Describe the problem, constraints, timeline, decision owner, and what outcome would be useful.",
   },
@@ -50,18 +46,15 @@ export default function ContactPage() {
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-12">
-          <section>
-            <div className="grid gap-6 sm:grid-cols-2">
-              {INQUIRY_TYPES.map(({ icon: Icon, title, description }) => (
-                <article key={title} className="surface-card p-6 md:p-8">
-                  <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-md bg-accent-subtle text-accent">
-                    <Icon size={18} />
-                  </div>
-                  <h2 className="text-h3 text-text-primary">{title}</h2>
-                  <p className="mt-2 text-small text-text-secondary">{description}</p>
-                </article>
+          <section aria-label="Inquiry types">
+            <dl className="divide-y divide-border border-b border-border border-t-2 border-t-accent/70">
+              {INQUIRY_TYPES.map(({ title, description }) => (
+                <div key={title} className="grid gap-2 py-5 sm:grid-cols-[minmax(11rem,2fr)_3fr] sm:gap-6 sm:py-6">
+                  <dt className="font-display text-[clamp(1.45rem,2vw,1.85rem)] leading-tight text-text-primary">{title}</dt>
+                  <dd className="max-w-prose text-body leading-relaxed text-text-secondary">{description}</dd>
+                </div>
               ))}
-            </div>
+            </dl>
           </section>
 
           <section className="grid gap-8 border-t border-border pt-12 lg:grid-cols-2">
